@@ -2,10 +2,38 @@
 const PetCareShops = (() => {
     const marketplace = 'Маркетплейс', supermarket = 'Супермаркет';
     const stores = [
-        { id: 'ozon', name: 'Ozon', aliases: 'озон озонру', kind: marketplace, icon: 'O', url: 'https://www.ozon.ru/category/tovary-dlya-zhivotnyh-12300/', search: ['/search/', 'text'], samples: ['Корм для собак и кошек', 'Переноски', 'Товары для аквариума'] },
-        { id: 'wildberries', name: 'Wildberries', aliases: 'вайлдберрис вайлдберриз вайлдберис валберис валдберис вб wb', kind: marketplace, icon: 'WB', url: 'https://www.wildberries.ru/catalog/tovary-dlya-zhivotnyh', search: ['/catalog/0/search.aspx', 'search'], samples: ['Корма', 'Одежда для собак', 'Игрушки для кошек'] },
-        { id: 'yandex-market', name: 'Яндекс Маркет', aliases: 'яндексмаркет ямаркет yandex market yandexmarket', kind: marketplace, icon: 'Я', url: 'https://market.yandex.ru/catalog--tovary-dlya-zhivotnykh/54496/list', search: ['/search', 'text'], samples: ['Корма', 'Наполнители', 'Поилки и кормушки'] },
-        { id: 'megamarket', name: 'Мегамаркет', aliases: 'мега маркет сбермегамаркет megamarket', kind: marketplace, url: 'https://megamarket.ru/catalog/zootovary/', samples: ['Корма', 'Гигиена и уход', 'Товары для собак'] },
+        { id: 'ozon', name: 'Ozon', aliases: 'озон озонру', kind: marketplace, icon: 'O', url: 'https://www.ozon.ru/category/tovary-dlya-zhivotnyh-12300/', search: ['/search/', 'text'], samples: [
+            ['Корм для собак', '/category/korm-dlya-sobak-12302/'],
+            ['Корм для кошек', '/category/korm-dlya-koshek-12348/'],
+            ['Туалеты и наполнители', '/category/tualety-12365/'],
+            ['Игрушки для кошек', '/category/igrushki-dlya-koshek-12359/'],
+            ['Переноски для кошек', '/category/perenoski-dlya-koshek-34579/'],
+            ['Аквариумы', '/category/akvariumy-12447/']
+        ] },
+        { id: 'wildberries', name: 'Wildberries', aliases: 'вайлдберрис вайлдберриз вайлдберис валберис валдберис вб wb', kind: marketplace, icon: 'WB', url: 'https://www.wildberries.ru/catalog/tovary-dlya-zhivotnyh', search: ['/catalog/0/search.aspx', 'search'], samples: [
+            ['Корм для собак', '/catalog/aksessuary/tovary-dlya-zhivotnyh/korm-dlya-zhivotnyh'],
+            ['Корм для кошек', '/catalog/tovary-dlya-zhivotnyh/dlya-koshek/korm-i-lakomstva'],
+            ['Туалеты и наполнители', '/catalog/tovary-dlya-zhivotnyh/dlya-koshek/lotki-i-napolniteli'],
+            ['Игрушки для кошек', '/catalog/tags/igrushki-dlja-zhivotnyh-koshek'],
+            ['Товары для перевозки кошек', '/catalog/tovary-dlya-zhivotnyh/dlya-koshek/transportirovka'],
+            ['Одежда для собак', '/catalog/asksseuary/tovary-dlya-zhivotnyh/odezhda']
+        ] },
+        { id: 'yandex-market', name: 'Яндекс Маркет', aliases: 'яндексмаркет ямаркет yandex market yandexmarket', kind: marketplace, icon: 'Я', url: 'https://market.yandex.ru/catalog--tovary-dlya-zhivotnykh/54496/list', search: ['/search', 'text'], samples: [
+            ['Корм для собак', '/category/korm-dlya-sobak'],
+            ['Корм для кошек', '/category/korm-dlya-koshek'],
+            ['Наполнители для кошачьих туалетов', '/category/napolniteli-dlya-koshachego-tualeta'],
+            ['Игрушки для кошек', '/category/igrushki-dlya-koshek'],
+            ['Переноски для кошек', '/category/perenoski-dlya-koshek'],
+            ['Миски, кормушки и поилки', '/catalog--miski-kormushki-i-poilki-dlia-sobak/62857/list']
+        ] },
+        { id: 'megamarket', name: 'Мегамаркет', aliases: 'мега маркет сбермегамаркет megamarket', kind: marketplace, url: 'https://megamarket.ru/catalog/zootovary/', samples: [
+            ['Корм для собак', '/catalog/korma-dlya-sobak/'],
+            ['Корм для кошек', '/catalog/korma-dlya-koshek/'],
+            ['Наполнители для кошачьих туалетов', '/catalog/napolniteli-dlya-koshachego-tualeta/'],
+            ['Игрушки для кошек', '/catalog/igrushki-dlya-koshek/'],
+            ['Переноски для кошек', '/catalog/perenoski-dlya-koshek/'],
+            ['Гигиена и уход', '/catalog/gigiena-i-uhod-dlya-zhivotnyh/']
+        ] },
         { id: 'four-paws', name: 'Четыре Лапы', aliases: '4 лапы 4лапы 4lapy', branches: true, icon: '🐾', url: 'https://4lapy.ru/catalog/', samples: [
             ['Корм для собак', '/catalog/sobaki/korm-sobaki/'], ['Ошейники и поводки', '/catalog/sobaki/namordniki-osheyniki-povodki/'], ['Наполнитель для кошек', '/catalog/koshki/napolniteli-koshki/']] },
         { id: 'lemurrr', name: 'Ле’Муррр', aliases: 'лемур лемуррр lemurrr', branches: true, icon: '🐈', url: 'https://lemurrr.ru/catalog', search: ['/search/', 'qs'], samples: [
@@ -85,7 +113,9 @@ const PetCareShops = (() => {
         const icon = element('span', store.icon || store.name.charAt(0), 'shop-icon');
         icon.setAttribute('aria-hidden', 'true');
         const copy = element('span', '', 'shop-description');
-        copy.append(element('strong', store.name), element('small', [category(store), store.area, store.samples.map(sampleName).join(', ')].filter(Boolean).join(' · ')));
+        const isMarketplace = store.kind === marketplace;
+        const preview = (isMarketplace ? store.samples.slice(0, 3) : store.samples).map(sampleName).join(', ');
+        copy.append(element('strong', store.name), element('small', [category(store), store.area, preview].filter(Boolean).join(' · ')));
         const arrow = element('span', '⌄', 'shop-chevron');
         arrow.setAttribute('aria-hidden', 'true');
         summary.append(icon, copy, arrow);
@@ -104,7 +134,7 @@ const PetCareShops = (() => {
             button.dataset.pcClick = 'shops-map';
             actions.append(button);
         }
-        body.append(element('h4', 'Примерный ассортимент'), list, actions);
+        body.append(element('h4', isMarketplace ? 'Категории товаров' : 'Примерный ассортимент'), list, actions);
         card.append(summary, body);
         return card;
     }

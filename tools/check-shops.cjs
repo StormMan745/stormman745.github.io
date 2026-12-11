@@ -49,6 +49,37 @@ module.exports = async ({ page, context }) => {
     assert.equal(await links.count(), 0);
     await shops.getByLabel('Магазин', { exact: true }).check();
     assert.equal(await cards.count(), count);
+
+    const marketplaces = [
+        ['ozon', 'www.ozon.ru', '/category/korm-dlya-sobak-12302/'],
+        ['wildberries', 'www.wildberries.ru', '/catalog/aksessuary/tovary-dlya-zhivotnyh/korm-dlya-zhivotnyh'],
+        ['yandex-market', 'market.yandex.ru', '/category/korm-dlya-sobak'],
+        ['megamarket', 'megamarket.ru', '/catalog/korma-dlya-sobak/']
+    ];
+    const appUrl = page.url();
+    for (const [id, host, dogFoodPath] of marketplaces) {
+        await context.route(`https://${host}/**`, route => route.fulfill({ contentType: 'text/html', body: 'Категория' }));
+        const market = shops.locator(`[data-shop="${id}"]`);
+        await market.locator('summary').click();
+        assert(await market.getByRole('heading', { name: 'Категории товаров' }).isVisible());
+        const categories = market.locator('.shop-body ul a');
+        assert.equal(await categories.count(), 6);
+        assert.equal(await market.getByRole('link', { name: /Корм для собак/ }).getAttribute('href'), `https://${host}${dogFoodPath}`);
+        const visited = new Set();
+        for (const category of await categories.all()) {
+            const href = await category.getAttribute('href');
+            assert.equal(new URL(href).origin, `https://${host}`);
+            assert(!visited.has(href), 'Each category opens its own page');
+            visited.add(href);
+            const [tab] = await Promise.all([page.waitForEvent('popup'), category.click()]);
+            await tab.waitForLoadState();
+            assert.equal(tab.url(), href);
+            assert.equal(await tab.evaluate(() => window.opener), null);
+            assert.equal(page.url(), appUrl);
+            await tab.close();
+        }
+    }
+
     await card.locator('summary').click();
     assert(await card.getByRole('heading', { name: 'Примерный ассортимент' }).isVisible());
     await context.route('https://zoozavr.ru/**', route => route.fulfill({ contentType: 'text/html', body: 'Каталог' }));
