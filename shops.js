@@ -24,14 +24,33 @@ const PetCareShops = (() => {
         { id: 'aqua-logo', name: 'Аква Лого', aliases: 'аквалого aqua logo aqua shop', branches: true, icon: '🐠', url: 'https://www.aqua-shop.ru/catalog.php', samples: ['Аквариумы', 'Корм для рыб', 'Фильтры и оборудование'] },
         { id: 'groom-mir', name: 'Грум-Мир', aliases: 'грум мир грумир groom mir груминг', url: 'https://www.groom-mir.ru/katalog/', samples: ['Ножницы для груминга', 'Машинки для стрижки', 'Щётки и расчёски'] },
         { id: 'vkusvill', name: 'ВкусВилл', aliases: 'кусьвилл вкус вилл vkusvill', kind: supermarket, url: 'https://vkusvill.ru/goods/tovary-dlya-zhivotnykh/', samples: ['Корм для кошек', 'Корм для собак', 'Лакомства'] },
-        { id: 'lenta', name: 'Лента', aliases: 'lenta', kind: supermarket, url: 'https://lenta.com/catalog/tovary-dlya-zhivotnyh-18134/', samples: ['Корма', 'Лакомства', 'Наполнители'] }
+        { id: 'lenta', name: 'Лента', aliases: 'lenta', kind: supermarket, url: 'https://lenta.com/catalog/tovary-dlya-zhivotnyh-18134/', samples: ['Корма', 'Лакомства', 'Наполнители'] },
+        { id: 'metro', name: 'METRO', aliases: 'метро метро кэш энд керри', kind: supermarket, url: 'https://online.metro-cc.ru/category/tovary-dlja-zhivotnyh', samples: [
+            ['Корма для собак', '/category/tovary-dlja-zhivotnyh/korma-i-lakomstva-dlya-sobak'], ['Аксессуары и уход', '/category/tovary-dlja-zhivotnyh/aksessuary-i-ukhod-za-zhivotnymi']] },
+        { id: 'perekrestok', name: 'Перекрёсток', aliases: 'perekrestok', kind: supermarket, url: 'https://www.perekrestok.ru/catalog/zootovary--268C47048', samples: ['Корма для кошек и собак', 'Наполнители', 'Гигиена'] },
+        { id: 'zapovednik', name: 'Заповедник', area: 'Екатеринбург, Красноярск', aliases: 'zapovednik урал свердловская область', branches: true, url: 'https://zapovednik96.ru/catalog/', samples: ['Корм', 'Игрушки', 'Переноски'] },
+        { id: 'vetna', name: 'Ветна', area: 'Уфа, Тюмень, Краснодар', aliases: 'vetna башкирия башкортостан тюмени', branches: true, url: 'https://vetna.info/', search: ['/search/', 'q'], samples: ['Корма', 'Груминг', 'Игрушки'] },
+        { id: 'zoolife', name: 'ЗооЛайф', area: 'Челябинск', aliases: 'зоо лайф zoolife', branches: true, url: 'https://zoolife174.ru/', search: ['/catalog/', 'q'], samples: ['Корма', 'Наполнители', 'Товары для птиц и грызунов'] },
+        { id: 'zebra74', name: 'Zebra', area: 'Челябинск', aliases: 'зебра зебра74 zebra74', url: 'https://www.zebra74.ru/', search: ['/search', 'q'], samples: ['Корма', 'Аксессуары', 'Средства для ухода'] },
+        { id: 'zverushka', name: 'ЗверУшка', area: 'Новосибирск', aliases: 'зверушка зверюшка новосиб zoo54', branches: true, url: 'https://zoo54.ru/', samples: ['Корм для кошек и собак', 'Лакомства', 'Зоотовары'] },
+        { id: 'gorod-zoo', name: 'Город ZOO', area: 'Томск', aliases: 'город зоо gorod zoo', branches: true, url: 'https://www.gorod-zoo.su/', search: ['/search', 'q'], samples: ['Корма', 'Игрушки', 'Аксессуары'] },
+        { id: 'planeta-zoo', name: 'Планета Zoo', area: 'Томск, Северск', aliases: 'планетазоо планета зоо planetazoo', url: 'https://planetazoo.tomsk.ru/', search: ['/catalog', 'search'], samples: ['Корм для кошек и собак', 'Лакомства', 'Наполнители'] },
+        { id: 'zookurazh', name: 'Зоокураж', area: 'Красноярск', aliases: 'зоо кураж zookurazh', branches: true, url: 'https://zookurazh.ru/', search: ['/search/', 'query'], samples: ['Корма', 'Игрушки', 'Амуниция'] },
+        { id: 'smart-pet-store', name: 'Smart Pet Store', area: 'Иркутск', aliases: 'смарт пет стор smartpetstore', url: 'https://smartpetstore.ru/', search: ['/search/', 'q'], samples: ['Корма', 'Лакомства', 'Аксессуары'] },
+        { id: 'zooslon', name: 'ЗооСлон', area: 'Хабаровск', aliases: 'зоо слон zooslon', branches: true, url: 'https://zooslon.ru/', search: ['/catalog/', 'q'], samples: ['Корма для кошек, собак и рыб', 'Игрушки', 'Средства для ухода'] },
+        { id: 'million-druzei', name: 'Миллион друзей', area: 'Хабаровск', aliases: 'million druzei zoomagazin27', branches: true, url: 'https://zoomagazin27.ru/', search: ['/catalog/', 'q'], samples: ['Корма', 'Лакомства', 'Наполнители'] },
+        { id: 'khabsobaka', name: 'Хабсобака', area: 'Хабаровск', aliases: 'хаб собака khabsobaka', url: 'https://www.khabsobaka.ru/', samples: ['Товары для собак и кошек', 'Ошейники', 'Шлейки'] },
+        { id: 'aqua-terrarium', name: 'Аква Террариум', area: 'Пермь', aliases: 'акватеррариум перми zoo perm', branches: true, url: 'https://zoo-perm.ru/', samples: ['Аквариумы', 'Террариумы', 'Оборудование'] },
+        { id: 'shustryi-hvost', name: 'Шустрый Хвост', area: 'Воронеж', aliases: 'hvost vrn', branches: true, url: 'https://hvost-vrn.ru/', samples: ['Корма', 'Игрушки', 'Товары для экзотических животных'] },
+        { id: 'korm-drugu', name: 'Корм Другу', area: 'Ростов-на-Дону', aliases: 'kormdrugu ростов дон', url: 'https://korm-drugu.ru/', samples: ['Корма для собак и кошек', 'Лакомства', 'Зоотовары'] },
+        { id: 'kot-i-pes58', name: 'Кот и Пёс', area: 'Пенза', aliases: 'котпес kotipes пензенская область', branches: true, url: 'https://kotipes58.ru/shop', samples: ['Корма для кошек и собак', 'Лакомства', 'Аксессуары'] }
     ];
     const branchStores = stores.filter(store => store.branches);
     const byId = id => document.getElementById(id);
     const category = store => store.kind || 'Зоомагазин';
     const sampleName = sample => Array.isArray(sample) ? sample[0] : sample;
     const normalize = value => value.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
-    const keywords = stores.map(store => normalize([store.name, store.aliases, new URL(store.url).hostname, category(store), ...store.samples.map(sampleName)].join(' ')));
+    const keywords = stores.map(store => normalize([store.name, store.aliases, store.area, new URL(store.url).hostname, category(store), ...store.samples.map(sampleName)].join(' ')));
     let initialized = false;
 
     function element(tag, text, className) {
@@ -66,7 +85,7 @@ const PetCareShops = (() => {
         const icon = element('span', store.icon || store.name.charAt(0), 'shop-icon');
         icon.setAttribute('aria-hidden', 'true');
         const copy = element('span', '', 'shop-description');
-        copy.append(element('strong', store.name), element('small', category(store) + ' · ' + store.samples.map(sampleName).join(', ')));
+        copy.append(element('strong', store.name), element('small', [category(store), store.area, store.samples.map(sampleName).join(', ')].filter(Boolean).join(' · ')));
         const arrow = element('span', '⌄', 'shop-chevron');
         arrow.setAttribute('aria-hidden', 'true');
         summary.append(icon, copy, arrow);
@@ -96,15 +115,16 @@ const PetCareShops = (() => {
         for (const [i, store] of stores.entries()) {
             if (product && query) {
                 const result = link('', searchUrl(store, query), 'shop-search-result');
-                result.append(element('strong', store.name), element('small', store.search ? 'Поиск в магазине ↗' : 'По сайту через Яндекс ↗'));
+                result.append(element('strong', store.name),
+                    element('small', [store.area, store.search ? 'Поиск в магазине ↗' : 'По сайту через Яндекс ↗'].filter(Boolean).join(' · ')));
                 nodes.push(result);
             } else if (!product && tokens.every(token => keywords[i].includes(token))) nodes.push(storeCard(store));
         }
         const results = byId('shopResults');
         results.classList.toggle('shop-product-results', product);
         results.replaceChildren(...nodes);
-        byId('shopSearch').placeholder = product ? 'Например, когтеточка или название корма' : 'Например, Озон или зоомагазин';
-        byId('shopSearchLabel').textContent = product ? 'Название товара' : 'Название или тип магазина';
+        byId('shopSearch').placeholder = product ? 'Например, когтеточка или название корма' : 'Например, Ветна или Хабаровск';
+        byId('shopSearchLabel').textContent = product ? 'Название товара' : 'Название, город или тип магазина';
         byId('shopMatchCount').textContent = product ? (query ? 'Выберите, где искать этот товар' : 'Введите название товара, чтобы выбрать продавца.') :
             (nodes.length ? 'Магазинов в списке: ' + nodes.length : 'Такого магазина в каталоге пока нет.');
         const more = byId('shopSearchWeb');

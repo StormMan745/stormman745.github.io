@@ -15,11 +15,16 @@ module.exports = async ({ page, context }) => {
     const search = shops.getByRole('searchbox');
     const cards = shops.locator('.shop-card');
     const count = await cards.count();
-    assert(count >= 15);
+    assert(count >= 38);
     for (const [query, id] of [['  ОЗОН ', 'ozon'], ['wb', 'wildberries'], ['вайлдберрис', 'wildberries'], ['yandex market', 'yandex-market'], ['аквалого', 'aqua-logo']]) {
         await search.fill(query);
         assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.shop)), [id]);
     }
+    await search.fill('Хабаровск');
+    assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.shop)), ['zooslon', 'million-druzei', 'khabsobaka']);
+    await search.fill('Ветна Уфа');
+    assert.equal(await cards.count(), 1);
+    assert.match(await cards.first().locator('summary').innerText(), /Уфа/);
     await search.fill('магазин которого нет');
     assert.equal(await cards.count(), 0);
     assert(await shops.locator('#shopSearchWeb').isVisible());
@@ -35,6 +40,11 @@ module.exports = async ({ page, context }) => {
     }
     const indirect = new URL(await links.filter({hasText:'Четыре Лапы'}).getAttribute('href'));
     assert.equal(indirect.searchParams.get('text'), product + ' site:4lapy.ru');
+    const regional = links.filter({ hasText: 'ЗооЛайф' });
+    assert.match(await regional.innerText(), /Челябинск/);
+    const regionalUrl = new URL(await regional.getAttribute('href'));
+    assert.equal(regionalUrl.origin, 'https://zoolife174.ru');
+    assert.equal(regionalUrl.searchParams.get('q'), product);
     await search.fill('');
     assert.equal(await links.count(), 0);
     await shops.getByLabel('Магазин', { exact: true }).check();
@@ -53,6 +63,8 @@ module.exports = async ({ page, context }) => {
     assert.match((await query()).get('text'), /Зоозавр/);
     assert.equal(await page.locator('#clinicShopChain option[value="ozon"]').count(), 0);
     assert.equal(await page.locator('#clinicShopChain option[value="dinozavrik"]').count(), 1);
+    await page.locator('#clinicShopChain').selectOption('zverushka');
+    assert.match((await query()).get('text'), /ЗверУшка/);
     assert.equal((await query()).get('pt'), '37.61,55.75,pm2blm');
     await page.locator('#clinicShopChain').selectOption('');
     assert.equal((await query()).get('text'), 'зоомагазины');
