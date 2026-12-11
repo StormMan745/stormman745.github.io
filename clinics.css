@@ -89,3 +89,35 @@
 .clinic-native-layout .clinic-map-wrap { position: static; }
 #clinicsPage .clinic-native-layout #clinicMap { height: 680px; }
 @media (max-width: 599px) { #clinicsPage .clinic-native-layout #clinicMap { height: 650px; } }
+
+#clinicShopChain { display: block; width: min(100%, 420px); min-height: 46px; margin: 8px 0 18px; padding: 8px 14px; border: 1px solid #d7dfd0; border-radius: 12px; background: white; color: #284735; font: inherit; }
+.clinic-shop-info, .shop-food { margin: 0 0 18px; padding: 18px 20px; border-radius: 18px; background: #eaf1e4; color: #36583f; }
+.clinic-shop-info p, .shop-directory > p { line-height: 1.55; margin: 0 0 12px; }
+.shop-directory { max-width: 840px; }
+.shop-directory h3, .shop-food h3 { margin: 0 0 10px; color: #234b36; }
+.shop-directory > p { color: #53654f; max-width: 65ch; }
+.shop-card { background: #fffefa; border: 1px solid #dce5d6; border-radius: 18px; margin: 10px 0; overflow: clip; }
+.shop-card > summary { display: flex; align-items: center; gap: 14px; padding: 16px; cursor: pointer; list-style: none; }
+.shop-card > summary::-webkit-details-marker { display: none; }
+.shop-card > summary:focus-visible { outline: 3px solid #48774c; outline-offset: -4px; border-radius: 16px; }
+.shop-icon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 14px; background: #f7e9d4; font-size: 24px; }
+.shop-card[data-shop="lemurrr"] .shop-icon { background: #ebe6f4; }
+.shop-card[data-shop="zoozavr"] .shop-icon { background: #e4efd7; }
+.shop-description { display: grid; gap: 4px; color: #264b37; }
+.shop-description small { color: #53654f; }
+.shop-chevron { margin-left: auto; font-size: 20px; }
+.shop-card[open] .shop-chevron { transform: rotate(180deg); }
+.shop-body { border-top: 1px solid #e6eadf; padding: 16px; }
+.shop-body h4 { margin: 0 0 8px; color: #40563e; }
+.shop-body ul, .shop-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }
+.shop-body ul { list-style: none; margin-bottom: 16px; }
+.shop-body li a, .shop-order { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 11px; text-decoration: none; }
+.shop-body li a { color: #36543e; background: #f0f3e9; }
+.shop-order { color: white; background: #225c46; font-weight: 650; }
+.shop-order:hover { background: #194733; }
+@media (max-width: 520px) {
+    .bottom-menu { flex-wrap: wrap; row-gap: 2px; }
+    .bottom-menu a { flex: 0 0 25%; min-height: 44px; padding: 3px 1px; gap: 1px; font-size: 10px; }
+    .bottom-menu span { font-size: 18px; }
+    .app { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+}

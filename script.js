@@ -290,7 +290,7 @@ function loadClinicsRuntime() {
     if (window.PetCareClinics?.open) return Promise.resolve(window.PetCareClinics);
     if (!clinicsRuntimePromise) clinicsRuntimePromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'clinics.bundle.js?v=20261113-yandex-worldwide';
+        script.src = 'clinics.bundle.js?v=20261211-shops';
         const fail = () => {
             script.remove();
             clinicsRuntimePromise = null;
@@ -302,19 +302,49 @@ function loadClinicsRuntime() {
     });
     return clinicsRuntimePromise;
 }
-async function showClinics() {
+let shopsFromStock = false;
+function showShops({ shop, fromStock = false } = {}) {
+    if (!activeUserId) return;
+    hideAllPages();
+    const page = document.getElementById('shopsPage');
+    page.style.display = 'block';
+    markActiveNavigation('nav-shops');
+    shopsFromStock = fromStock;
+    document.getElementById('shopFoodPanel').hidden = !fromStock;
+    if (fromStock) {
+        const dog = ['собак', 'sobaki/korm-sobaki/', 'dog/food-nutrition'];
+        const bird = ['птиц', 'ptitsy/korm/'];
+        const rodent = ['грызунов', 'gryzuny-i-khorki/korm-gryzuni/', 'rodent-ferret/food-nutrition/dry-food'];
+        const food = { '🐶': dog, '🐕': dog, '🐱': ['кошек', 'koshki/korm-koshki/', 'cat/food-nutrition'],
+            '🐰': rodent, '🐹': rodent, '🐦': bird, '🦜': bird,
+            '🐠': ['рыб', 'ryby/korm-i-podkormk/', 'food-nutrition/granulated-fish-food'],
+            '🐢': ['рептилий', 'reptilii/korm-i-podkormka/', 'exotic-pets/food-nutrition'] }[appData.pet?.animal];
+        document.getElementById('shopFoodTitle').textContent = food ? `Корм для ${food[0]}` : 'Пополнить запас корма';
+        document.getElementById('shopFoodQuickLink').href = 'https://4lapy.ru/catalog/' + (food?.[1] || '');
+        const alternative = document.getElementById('shopFoodAlternative');
+        alternative.href = food === bird ? 'https://zoozavr.ru/catalog/index/name/full_feed_for_exotic_birds/' : 'https://lemurrr.ru/catalog' + (food?.[2] ? '/' + food[2] : '');
+        alternative.textContent = food === bird ? 'Зоозавр · для экзотических птиц ↗' : 'Ле’Муррр ↗';
+    }
+    if (shop !== undefined) {
+        for (const card of page.querySelectorAll('details[data-shop]')) card.open = card.dataset.shop === shop;
+    }
+    document.getElementById('shopsTitle').focus({ preventScroll: true });
+}
+
+async function showClinics(shop) {
     const currentPage = Array.from(document.querySelectorAll('.page')).find(page => page.offsetParent);
     if (currentPage && currentPage.id !== 'clinicsPage') clinicsReturnPage = currentPage.id;
     hideAllPages();
     document.getElementById('clinicsPage').style.display = 'block';
-    markActiveNavigation(clinicsReturnPage === 'healthPage' ? 'nav-health' : clinicsReturnPage === 'profilePage' ? 'nav-profile' : 'nav-home');
+    const navigation = { healthPage: 'nav-health', profilePage: 'nav-profile', shopsPage: 'nav-shops' };
+    markActiveNavigation(navigation[clinicsReturnPage] || 'nav-home');
     window.scrollTo({ top: 0, behavior: 'instant' });
     try {
         const clinics = await loadClinicsRuntime();
-        if (document.getElementById('clinicsPage').offsetParent) clinics.open();
+        if (document.getElementById('clinicsPage').offsetParent) clinics.open(shop);
     } catch {
         const status = document.getElementById('clinicStatus');
-        status.textContent = 'Не удалось загрузить поиск клиник. Проверьте интернет и откройте раздел ещё раз.';
+        status.textContent = 'Не удалось загрузить карту. Проверьте интернет и откройте раздел ещё раз.';
         status.dataset.kind = 'error';
     }
 }
@@ -322,6 +352,7 @@ function closeClinics() {
     if (clinicsReturnPage === 'healthPage') showHealth();
     else if (clinicsReturnPage === 'profilePage') showProfile();
     else if (clinicsReturnPage === 'guidesPage') showGuides();
+    else if (clinicsReturnPage === 'shopsPage') showShops({ fromStock: shopsFromStock });
     else showHome();
 }
 
@@ -4508,6 +4539,10 @@ document.getElementById("assistantForm")?.addEventListener("submit", sendAssista
 const petCareClickActions = {
     "documents-open": element => window.PetCareDocuments?.open(element.dataset.recordId || ""),
     "clinics-open": () => showClinics(),
+    "nav-shops": () => showShops(),
+    "shops-back": () => shopsFromStock ? window.PetCareExtras.open('supplies') : showHome(),
+    "shops-map": element => showClinics(element.closest('[data-shop]')?.dataset.shop || ''),
+    "shops-catalog": () => showShops({ shop: document.getElementById('clinicShopChain').value, fromStock: clinicsReturnPage === 'shopsPage' && shopsFromStock }),
     "clinics-close": () => closeClinics(),
     "guides-open": () => showGuides(),
     "guides-close": () => closeGuides(),

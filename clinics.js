@@ -42,6 +42,7 @@ function changeCountry() {
     }
 }
 const categories = Object.freeze({
+    shops: { query: 'зоомагазины', label: 'зоомагазины', openOnly: false },
     clinics: { query: 'ветеринарные клиники', label: 'ветеринарные клиники', mapLayer: 0, openOnly: true },
     hospital: { query: 'круглосуточные ветеринарные стационары', label: 'круглосуточные стационары', mapLayer: 1, openOnly: false },
     vaccination: { query: 'пункты бесплатной вакцинации животных от бешенства', label: 'пункты бесплатной вакцинации', mapLayer: 2, openOnly: false },
@@ -52,6 +53,10 @@ const categories = Object.freeze({
 function currentCategory() {
     const key = $('clinicCategory')?.value;
     const category = categories[key] || categories.clinics;
+    if (key === 'shops' && $('clinicShopChain').value) {
+        const name = $('clinicShopChain').selectedOptions[0].textContent;
+        return { ...category, query: `зоомагазин ${name}`, label: `магазины сети «${name}»` };
+    }
     return key === 'vaccination' && country !== 'RU' ? { ...category, query: 'вакцинация животных', label: 'вакцинация животных' } : category;
 }
 
@@ -88,10 +93,14 @@ function externalUrl() {
 }
 function updateCategoryControls() {
     const category = currentCategory();
+    const shops = $('clinicCategory').value === 'shops';
+    $('clinicShopFilter').hidden = !shops;
+    $('clinicShopInfo').hidden = !shops;
     $('clinicOpenOnlyLabel').hidden = !category.openOnly;
     $('clinicExternalSearch').href = externalUrl().href;
-    $('clinicOfficialMap').hidden = country !== 'RU';
-    $('clinicOfficialMap').href = `https://www.mos.ru/pgu/ru/app/dvm/mypets/?page=info&map_layer=${category.mapLayer}`;
+    $('clinicOfficialMap').hidden = country !== 'RU' || category.mapLayer == null;
+    if (category.mapLayer != null) $('clinicOfficialMap').href = `https://www.mos.ru/pgu/ru/app/dvm/mypets/?page=info&map_layer=${category.mapLayer}`;
+    else $('clinicOfficialMap').removeAttribute('href');
     $('clinicOfficialMap').textContent = `Городская карта: ${category.label} ↗`;
     $('clinicOfficialList').hidden = country !== 'RU' || $('clinicCategory').value !== 'vaccination';
 }
@@ -220,18 +229,23 @@ function cancel() {
     placeholder('Поиск отменён');
     status('Поиск отменён. Можно указать другой адрес или повторить поиск.');
 }
-export function open() {
+export function open(shop) {
     if (!initialized) {
         initialized = true;
         const entries = [...countryCodes].map(code => [code, countryNames?.of(code) || code]).sort((a,b) => a[0] === 'RU' ? -1 : b[0] === 'RU' ? 1 : a[1].localeCompare(b[1], 'ru'));
         for (const [code, label] of entries) $('clinicCountry').add(new Option(label, code));
+        for (const card of document.querySelectorAll('#shopsPage [data-shop]')) {
+            $('clinicShopChain').add(new Option(card.querySelector('summary strong').textContent, card.dataset.shop));
+        }
         $('clinicCountry').addEventListener('change', changeCountry);
         $('clinicSearchForm').addEventListener('submit', search);
         $('clinicLocateButton').addEventListener('click', locate);
         $('clinicCancel').addEventListener('click', cancel);
         $('clinicRefresh').addEventListener('click', () => { if (!isBusy()) renderMap(); });
         $('clinicOpenOnly').addEventListener('change', () => { if (point || address || country !== 'RU') { mapMode = '__results__'; renderMap(); } });
-        $('clinicCategory').addEventListener('change', () => { updateCategoryControls(); if (point || address || country !== 'RU') { mapMode = '__results__'; renderMap(); } });
+        const refreshCategory = () => { mapMode = '__results__'; updateCategoryControls(); renderMap(); };
+        $('clinicCategory').addEventListener('change', () => { $('clinicShopChain').value = ''; refreshCategory(); });
+        $('clinicShopChain').addEventListener('change', refreshCategory);
         $('clinicMapSelect').addEventListener('change', event => { mapMode = event.target.value; renderMap(); });
         window.addEventListener('petcare:clinics-close', close);
         window.addEventListener('petcare:account-reset', reset);
@@ -240,6 +254,11 @@ export function open() {
             country = savedCountry(); updateProvider();
             if ($('clinicsPage').offsetParent) renderMap();
         });
+    }
+    if (shop !== undefined) {
+        $('clinicCategory').value = 'shops';
+        $('clinicShopChain').value = shop;
+        mapMode = '__results__';
     }
     country = savedCountry(); updateProvider();
     if (point || address || country !== 'RU') renderMap(); else placeholder();
@@ -250,6 +269,7 @@ function close() { generation++; locationRequest = null; locationAttempted = fal
 function reset() {
     close(); point = null; address = ''; mapMode = '__results__'; lastSearch = 0; country = 'RU';
     $('clinicAddress').value = ''; $('clinicOpenOnly').checked = true; $('clinicCategory').value = 'clinics';
+    $('clinicShopChain').value = '';
     $('clinicMapControls').hidden = true; $('clinicLocationLegend').hidden = true; $('clinicRefresh').hidden = true;
     ['clinicAreaLabel', 'clinicResultSummary'].forEach(id => { $(id).textContent = ''; });
     placeholder(); updateProvider();
