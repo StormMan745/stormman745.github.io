@@ -12,6 +12,33 @@ module.exports = async ({ page, context }) => {
     await nav.getByRole('link', { name: 'Магазины' }).click();
     assert(await shops.isVisible());
     assert(await shops.locator('#shopFoodPanel').isHidden());
+    const search = shops.getByRole('searchbox');
+    const cards = shops.locator('.shop-card');
+    const count = await cards.count();
+    assert(count >= 15);
+    for (const [query, id] of [['  ОЗОН ', 'ozon'], ['wb', 'wildberries'], ['вайлдберрис', 'wildberries'], ['yandex market', 'yandex-market'], ['аквалого', 'aqua-logo']]) {
+        await search.fill(query);
+        assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.shop)), [id]);
+    }
+    await search.fill('магазин которого нет');
+    assert.equal(await cards.count(), 0);
+    assert(await shops.locator('#shopSearchWeb').isVisible());
+    await shops.getByLabel('Товар', { exact: true }).check();
+    const product = 'корм для кошек 2 кг & рыба + рис';
+    await search.fill(product);
+    const links = shops.locator('.shop-search-result');
+    assert.equal(await links.count(), count);
+    for (const [name, host, parameter] of [['Ozon','www.ozon.ru','text'], ['Wildberries','www.wildberries.ru','search'], ['Яндекс Маркет','market.yandex.ru','text']]) {
+        const url = new URL(await links.filter({hasText:name}).getAttribute('href'));
+        assert.equal(url.hostname, host);
+        assert.equal(url.searchParams.get(parameter), product);
+    }
+    const indirect = new URL(await links.filter({hasText:'Четыре Лапы'}).getAttribute('href'));
+    assert.equal(indirect.searchParams.get('text'), product + ' site:4lapy.ru');
+    await search.fill('');
+    assert.equal(await links.count(), 0);
+    await shops.getByLabel('Магазин', { exact: true }).check();
+    assert.equal(await cards.count(), count);
     await card.locator('summary').click();
     assert(await card.getByRole('heading', { name: 'Примерный ассортимент' }).isVisible());
     await context.route('https://zoozavr.ru/**', route => route.fulfill({ contentType: 'text/html', body: 'Каталог' }));
@@ -24,6 +51,8 @@ module.exports = async ({ page, context }) => {
     await page.waitForFunction(() => document.querySelector('.clinic-yandex-map')?.src.includes('pt='));
     const query = async () => new URL(await page.locator('.clinic-yandex-map').getAttribute('src')).searchParams;
     assert.match((await query()).get('text'), /Зоозавр/);
+    assert.equal(await page.locator('#clinicShopChain option[value="ozon"]').count(), 0);
+    assert.equal(await page.locator('#clinicShopChain option[value="dinozavrik"]').count(), 1);
     assert.equal((await query()).get('pt'), '37.61,55.75,pm2blm');
     await page.locator('#clinicShopChain').selectOption('');
     assert.equal((await query()).get('text'), 'зоомагазины');
@@ -48,11 +77,15 @@ module.exports = async ({ page, context }) => {
     const before = await page.evaluate(() => JSON.stringify(appData.foodStocks));
     await page.getByRole('button', { name: 'Купить корм' }).click();
     assert.equal(await page.locator('#shopFoodTitle').innerText(), 'Корм для собак');
+    assert.equal(await search.inputValue(), 'Корм для собак');
+    assert(await shops.getByLabel('Товар', { exact: true }).isChecked());
+    await search.fill('влажный корм');
     assert.match(await page.locator('#shopFoodQuickLink').getAttribute('href'), /korm-sobaki/);
     await shops.getByRole('button', { name: /Зоомагазины рядом/ }).click();
     assert.equal(await page.locator('#clinicShopChain').inputValue(), '');
     await page.locator('#clinicsPage [data-pc-click="clinics-close"]').click();
     assert(await shops.locator('#shopFoodPanel').isVisible());
+    assert.equal(await search.inputValue(), 'влажный корм');
     await shops.getByRole('button', { name: 'Назад' }).click();
     assert(await page.getByRole('button', { name: 'Купить корм' }).isVisible());
     assert.equal(await page.evaluate(() => JSON.stringify(appData.foodStocks)), before);

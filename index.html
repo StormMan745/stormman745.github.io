@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261028-studio"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=f3d6c75cec47">
+    <link rel="stylesheet" href="app.bundle.css?v=ccb2099faec8">
 </head>
 <body>
 <div class="app">
@@ -616,30 +616,16 @@
         <section class="shop-directory" aria-labelledby="shopOnlineTitle">
             <h3 id="shopOnlineTitle">Заказать онлайн</h3>
             <p>Выберите магазин, чтобы посмотреть ассортимент. Цена, наличие в вашем городе и оформление заказа — на сайте продавца.</p>
-            <details class="shop-card" name="shop-directory" data-shop="four-paws">
-                <summary><span class="shop-icon" aria-hidden="true">🐾</span><span class="shop-description"><strong>Четыре Лапы</strong><small>Корма, наполнители и амуниция</small></span><span class="shop-chevron" aria-hidden="true">⌄</span></summary>
-                <div class="shop-body">
-                    <h4>Примерный ассортимент</h4>
-                    <ul><li><a href="https://4lapy.ru/catalog/sobaki/korm-sobaki/" target="_blank" rel="noopener noreferrer">Корм для собак ↗</a></li><li><a href="https://4lapy.ru/catalog/sobaki/namordniki-osheyniki-povodki/" target="_blank" rel="noopener noreferrer">Ошейники и поводки ↗</a></li><li><a href="https://4lapy.ru/catalog/koshki/napolniteli-koshki/" target="_blank" rel="noopener noreferrer">Наполнитель для кошек ↗</a></li></ul>
-                    <div class="shop-actions"><a class="shop-order" href="https://4lapy.ru/catalog/" target="_blank" rel="noopener noreferrer">Заказать на сайте ↗</a><button type="button" class="clinic-button" data-pc-click="shops-map">Найти филиал</button></div>
-                </div>
-            </details>
-            <details class="shop-card" name="shop-directory" data-shop="lemurrr">
-                <summary><span class="shop-icon" aria-hidden="true">🐈</span><span class="shop-description"><strong>Ле’Муррр</strong><small>Игрушки, корма и лакомства</small></span><span class="shop-chevron" aria-hidden="true">⌄</span></summary>
-                <div class="shop-body">
-                    <h4>Примерный ассортимент</h4>
-                    <ul><li><a href="https://lemurrr.ru/catalog/dog/toys" target="_blank" rel="noopener noreferrer">Игрушки для собак ↗</a></li><li><a href="https://lemurrr.ru/catalog/cat/food-nutrition" target="_blank" rel="noopener noreferrer">Корм для кошек ↗</a></li><li><a href="https://lemurrr.ru/catalog/food-nutrition/treats" target="_blank" rel="noopener noreferrer">Лакомства ↗</a></li></ul>
-                    <div class="shop-actions"><a class="shop-order" href="https://lemurrr.ru/catalog" target="_blank" rel="noopener noreferrer">Заказать на сайте ↗</a><button type="button" class="clinic-button" data-pc-click="shops-map">Найти филиал</button></div>
-                </div>
-            </details>
-            <details class="shop-card" name="shop-directory" data-shop="zoozavr">
-                <summary><span class="shop-icon" aria-hidden="true">🦖</span><span class="shop-description"><strong>Зоозавр</strong><small>Лежанки, когтеточки и товары для птиц</small></span><span class="shop-chevron" aria-hidden="true">⌄</span></summary>
-                <div class="shop-body">
-                    <h4>Примерный ассортимент</h4>
-                    <ul><li><a href="https://zoozavr.ru/catalog/index/name/dog_beds/" target="_blank" rel="noopener noreferrer">Лежанки для собак ↗</a></li><li><a href="https://zoozavr.ru/catalog/index/name/scratching_cats/" target="_blank" rel="noopener noreferrer">Когтеточки ↗</a></li><li><a href="https://zoozavr.ru/catalog/index/name/full_feed_for_exotic_birds/" target="_blank" rel="noopener noreferrer">Корм для экзотических птиц ↗</a></li></ul>
-                    <div class="shop-actions"><a class="shop-order" href="https://zoozavr.ru/" target="_blank" rel="noopener noreferrer">Заказать на сайте ↗</a><button type="button" class="clinic-button" data-pc-click="shops-map">Найти филиал</button></div>
-                </div>
-            </details>
+            <fieldset id="shopSearchModes" class="shop-modes">
+                <legend>Что найти</legend>
+                <label><input id="shopModeStore" type="radio" name="shopSearchMode" checked>Магазин</label>
+                <label><input id="shopModeProduct" type="radio" name="shopSearchMode">Товар</label>
+            </fieldset>
+            <label id="shopSearchLabel" for="shopSearch">Название или тип магазина</label>
+            <input id="shopSearch" type="search" maxlength="160" autocomplete="off" placeholder="Например, Озон или зоомагазин">
+            <p id="shopMatchCount" role="status"></p>
+            <div id="shopResults"></div>
+            <a id="shopSearchWeb" target="_blank" rel="noopener noreferrer" hidden>Найти других продавцов в Яндексе ↗</a>
         </section>
     </section>
 
@@ -966,6 +952,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=0d26e8cbaf41"></script>
+<script src="app.bundle.js?v=ce6bf16f32ee"></script>
 </body>
 </html>

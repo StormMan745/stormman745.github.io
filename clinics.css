@@ -115,6 +115,22 @@
 .shop-body li a { color: #36543e; background: #f0f3e9; }
 .shop-order { color: white; background: #225c46; font-weight: 650; }
 .shop-order:hover { background: #194733; }
+.shop-modes { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 18px 0 14px; }
+.shop-modes legend, #shopSearchLabel { display: block; margin-bottom: 6px; color: #36543e; font-weight: 650; }
+.shop-modes label { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: 0; padding: 6px 12px; border: 1px solid #c9d8c6; border-radius: 12px; cursor: pointer; }
+.shop-modes input { width: 16px; height: 16px; margin: 0; accent-color: #225c46; }
+.shop-modes label:has(:checked) { background: #e7f2e7; color: #244e38; }
+#shopSearch { box-sizing: border-box; width: 100%; margin: 0; min-height: 46px; padding: 10px 14px; border: 1px solid #9aaf98; border-radius: 12px; background: white; font: inherit; font-size: 16px; }
+#shopMatchCount { margin: 10px 0; color: #53654f; }
+.shop-product-results { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 8px; }
+.shop-search-result { display: grid; gap: 4px; padding: 12px 14px; background: #fffefa; color: #234b36; border: 1px solid #dce5d6; border-radius: 13px; text-decoration: none; }
+.shop-search-result small { color: #566a52; }
+.shop-search-result:hover { border-color: #799977; }
+.shop-sample { display: inline-block; padding: 6px 10px; background: #f0f3e9; border-radius: 9px; }
+#shopSearchWeb:not([hidden]) { display: inline-flex; min-height: 44px; align-items: center; margin-top: 12px; color: #275b40; }
+.shop-card[data-shop="ozon"] .shop-icon { background: #e3edff; color: #174ebb; }
+.shop-card[data-shop="wildberries"] .shop-icon { background: #f2e1f4; color: #7a247b; }
+.shop-card[data-shop="yandex-market"] .shop-icon { background: #fff0ae; color: #63420e; }
 @media (max-width: 520px) {
     .bottom-menu { flex-wrap: wrap; row-gap: 2px; }
     .bottom-menu a { flex: 0 0 25%; min-height: 44px; padding: 3px 1px; gap: 1px; font-size: 10px; }

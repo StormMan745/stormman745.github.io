@@ -234,8 +234,8 @@ export function open(shop) {
         initialized = true;
         const entries = [...countryCodes].map(code => [code, countryNames?.of(code) || code]).sort((a,b) => a[0] === 'RU' ? -1 : b[0] === 'RU' ? 1 : a[1].localeCompare(b[1], 'ru'));
         for (const [code, label] of entries) $('clinicCountry').add(new Option(label, code));
-        for (const card of document.querySelectorAll('#shopsPage [data-shop]')) {
-            $('clinicShopChain').add(new Option(card.querySelector('summary strong').textContent, card.dataset.shop));
+        for (const store of PetCareShops.branchStores) {
+            $('clinicShopChain').add(new Option(store.name, store.id));
         }
         $('clinicCountry').addEventListener('change', changeCountry);
         $('clinicSearchForm').addEventListener('submit', search);
