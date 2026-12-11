@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="theme-color" content="#174f3b">
+    <meta name="description" content="Гостевой просмотр PetCare на примере питомца Барни.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>PetCare · Гостевой просмотр</title>
+    <link rel="icon" href="/assets/petcare-192.png">
+    <link rel="stylesheet" href="/app.bundle.css?v=d98374fc9abb">
+    <link rel="stylesheet" href="guest.css">
+    <script src="/frameguard.js"></script>
+    <script src="guest.js" defer></script>
+    <script src="/pet-scene.js" defer></script>
+</head>
+<body>
+    <div class="app guest-app">
+        <header class="guest-header">
+            <a class="guest-brand" href="#home"><img src="/assets/petcare-192.png" width="36" height="36" alt="">PetCare</a>
+        </header>
+        <p class="guest-notice"><strong>Гостевой режим</strong><span>Вымышленные данные · только просмотр</span></p>
+
+        <main>
+            <section id="home" class="page guest-page" data-guest-page aria-labelledby="home-title">
+                <div class="welcome studio-welcome">
+                    <div class="welcome-copy">
+                        <h1 id="home-title" tabindex="-1">Забота о питомце каждый день</h1>
+                        <p>Познакомьтесь с Барни и посмотрите, как PetCare хранит записи о здоровье и напоминает о важных делах.</p>
+                        <a class="studio-button" href="#pet">Профиль Барни</a>
+                    </div>
+                    <div class="pet-scene hero-pet-scene" data-pet-scene="demo" data-animal="🐶" role="group" aria-label="3D-модель Барни">
+                        <span class="scene-orbit" aria-hidden="true"></span>
+                        <span class="scene-spark scene-spark-a" aria-hidden="true">✦</span>
+                        <span class="scene-spark scene-spark-b" aria-hidden="true">✧</span>
+                        <span class="pet-scene-fallback" aria-hidden="true">🐶</span>
+                        <div class="scene-caption"><span class="status-dot"></span><span>Барни</span></div>
+                        <button class="scene-rotate" type="button" data-pet-rotate aria-label="Повернуть 3D-модель">↻</button>
+                    </div>
+                </div>
+                <div class="care-overview guest-overview" aria-label="Разделы PetCare">
+                    <a class="overview-item" href="#health"><span class="overview-icon" aria-hidden="true">♡</span><span><strong>3</strong><small>записи о здоровье</small></span></a>
+                    <a class="overview-item" href="#reminders"><span class="overview-icon" aria-hidden="true">◷</span><span><strong>2</strong><small>напоминания</small></span></a>
+                    <a class="overview-item" href="#assistant"><span class="overview-icon" aria-hidden="true">✦</span><span><strong>Чат</strong><small>пример ответа ИИ</small></span></a>
+                </div>
+                <section class="today" aria-labelledby="routine-title">
+                    <div class="section-heading"><h2 id="routine-title">Ежедневный уход</h2><p>1 из 3 выполнено</p></div>
+                    <ul class="guest-rows">
+                        <li><span class="task-icon" aria-hidden="true">✓</span><div><strong>Утренняя прогулка</strong><p>08:00 · Выполнено</p></div></li>
+                        <li><span class="task-icon" aria-hidden="true">◷</span><div><strong>Кормление</strong><p>18:30 · Запланировано</p></div></li>
+                        <li><span class="task-icon" aria-hidden="true">◷</span><div><strong>Вечерняя прогулка</strong><p>20:00 · Запланировано</p></div></li>
+                    </ul>
+                </section>
+            </section>
+
+            <section id="pet" class="page guest-page" data-guest-page aria-labelledby="pet-title">
+                <h2 class="guest-title" id="pet-title" tabindex="-1">Профиль питомца</h2>
+                <div class="pet-big-card guest-pet-card">
+                    <div class="guest-pet-avatar" aria-hidden="true">🐶</div>
+                    <h3>Барни</h3>
+                    <p>Золотистый ретривер</p>
+                </div>
+                <div class="health-passport guest-card">
+                    <h3>О питомце</h3>
+                    <dl class="passport-grid guest-facts">
+                        <div><dt>Возраст</dt><dd>3 года</dd></div>
+                        <div><dt>Вес</dt><dd>28 кг</dd></div>
+                        <div><dt>Пол</dt><dd>Кобель</dd></div>
+                        <div><dt>Окрас</dt><dd>Золотистый</dd></div>
+                    </dl>
+                    <a class="studio-button" href="#health">Открыть медкарту</a>
+                </div>
+            </section>
+
+            <section id="health" class="page guest-page" data-guest-page aria-labelledby="health-title">
+                <h2 class="guest-title" id="health-title" tabindex="-1">Здоровье Барни</h2>
+                <div class="health-passport guest-card">
+                    <h3>Медицинская карточка</h3>
+                    <dl class="passport-grid guest-facts">
+                        <div><dt>Аллергии</dt><dd>Не указаны</dd></div>
+                        <div><dt>Постоянные лекарства</dt><dd>Нет записей</dd></div>
+                    </dl>
+                </div>
+                <div class="health-passport guest-card">
+                    <h3>История здоровья</h3>
+                    <details class="guest-record"><summary><strong>Плановый осмотр</strong><span>9 декабря 2026</span></summary><p>На приёме записали вес Барни и добавили заметку о состоянии зубов.</p></details>
+                    <details class="guest-record"><summary><strong>Запись о взвешивании</strong><span>2 декабря 2026</span></summary><p>В карточке сохранён вес 28 кг.</p></details>
+                    <details class="guest-record"><summary><strong>Вакцинация</strong><span>18 ноября 2026</span></summary><p>В карточке сохранена дата прививки и отметка из ветпаспорта.</p></details>
+                </div>
+            </section>
+
+            <section id="reminders" class="page guest-page" data-guest-page aria-labelledby="reminders-title">
+                <h2 class="guest-title" id="reminders-title" tabindex="-1">Напоминания</h2>
+                <div class="home-reminders guest-card">
+                    <h3>Запланировано для Барни</h3>
+                    <ul class="guest-rows">
+                        <li><span class="task-icon" aria-hidden="true">♡</span><div><strong>Плановый визит к ветеринару</strong><p>18 декабря 2026 · 15:00</p></div></li>
+                        <li><span class="task-icon" aria-hidden="true">✓</span><div><strong>Записать вес Барни</strong><p>27 декабря 2026 · 12:00</p></div></li>
+                    </ul>
+                </div>
+            </section>
+
+            <section id="assistant" class="page guest-page" data-guest-page aria-labelledby="assistant-title">
+                <h2 class="guest-title" id="assistant-title" tabindex="-1">ИИ-помощник</h2>
+                <div class="health-passport guest-card guest-chat">
+                    <h3>Пример переписки</h3>
+                    <p class="guest-question">Что взять на плановый осмотр Барни?</p>
+                    <p class="guest-answer">Возьмите ветпаспорт, результаты прошлых обследований и список вопросов к врачу. В PetCare можно заранее открыть медкарту Барни и найти нужные записи.</p>
+                </div>
+            </section>
+        </main>
+
+        <nav class="bottom-menu guest-menu" aria-label="Разделы гостевого просмотра">
+            <a href="#home"><span aria-hidden="true">🏠</span>Главная</a>
+            <a href="#pet"><span aria-hidden="true">🐾</span>Питомец</a>
+            <a href="#health"><span aria-hidden="true">♡</span>Здоровье</a>
+            <a href="#reminders"><span aria-hidden="true">🔔</span>Планы</a>
+            <a href="#assistant"><span aria-hidden="true">✦</span>ИИ-чат</a>
+        </nav>
+    </div>
+</body>
+</html>
