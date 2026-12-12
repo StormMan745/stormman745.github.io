@@ -80,8 +80,37 @@ module.exports = async ({ page, context }) => {
         }
     }
 
+    const categoriesByStore = await cards.evaluateAll(items => items.map(item => ({
+        id: item.dataset.shop,
+        categories: [...item.querySelectorAll('.shop-body ul li')].map(entry => ({
+            label: entry.textContent,
+            href: entry.firstElementChild?.href,
+            target: entry.firstElementChild?.target
+        }))
+    })));
+    for (const { id, categories } of categoriesByStore) {
+        assert(categories.length >= 2, id);
+        const urls = categories.map(category => category.href);
+        assert.equal(new Set(urls).size, categories.length, id);
+        for (const { label, href, target } of categories) {
+            assert(label.endsWith(' ↗') && href?.startsWith('https://'), id);
+            assert.equal(target, '_blank', id);
+        }
+    }
+    assert(categoriesByStore.find(store => store.id === 'zoo-galereya').categories.every(category =>
+        new URL(category.href).hostname === 'market.yandex.ru' && new URL(category.href).searchParams.has('hid')));
+    assert(categoriesByStore.find(store => store.id === 'kot-i-pes58').categories.every(category => category.href.includes('/shop#:~:text=')));
+    const regionalCard = shops.locator('[data-shop="zoolife"]');
+    await regionalCard.locator('summary').click();
+    const foodCategory = 'https://zoolife174.ru/catalog/sobaki/sukhie_korma1/';
+    await context.route(foodCategory, route => route.fulfill({ contentType: 'text/html', body: 'Корм для собак' }));
+    const [foodTab] = await Promise.all([page.waitForEvent('popup'), regionalCard.getByRole('link', { name: /Сухой корм для собак/ }).click()]);
+    await foodTab.waitForLoadState();
+    assert.equal(foodTab.url(), foodCategory);
+    await foodTab.close();
+
     await card.locator('summary').click();
-    assert(await card.getByRole('heading', { name: 'Примерный ассортимент' }).isVisible());
+    assert(await card.getByRole('heading', { name: 'Категории товаров' }).isVisible());
     await context.route('https://zoozavr.ru/**', route => route.fulfill({ contentType: 'text/html', body: 'Каталог' }));
     const [seller] = await Promise.all([page.waitForEvent('popup'), card.getByRole('link', { name: /Когтеточки/ }).click()]);
     await seller.waitForLoadState();

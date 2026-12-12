@@ -126,7 +126,6 @@
 .shop-search-result { display: grid; gap: 4px; padding: 12px 14px; background: #fffefa; color: #234b36; border: 1px solid #dce5d6; border-radius: 13px; text-decoration: none; }
 .shop-search-result small { color: #566a52; }
 .shop-search-result:hover { border-color: #799977; }
-.shop-sample { display: inline-block; padding: 6px 10px; background: #f0f3e9; border-radius: 9px; }
 #shopSearchWeb:not([hidden]) { display: inline-flex; min-height: 44px; align-items: center; margin-top: 12px; color: #275b40; }
 .shop-card[data-shop="ozon"] .shop-icon { background: #e3edff; color: #174ebb; }
 .shop-card[data-shop="wildberries"] .shop-icon { background: #f2e1f4; color: #7a247b; }
