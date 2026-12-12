@@ -27,6 +27,7 @@ jobs:
       - run: npm run --prefix tools check:build
       - run: node tools/build-memories.cjs --check
       - run: node tools/check-site-security.cjs
+      - run: node tools/check-offline-shell.cjs
       - run: node tools/security-edge-check.cjs
       - run: node tools/check-assistant-records.cjs
       - run: node tools/check-care-edge.cjs

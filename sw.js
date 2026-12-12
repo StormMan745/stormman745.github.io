@@ -1,7 +1,7 @@
-const CACHE_NAME = "petcare-shell-9b74bafbb5737881";
+const CACHE_NAME = "petcare-shell-952617cffb334bf0";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=d171e141ca93",
+    "/app.bundle.js?v=064d5965cfde",
     "/app.bundle.css?v=6e41e3b4d378",
     "/memories.bundle.js",
     "/vet.html",
@@ -25,6 +25,30 @@ const SHELL_FILES = [
 ];
 const shellKeys = new Map(SHELL_FILES.map(key => [key.split("?")[0], key]));
 const publicPages = new Set(["/", "/index.html", "/vet.html", "/collar.html", "/document-print.html"]);
+const isAppUrl = url => url.origin === self.location.origin && (url.pathname === "/" || url.pathname === "/index.html");
+
+async function olderShells() {
+    const releases = (await caches.keys()).filter(key => key.startsWith("petcare-shell-"));
+    const current = releases.indexOf(CACHE_NAME);
+    return current > 0 ? releases.slice(0, current) : [];
+}
+
+async function loadNavigation(request, pathname) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    let response;
+    try {
+        response = await fetch(request, { signal: controller.signal });
+        if (response.status < 500) return response;
+    } catch { /* The installed shell can serve known pages during a failed connection. */ }
+    finally { clearTimeout(timer); }
+
+    // Use only the static page and keep account-specific URL parameters out of the cache.
+    const key = pathname === "/" ? "/index.html" : pathname;
+    const offline = await caches.match(key, { cacheName: CACHE_NAME }).catch(() => undefined);
+    return offline || response ||
+        new Response("Нет связи. Откройте PetCare один раз при наличии интернета.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
 
 self.addEventListener("install", event => {
     event.waitUntil(
@@ -36,10 +60,8 @@ self.addEventListener("install", event => {
 
 self.addEventListener("activate", event => {
     event.waitUntil(
-        caches.keys()
-            .then(keys => Promise.all(keys
-                .filter(key => key.startsWith("petcare-shell-") && key !== CACHE_NAME)
-                .map(key => caches.delete(key))))
+        olderShells()
+            .then(keys => Promise.all(keys.slice(0, -1).map(key => caches.delete(key))))
             .then(() => self.clients.claim())
     );
 });
@@ -52,22 +74,23 @@ self.addEventListener("fetch", event => {
 
     if (request.mode === "navigate") {
         if (!publicPages.has(url.pathname)) return;
-        // Only the static document from installation is eligible for offline navigation.
-        // An incoming link may contain an invitation or an Auth callback.
-        event.respondWith(fetch(request).catch(async () => {
-            const offline = await caches.open(CACHE_NAME)
-                .then(cache => cache.match(url.pathname === "/" ? "/index.html" : url.pathname)).catch(() => undefined);
-            return offline ||
-                new Response("Нет связи. Откройте PetCare один раз при наличии интернета.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-        }));
+        event.respondWith(loadNavigation(request, url.pathname));
         return;
     }
 
     const shellKey = shellKeys.get(url.pathname);
     const asset = url.pathname.startsWith("/assets/vendor/") || /^\/assets\/install-(desktop|mobile)\.jpg$/.test(url.pathname);
     if ((!shellKey && !asset) || (url.search && !/^\?v=[\w.-]+$/.test(url.search))) return;
-    const useCached = asset || (shellKey?.includes("?v=") && shellKey === url.pathname + url.search);
+    const versioned = shellKey?.includes("?v=");
+    const requested = url.pathname + url.search;
+    const useCached = asset || (versioned && shellKey === requested);
     event.respondWith((async () => {
+        // A tab can still use the previous shell after the worker has updated.
+        if (versioned && url.search && requested !== shellKey) {
+            const previous = (await olderShells().catch(() => [])).pop();
+            const exact = previous && await caches.match(request, { cacheName: previous }).catch(() => undefined);
+            return exact || fetch(request);
+        }
         const cache = await caches.open(CACHE_NAME).catch(() => null);
         if (!cache) return fetch(request);
         const key = shellKey || url.pathname;
@@ -124,16 +147,18 @@ self.addEventListener("notificationclick", event => {
         let targetUrl = new URL("/?page=reminders", self.location.origin);
         try {
             const requestedUrl = new URL(event.notification.data?.url || "/?page=reminders", self.location.origin);
-            if (requestedUrl.origin === self.location.origin) targetUrl = requestedUrl;
+            if (isAppUrl(requestedUrl)) targetUrl = requestedUrl;
         } catch {
             // Keep the same-origin reminders page as the safe fallback.
         }
 
         const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-        const existing = windows.find(client => new URL(client.url).origin === self.location.origin);
+        const existing = windows.find(client => isAppUrl(new URL(client.url)));
         if (existing) {
-            await existing.navigate(targetUrl.href);
-            return existing.focus();
+            try {
+                const appWindow = await existing.navigate(targetUrl.href);
+                if (appWindow) return await appWindow.focus();
+            } catch { /* The tab may have closed while the notification was opening. */ }
         }
         return self.clients.openWindow(targetUrl.href);
     })());

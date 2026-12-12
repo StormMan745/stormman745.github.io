@@ -182,8 +182,8 @@ const PetCareShops = (() => {
     const byId = id => document.getElementById(id);
     const category = store => store.kind || 'Зоомагазин';
     const normalize = value => value.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
-    const keywords = stores.map(store => normalize([store.name, store.aliases, store.area, new URL(store.url).hostname, category(store), ...store.samples.map(([name]) => name)].join(' ')));
-    let initialized = false;
+    const cardsById = new Map();
+    let keywords;
 
     function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -210,6 +210,8 @@ const PetCareShops = (() => {
         return url.href;
     }
     function storeCard(store) {
+        const existing = cardsById.get(store.id);
+        if (existing) return existing;
         const card = element('details', '', 'shop-card');
         card.setAttribute('name', 'shop-directory');
         card.dataset.shop = store.id;
@@ -238,6 +240,7 @@ const PetCareShops = (() => {
         }
         body.append(element('h4', 'Категории товаров'), list, actions);
         card.append(summary, body);
+        cardsById.set(store.id, card);
         return card;
     }
     function render() {
@@ -254,7 +257,13 @@ const PetCareShops = (() => {
         }
         const results = byId('shopResults');
         results.classList.toggle('shop-product-results', product);
-        results.replaceChildren(...nodes);
+        if (results.children.length !== nodes.length || nodes.some((node, i) => results.children[i] !== node)) {
+            const visible = new Set(nodes);
+            for (const card of results.querySelectorAll('.shop-card[open]')) {
+                if (!visible.has(card)) card.open = false;
+            }
+            results.replaceChildren(...nodes);
+        }
         byId('shopSearch').placeholder = product ? 'Например, когтеточка или название корма' : 'Например, Ветна или Хабаровск';
         byId('shopSearchLabel').textContent = product ? 'Название товара' : 'Название, город или тип магазина';
         byId('shopMatchCount').textContent = product ? (query ? 'Выберите, где искать этот товар' : 'Введите название товара, чтобы выбрать продавца.') :
@@ -265,17 +274,20 @@ const PetCareShops = (() => {
         else more.removeAttribute('href');
     }
     function open({ shop, foodQuery, keepSearch }) {
-        if (!initialized) {
-            initialized = true;
+        if (!keywords) {
+            keywords = stores.map(store => normalize([store.name, store.aliases, store.area, new URL(store.url).hostname,
+                category(store), ...store.samples.map(([name]) => name)].join(' ')));
             byId('shopSearch').addEventListener('input', render);
             byId('shopSearchModes').addEventListener('change', render);
             window.addEventListener('petcare:account-reset', () => {
+                for (const card of cardsById.values()) card.open = false;
                 byId('shopModeStore').checked = true;
                 byId('shopSearch').value = '';
                 render();
             });
         }
         if (!keepSearch) {
+            for (const card of cardsById.values()) card.open = false;
             byId(foodQuery && shop === undefined ? 'shopModeProduct' : 'shopModeStore').checked = true;
             byId('shopSearch').value = shop === undefined ? foodQuery || '' : '';
             render();

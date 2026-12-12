@@ -16,6 +16,16 @@ module.exports = async ({ page, context }) => {
     const cards = shops.locator('.shop-card');
     const count = await cards.count();
     assert(count >= 30);
+    const stableCard = shops.locator('[data-shop="four-paws"]');
+    await stableCard.locator('summary').click();
+    await stableCard.evaluate(node => { node.dataset.testShopCard = 'original'; });
+    await search.fill('4 лапы');
+    assert.equal(await stableCard.getAttribute('data-test-shop-card'), 'original');
+    assert(await stableCard.evaluate(node => node.open), 'A matching open card stays open while filtering');
+    await search.fill('Ветна');
+    await search.fill('');
+    assert.equal(await stableCard.getAttribute('data-test-shop-card'), 'original');
+    assert(await stableCard.evaluate(node => !node.open), 'A card filtered out no longer controls the accordion');
     for (const id of ['zoo-galereya', 'shustryi-hvost', 'kot-i-pes58']) {
         assert.equal(await shops.locator(`[data-shop="${id}"]`).count(), 0);
     }
