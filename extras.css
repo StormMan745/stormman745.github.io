@@ -363,6 +363,36 @@
 .extras-search-entry .extras-entry-icon svg { width: 22px; height: 22px; }
 .extras-search-entry .extras-entry-arrow { background: #cbdcba; }
 .extras-search-entry .extras-entry-copy strong { font-size: 15px; font-weight: 700; }
+.extras-search-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.extras-search-shortcuts .extras-search-entry { margin: 0; }
+.extras-search-entry[data-kind=features] {
+    color: #473461;
+    background: #efe8f8;
+    border-color: #b7a4cd;
+    box-shadow: 0 3px 0 #c6b6d9, inset 0 1px #fff;
+}
+.extras-search-entry[data-kind=features] .extras-entry-icon {
+    background: #694d87;
+    box-shadow: 0 2px 0 #4f3968;
+}
+.extras-search-entry[data-kind=features] .extras-entry-arrow { background: #e2d6ef; }
+.extras-feature-status { margin: 4px 0 8px; color: #4b5c53; font-size: 14px; }
+.extras-feature-results {
+    display: grid;
+    gap: 10px;
+    max-height: min(45vh, 24rem);
+    padding: 5px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.extras-feature-results:empty { display: none; }
+.extras-feature-results .extras-result { margin: 0; padding: 12px 14px; min-height: 52px; }
+.extras-feature-results .extras-result span { color: #4b5c53; }
 .extras-page .care-button, .extras-dialog .care-button, .extras-chat-draft .care-button, .extras-tag-preview a {
     border: 1px solid #96b086; border-radius: 14px; color: #264b34;
     background: linear-gradient(155deg,#eef5e6,#dcebcf);
@@ -414,6 +444,9 @@
     .extras-shortcuts { grid-template-columns: 1fr; gap: 14px; }
     .extras-entry { min-height: 88px; padding: 14px; gap: 12px; }
     .extras-search-entry { min-height: 60px; }
+    .extras-search-shortcuts .extras-search-entry { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; padding: 9px; }
+    .extras-search-shortcuts .extras-entry-icon { width: 32px; height: 32px; }
+    .extras-search-shortcuts .extras-entry-arrow { display: none; }
     .extras-entry-copy strong { font-size: 16px; }
     .extras-dialog form > .care-button { width: 100%; margin: 6px 0; }
     .extras-tag-preview a, .extras-tag-preview button { width: 100%; }
@@ -425,6 +458,7 @@
     .extras-dialog form[aria-busy=true] .primary-button::before { animation: none; }
 }
 @media (max-width:359px) {
+    .extras-search-shortcuts { grid-template-columns: 1fr; gap: 10px; }
     .extras-dialog { width: calc(100vw - 16px); max-width: calc(100vw - 16px); padding: 20px 12px; }
     .extras-options span { font-size: 12px; }
 }

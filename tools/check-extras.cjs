@@ -3,6 +3,41 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
  const open=kind=>page.evaluate(kind=>PetCareExtras.open(kind),kind),form=()=>page.locator('#extrasDialog form'),done=()=>page.waitForFunction(()=>!document.getElementById('extrasDialog').open);
  const save=async()=>{await form().locator('button[type=submit]').click();try{await done();}catch(e){console.log(await page.locator('#extrasFormStatus').innerText());console.log(await form().evaluate(f=>[...f.elements].filter(x=>x.validity&&!x.validity.valid).map(x=>({id:x.id,message:x.validationMessage}))));throw e;}};
  const click=label=>page.getByRole('button',{name:label,exact:true}).click();
+ const featureQuery=page.getByRole('searchbox',{name:'Что вы хотите сделать?'});
+ const featureDialog=page.getByRole('dialog',{name:'Найти функцию'});
+ const featureTrigger=page.getByRole('button',{name:'Найти функцию',exact:true});
+ await featureTrigger.click();
+ await featureDialog.waitFor();
+ assert(await featureQuery.evaluate(node=>document.activeElement===node));
+ assert(await featureDialog.getByRole('button',{name:/Магазины Зоотовары/}).isVisible());
+ await featureQuery.fill('  ПРИЁМЫ!  ');
+ assert(await featureDialog.getByRole('button',{name:/Курсы лекарств/}).isVisible());
+ await featureQuery.fill('<img src=x>');
+ assert.match(await featureDialog.getByRole('status').first().innerText(),/Ничего не найдено/);
+ assert.equal(await featureDialog.locator('img').count(),0);
+ await page.keyboard.press('Escape');
+ await done();
+ assert(await featureTrigger.evaluate(node=>document.activeElement===node));
+ await featureTrigger.click();
+ await featureQuery.fill('остаток корма');
+ await featureQuery.press('Enter');
+ assert.equal(await page.getByRole('button',{name:'Запас корма',exact:true}).getAttribute('aria-pressed'),'true');
+ await page.evaluate(()=>showProfile());
+ await featureTrigger.click();
+ await featureQuery.fill('распечатать PDF');
+ await featureDialog.getByRole('button',{name:/Печать записей о здоровье/}).click();
+ assert(await page.locator('#healthExportDialog').isVisible());
+ await page.keyboard.press('Escape');
+ await page.evaluate(()=>showHome());
+ await page.getByRole('button',{name:'Общий поиск по записям, документам и назначениям'}).click();
+ assert(await page.locator('#extrasQuery').isVisible());
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:950});
+  await page.evaluate(()=>showHome());
+  await featureTrigger.click();
+  assert(await featureQuery.evaluate(node=>node.getBoundingClientRect().right<=innerWidth),'Feature search fits '+width);
+  await page.keyboard.press('Escape');
+ }
  await page.evaluate(async()=>{appData.pets.push({id:'pet-two',name:'Кошка',animal:'🐱'});await saveData()});
  await open('wellbeing');await click('Отметить сегодня');
  for(const [name,value] of [['appetite','1'],['activity','2'],['mood','2']])await page.locator(`input[name=${name}][value="${value}"]`).check();
@@ -10,7 +45,7 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
  assert.equal(profiles.get(uid).data.wellbeingEntries.length,1);assert.equal(await page.locator('details[open]').count(),0);
  await page.locator('#extrasContent summary').click();await page.locator('#extrasContent .extras-record').first().waitFor();assert(await page.locator('#extrasContent').innerText().then(s=>s.includes('<img')));assert.equal(await page.locator('#extrasContent img').count(),0,'Untrusted diary text stays text');
  await page.evaluate(()=>switchPet('pet-two'));await open('wellbeing');assert.equal(await page.getByRole('button',{name:'Отметить сегодня',exact:true}).count(),1);
- await page.evaluate(()=>switchPet('pet-one'));await open('supplies');
+ await page.evaluate(()=>switchPet('pet-one'));await open('supplies');await click('Расходы');
  async function expense(amount,title){await click('＋ Добавить расход');await page.locator('#expenseTitle').fill(title);await page.locator('#expenseAmount').fill(amount);await save();}
  await expense('0.10','Корм');await expense('0,20','Корм тест');assert.equal(await page.locator('.extras-total').innerText(),'0,30 ₽');
  assert.equal(profiles.get(uid).data.expenses.reduce((n,r)=>n+r.amountKopecks,0),30,'Integer kopecks avoid rounding drift');
@@ -20,13 +55,15 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
  assert.deepEqual(await page.evaluate(()=>PetCareExtras.foodEstimate({date:'2026-10-24',grams:2000,dailyGrams:250,leadDays:3},'2026-10-26')),{remaining:1500,daysLeft:6,buyDate:'2026-10-29'});
  assert.equal(await page.evaluate(()=>PetCareExtras.foodEstimate({date:'2026-10-24',grams:2000,dailyGrams:250,leadDays:3},'2026-12-01').remaining),0);
  // New collections reuse the same durable offline store and account merge.
- setAvailable(false);await context.setOffline(true);await click('Уточнить / пополнить запас');await page.locator('#foodAmount').fill('3');await save();await page.reload();await page.waitForFunction(()=>window.PetCareExtras&&activeUserId);
+ setAvailable(false);await context.setOffline(true);
+ await page.evaluate(()=>showHome());await featureTrigger.click();await featureQuery.fill('остаток корма');await featureQuery.press('Enter');
+ await click('Уточнить / пополнить запас');await page.locator('#foodAmount').fill('3');await save();await page.reload();await page.waitForFunction(()=>window.PetCareExtras&&activeUserId);
  assert.equal(await page.evaluate(()=>appData.foodStocks[0].grams),3000);assert.equal(await page.evaluate(()=>appData.expenses.length),2);assert.equal(await page.evaluate(()=>appData.wellbeingEntries.length),1);
  setAvailable(true);await context.setOffline(false);await page.evaluate(()=>PetCareSync.flush());await page.waitForFunction(()=>PetCareSync.state.phase==='saved');assert.equal(profiles.get(uid).data.foodStocks[0].grams,3000);
  documents.push({id:'doc-search',user_id:uid,pet_id:'pet-one',title:'Анализ крови',file_name:'analysis.pdf',category:'Анализ',deleted_at:null},{id:'doc-other',user_id:other,pet_id:'pet-one',title:'PRIVATE SECRET',deleted_at:null});
  await page.evaluate(async()=>{appData.healthRecords.push({id:'health-search',petId:'pet-one',name:'Анализ на приёме',note:'контроль'});appData.medicationCourses=[{id:'course-search',petId:'pet-one',name:'Назначение',dosage:'По назначению',instructions:'После анализа'}];await saveData();});
- await open('search');await page.locator('#extrasQuery').fill('анализ');await page.waitForFunction(()=>document.querySelectorAll('.extras-result').length===3);assert(!await page.locator('#extrasContent').innerText().then(s=>s.includes('PRIVATE SECRET')));
- await page.locator('.extras-result').filter({hasText:'Анализ крови'}).click();assert(await page.locator('#extrasDialogContent').innerText().then(s=>s.includes('analysis.pdf')));await page.keyboard.press('Escape');
+ await open('search');await page.locator('#extrasQuery').fill('анализ');await page.waitForFunction(()=>document.querySelectorAll('#extrasResults .extras-result').length===3);assert(!await page.locator('#extrasContent').innerText().then(s=>s.includes('PRIVATE SECRET')));
+ await page.locator('#extrasResults .extras-result').filter({hasText:'Анализ крови'}).click();assert(await page.locator('#extrasDialogContent').innerText().then(s=>s.includes('analysis.pdf')));await page.keyboard.press('Escape');
  await page.evaluate(()=>showAssistant());await page.locator('#assistantQuestion').fill('Напомни о прививке завтра в 10:00');await page.locator('#assistantForm').evaluate(f=>f.requestSubmit());await page.waitForFunction(()=>document.querySelector('.extras-chat-draft'));
  assert.equal(await page.evaluate(()=>appData.reminders.length),0,'A chat suggestion never performs the action');
  await click('Проверить и подтвердить');assert.equal(await page.locator('#draftTime').inputValue(),'10:00');await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>appData.reminders.length),0);
@@ -44,5 +81,5 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
  await page.getByRole('button',{name:'Отключить карточку',exact:true}).waitFor();await click('Отключить карточку');await page.waitForFunction(()=>!document.querySelector('.extras-tag-preview'));await publicPage.reload();await publicPage.waitForFunction(()=>document.getElementById('collarStatus').textContent.includes('отключил'));assert.equal(await publicPage.locator('a.contact').count(),0);await publicPage.close();
  await open('wellbeing');await click('Изменить отметки');await page.evaluate(()=>{window.extrasSavedSync=PetCareSync.save;PetCareSync.save=async()=>{throw new Error('disk full')}});await page.locator('#wellNote').fill('Not saved');await form().locator('button[type=submit]').click();await page.waitForFunction(()=>document.getElementById('extrasFormStatus').textContent.includes('Не удалось сохранить'));assert(!await page.evaluate(()=>appData.wellbeingEntries[0].note.includes('Not saved')));await page.evaluate(()=>{PetCareSync.save=window.extrasSavedSync});await page.keyboard.press('Escape');
  await page.evaluate(auth=>supabaseClient.auth.setSession({access_token:auth.access_token,refresh_token:auth.refresh_token}),session(other));await page.waitForFunction(id=>activeUserId===id,other);assert.equal(await page.evaluate(()=>appData.expenses.length),0);assert.equal(await page.evaluate(()=>appData.wellbeingEntries.length),0);assert.equal(await page.evaluate(()=>appData.foodStocks.length),0);
- console.log('PASS: wellbeing history/XSS, integer monthly expenses, food forecast, offline reload/sync, private multi-source search, chat drafts/confirmation/deduplication, collar photo/public view/download/revocation, 320/390/1440 layouts, local storage failure and account isolation (mocked services).');
+ console.log('PASS: feature search and navigation online/offline, wellbeing history/XSS, monthly expenses, food forecast, offline reload/sync, private record search, chat drafts, collar sharing, 320/390/1440 layouts, storage failure and account isolation (mocked services).');
 };

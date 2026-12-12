@@ -1,8 +1,8 @@
-const CACHE_NAME = "petcare-shell-952617cffb334bf0";
+const CACHE_NAME = "petcare-shell-fc54d4d9c3247f4d";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=064d5965cfde",
-    "/app.bundle.css?v=6e41e3b4d378",
+    "/app.bundle.js?v=8e191ff5c8d6",
+    "/app.bundle.css?v=f88057f0b0cd",
     "/memories.bundle.js",
     "/vet.html",
     "/vet.js",

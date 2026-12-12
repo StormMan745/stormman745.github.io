@@ -5,7 +5,8 @@
     const B=(text,fn,cls='care-button')=>{const b=E('button',text,cls+' extras-button');b.type='button';b.addEventListener('click',fn);return b;};
     function entry(title,hint,kind,fn){
         const paths={wellbeing:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',supplies:'M3 7h17v13H3V5a2 2 0 0 1 2-2h13v4M20 11h-5v5h5',collar:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6',search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0'};
-        const button=B('',fn,kind==='search'?'extras-search-entry':'extras-entry');button.dataset.kind=kind;
+        paths.features='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';
+        const button=B('',fn,kind==='search'||kind==='features'?'extras-search-entry':'extras-entry');button.dataset.kind=kind;
         const icon=E('span',null,'extras-entry-icon'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
         icon.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('focusable','false');path.setAttribute('d',paths[kind]);svg.append(path);icon.append(svg);
         const copy=E('span',null,'extras-entry-copy');copy.append(E('strong',title));if(hint)copy.append(E('small',hint));const arrow=E('span','›','extras-entry-arrow');arrow.setAttribute('aria-hidden','true');button.append(icon,copy,arrow);return button;
@@ -27,10 +28,19 @@
     $('extrasPet').onchange=async event=>{await switchPet(event.target.value);open(view);};
     const tools=E('div',null,'extras-shortcuts');tools.append(entry('Расходы и корм','Покупки и запас','supplies',()=>open('supplies')),entry('QR для ошейника','Связь с владельцем','collar',()=>open('collar')));$('petPage').append(tools);
     const wellness=entry('Самочувствие','Отметить, как прошёл день','wellbeing',()=>open('wellbeing'));$('healthPage').querySelector('.health-header').after(wellness);
-    for(const id of ['homePage','profilePage']){const search=entry('Поиск по записям','','search',()=>open('search'));search.setAttribute('aria-label','Общий поиск по записям, документам и назначениям');$(id).querySelector('.top-header,.page-header')?.after(search);}
+    for (const id of ['homePage', 'profilePage']) {
+        const shortcuts = E('div', null, 'extras-search-shortcuts');
+        const search = entry('Поиск по записям', '', 'search', () => open('search'));
+        search.setAttribute('aria-label', 'Общий поиск по записям, документам и назначениям');
+        const functions = entry('Найти функцию', '', 'features', openFeatureSearch);
+        functions.setAttribute('aria-haspopup', 'dialog');
+        shortcuts.append(search, functions);
+        $(id).querySelector('.top-header,.page-header')?.after(shortcuts);
+    }
     function ready(){if(!activeUserId)return false;if(appData.pet?.isPlaceholder){openPetForm(true);return false;}return true;}
     const status=(text,error=false)=>{const p=$('extrasStatus');p.textContent=text;p.dataset.error=String(error);};
-    function editor(title){dialogContext={uid:activeUserId,petId:getActivePetKey(),trigger:document.activeElement};$('extrasDialogContent').replaceChildren(E('h2',title));$('extrasFormStatus').textContent='';if(!modal.open)modal.showModal();return $('extrasDialogContent');}
+    modal.setAttribute('aria-labelledby', 'extrasDialogTitle');
+    function editor(title){dialogContext={uid:activeUserId,petId:getActivePetKey(),trigger:document.activeElement};const heading=E('h2',title);heading.id='extrasDialogTitle';$('extrasDialogContent').replaceChildren(heading);$('extrasFormStatus').textContent='';if(!modal.open)modal.showModal();return $('extrasDialogContent');}
     function field(form,label,id,type='text',value='',options={}){const wrap=E('div',null,'extras-field'),lab=E('label',label);lab.htmlFor=id;const input=E(type==='textarea'?'textarea':type==='select'?'select':'input');input.id=id;if(!['textarea','select'].includes(type))input.type=type;Object.assign(input,options);input.value=value;wrap.append(lab,input);form.append(wrap);return input;}
     function select(form,label,id,values,value){const s=field(form,label,id,'select');for(const [key,text] of values.map(v=>Array.isArray(v)?v:[v,v])){const o=E('option',text);o.value=key;s.append(o);}s.value=value;return s;}
     function formAt(box,save){const form=E('form');form.noValidate=false;box.append(form);form.addEventListener('submit',async event=>{event.preventDefault();if(form.dataset.busy==='true'||!form.reportValidity())return;const context=dialogContext;if(!context||context.uid!==activeUserId||context.petId!==getActivePetKey()){modal.close();return;}form.dataset.busy='true';form.setAttribute('aria-busy','true');const submitButton=form.querySelector('[type=submit]'),submitLabel=submitButton?.textContent;if(submitButton)submitButton.textContent='Сохраняю…';for(const b of form.querySelectorAll('button'))b.disabled=true;try{await save(context);if(dialogContext===context&&context.uid===activeUserId&&context.petId===getActivePetKey())modal.close();}catch(error){if(dialogContext===context)$('extrasFormStatus').textContent=error.message||'Не удалось сохранить. Попробуйте ещё раз.';}finally{form.dataset.busy='false';form.removeAttribute('aria-busy');if(submitButton)submitButton.textContent=submitLabel;for(const b of form.querySelectorAll('button'))b.disabled=false;}});return form;}
@@ -69,6 +79,94 @@
     async function loadDocuments(){const uid=activeUserId,version=generation;try{const rows=await PetCareFiles.documentRows(uid);if(uid===activeUserId&&version===generation){documents=rows;documentsError=false;searchResults();}}catch{if(uid===activeUserId&&version===generation){documentsError=true;searchResults();}}}
     function renderSearch(content){field(content,'Слово или название','extrasQuery','search','',{maxLength:120,placeholder:'Например, прививка или анализ'}).addEventListener('input',searchResults);select(content,'Где искать','extrasSearchScope',[['pet','У выбранного питомца'],['all','У всех моих питомцев']],'pet').addEventListener('change',searchResults);content.append(E('p','Поиск по названиям, заметкам и назначениям. Текст внутри сканов и PDF не распознаётся.','care-muted'));const results=E('div',null,'extras-list');results.id='extrasResults';results.setAttribute('aria-live','polite');content.append(results);searchResults();}
     const normalize=text=>String(text||'').toLocaleLowerCase('ru-RU').replaceAll('ё','е');
+    const featureWords = text => normalize(text).match(/[а-яa-z0-9]+/g) || [];
+    const featureFillers = new Set('а в во где для как к куда ли мне мой мою на найти о об от открыть по с свой свою со у хочу что чтобы'.split(' '));
+    const featureCatalog = [
+        ['Напоминания', 'Запланируйте прививку, приём или другое событие', 'напомн привив вакцинац расписан событи', showReminders],
+        ['Записи о здоровье', 'Прививки, обследования, диагнозы и вес', 'привив вакцин осмотр анализ симптом взвеш медкарт', showHealth],
+        ['Ежедневные дела', 'Кормление, прогулки и отметки выполнения', 'выгул прогулк кормлен задач чеклист режим', () => revealFeature(showHome, 'todayTitle')],
+        ['Места для питомцев', 'Ветклиники, площадки и зоомагазины на карте', 'карта геолокац геопозиц клиник ветеринар рядом адрес', () => showClinics()],
+        ['Магазины', 'Зоотовары в каталогах магазинов и маркетплейсов', 'магазин зоотовар маркетплейс куп покупк озон яндекс wildberries вб корм', () => showShops()],
+        ['Документы и результаты обследований', 'Просмотр, загрузка и печать документов', 'файл скан справк анализ печат распечат pdf пдф', () => PetCareDocuments.open()],
+        ['PetCare ассистент', 'Чат с помощником по уходу за питомцем', 'чат ии ai помощник вопрос', showAssistant],
+        ['Питомцы', 'Профили, фотографии и данные питомцев', 'питомц карточка животн собак кошк порода', showPet],
+        ['Добавить питомца', 'Откройте форму нового профиля', 'добав завед питомц животн собак кошк', () => openPetForm(true)],
+        ['Печать записей о здоровье', 'Выберите записи для печати или сохранения в PDF', 'распечат напечат печат экспорт pdf пдф', () => { if (ready()) { showHealth(); openHealthExportDialog(); } }],
+        ['Курсы лекарств', 'Приёмы, дозировки и остаток препарата', 'лекарств назнач доз таблетк курс лечен прием принял', () => PetCareCare.openMedications()],
+        ['Дневник самочувствия', 'Отмечайте аппетит, активность и настроение', 'самочувств дневник настроен наблюден', () => open('wellbeing')],
+        ['Запас корма', 'Остаток корма и дата следующей покупки', 'скольк остат корм пак упаков', () => { tab = 'food'; open('supplies'); }],
+        ['Расходы', 'Траты за месяц по категориям', 'расход трат стоимост бюджет деньги оплат покуп', () => { tab = 'expenses'; open('supplies'); }],
+        ['Воспоминания', 'Коллажи и видео из фотографий питомца', 'коллаж заставк видео фот подборк альбом галер', showStories],
+        ['Уведомления PetCare', 'Настройки и проверка push-уведомлений', 'уведомлен нотификац пуш push звук звуков', () => revealFeature(showReminders, 'pushSettingsTitle')],
+        ['Карточка для ветеринара', 'Временная ссылка на выбранные записи', 'ветеринар врач ссылк подел доступ передат', () => PetCareCare.openVetShare()],
+        ['QR для ошейника', 'Карточка с фото и контактом владельца', 'qr куар кьюар код жетон адресник потерял', () => open('collar')],
+        ['Совместный уход', 'Доступ к профилю питомца для близких', 'приглас приглашен семья доступ совмест', () => PetCareCare.openMembers()],
+        ['Мои данные', 'Архив, резервные копии и настройки приватности', 'архив выгруз скач экспорт резерв синхрон аккаунт', () => PetCareCare.openPrivacy()],
+        ['Сообщить о проблеме', 'Свяжитесь с поддержкой PetCare', 'поддержк жалоб баг ошибк проблем обратн', () => $('profilePage').querySelector('[data-care="support"]').click()]
+    ].map(([title, detail, aliases, activate]) => ({
+        title, detail, activate, nameWords: featureWords(title), keywords: featureWords(detail + ' ' + aliases)
+    }));
+
+    function revealFeature(show, id) {
+        show();
+        const heading = $(id);
+        heading.tabIndex = -1;
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'center'});
+    }
+
+    function openFeatureSearch() {
+        if (!activeUserId) return;
+        const box = editor('Найти функцию');
+        const form = E('form');
+        const input = field(form, 'Что вы хотите сделать?', 'extrasFeatureQuery', 'search', '', {
+            maxLength: 100, autocomplete: 'off', placeholder: 'Например, купить корм или распечатать записи'
+        });
+        const status = E('p', null, 'extras-feature-status');
+        status.setAttribute('role', 'status');
+        const list = E('div', null, 'extras-feature-results');
+        form.append(status, list);
+        box.append(form);
+
+        function navigate(feature) {
+            const context = dialogContext;
+            if (!context?.uid || context.uid !== activeUserId) return;
+            modal.close();
+            feature.activate();
+            if (document.activeElement !== context.trigger) context.trigger = null;
+        }
+
+        function update() {
+            const words = featureWords(input.value).filter(word => !featureFillers.has(word));
+            const matches = featureCatalog.map(feature => {
+                const rank = words.map(word => {
+                    if (feature.nameWords.includes(word)) return 4;
+                    if (feature.nameWords.some(name => name.startsWith(word))) return 3;
+                    if (feature.keywords.some(key => key.startsWith(word) || (key.length >= 3 && word.startsWith(key)))) return 1;
+                    return 0;
+                });
+                return {feature, rank: rank.includes(0) ? -1 : rank.reduce((total, value) => total + value, 0)};
+            }).filter(match => match.rank >= 0).sort((a, b) => b.rank - a.rank);
+            status.textContent = !words.length ? 'Разделы и действия' : matches.length ? `Найдено: ${matches.length}` : 'Ничего не найдено. Попробуйте другое слово.';
+            list.replaceChildren(...matches.map(({feature}) => {
+                const button = B('', () => navigate(feature), 'extras-result');
+                button.append(E('strong', feature.title), E('span', feature.detail));
+                return button;
+            }));
+            list.scrollTop = 0;
+        }
+
+        input.addEventListener('input', update);
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !event.isComposing) {
+                event.preventDefault();
+                modal.close();
+            }
+        });
+        form.addEventListener('submit', event => { event.preventDefault(); list.firstElementChild?.click(); });
+        update();
+        input.focus();
+    }
     function searchIndex(){const index=[];const add=(rows,kind,keys)=>{for(const row of rows||[])index.push({row,kind,petId:String(row.petId??row.pet_id),title:row.name||row.title||row.date||kind,text:keys.map(k=>row[k]).filter(Boolean).join(' · ')});};add(appData.healthRecords,'Здоровье',['name','type','date','note','diagnosis','prescription','clinic']);add(appData.medicationCourses,'Назначение',['name','dosage','instructions','prescriber','startDate','endDate']);add(appData.reminders,'Напоминание',['name','type','date','time','note']);add(appData.wellbeingEntries,'Самочувствие',['date','note']);add(appData.expenses,'Расход',['title','category','date','note']);add(documents.filter(d=>!d.deleted_at),'Документ',['title','category','document_date','file_name','extracted_text']);return index;}
     function searchResults(){const out=$('extrasResults');if(!out)return;out.replaceChildren();const query=normalize($('extrasQuery').value).trim(),all=$('extrasSearchScope').value==='all';if(!query){out.append(E('p','Введите слово — результаты появятся здесь.','empty-state'));return;}const ids=new Set(appData.pets.filter(p=>!p.isPlaceholder).map(getPetKey));const found=searchIndex().filter(r=>ids.has(r.petId)&&(all||r.petId===getActivePetKey())&&normalize(r.text).includes(query));out.append(E('p',`Найдено: ${found.length}${found.length>80?' · показаны первые 80':''}`,'care-muted'));if(documentsError)out.append(E('p','Документы не удалось загрузить. Остальные записи доступны.'),B('Повторить загрузку документов',loadDocuments));for(const item of found.slice(0,80)){const b=B('',()=>openResult(item),'extras-result');b.append(E('small',`${item.kind} · ${appData.pets.find(p=>getPetKey(p)===item.petId)?.name||'Питомец'}`),E('strong',item.title),E('span',item.text.slice(0,240)));out.append(b);}if(!found.length)out.append(E('p','Совпадений нет. Попробуйте другое слово.'));}
     function openResult(item){if(!appData.pets.some(p=>getPetKey(p)===item.petId))return;const box=editor(item.title);box.append(E('p',item.kind,'care-muted'),E('p',item.text,'extras-result-detail'));const target={Здоровье:showHealth,Назначение:()=>PetCareCare.openMedications(),Напоминание:showReminders,Документ:()=>PetCareDocuments.open(),Самочувствие:()=>open('wellbeing'),Расход:()=>{tab='expenses';month=item.row.date.slice(0,7);open('supplies');}}[item.kind];box.append(B('Открыть раздел',async()=>{modal.close();await switchPet(item.petId);target?.();}));}
