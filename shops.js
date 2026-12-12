@@ -18,7 +18,7 @@ const PetCareShops = (() => {
             ['Товары для перевозки кошек', '/catalog/tovary-dlya-zhivotnyh/dlya-koshek/transportirovka'],
             ['Одежда для собак', '/catalog/asksseuary/tovary-dlya-zhivotnyh/odezhda']
         ] },
-        { id: 'yandex-market', name: 'Яндекс Маркет', aliases: 'яндексмаркет ямаркет yandex market yandexmarket', kind: marketplace, icon: 'Я', url: 'https://market.yandex.ru/catalog--tovary-dlya-zhivotnykh/54496/list', search: ['/search', 'text'], samples: [
+        { id: 'yandex-market', name: 'Яндекс Маркет', aliases: 'яндексмаркет ямаркет yandex market yandexmarket', kind: marketplace, icon: 'Я', url: 'https://market.yandex.ru/category/tovary-dlya-zhivotnykh', search: ['/search', 'text'], samples: [
             ['Корм для собак', '/category/korm-dlya-sobak'],
             ['Корм для кошек', '/category/korm-dlya-koshek'],
             ['Наполнители для кошачьих туалетов', '/category/napolniteli-dlya-koshachego-tualeta'],
@@ -74,11 +74,6 @@ const PetCareShops = (() => {
             ['Сухой корм для собак', '/sukhoy-korm-dlya-sobak/'],
             ['Наполнители и туалеты', '/napolniteli-i-tualety-dlya-koshek/'],
             ['Игрушки для собак', '/igrushki-dlya-sobak/']
-        ] },
-        { id: 'zoo-galereya', name: 'Зоогалерея', aliases: 'зоо галерея zoo galereya', url: 'https://zoo-galereya.ru/', samples: [
-            ['Корм для собак на Маркете', 'https://market.yandex.ru/business--mishel-i-k/698399?businessId=698399&fullGeneralContext=&generalContext=t%3DshopInShop%3Bi%3D1%3Bbi%3D698399%3B&glfilter=7893318%3A16312124%2C16641872%2C34515510%2C12785190%2C54775704%2C12797799%2C50262813%2C50262831%2C50262120%2C17780835%2C10716805%2C16312123%2C63319918&hid=61005126&rs=eJwzEvvEKMzBIHBsV7esBL_G7PXdshogNgBZHAgg&searchContext=sins_ctx'],
-            ['Корм для кошек на Маркете', 'https://market.yandex.ru/business--mishel-i-k/698399?businessId=698399&fullGeneralContext=&generalContext=t%3DshopInShop%3Bi%3D1%3Bbi%3D698399%3B&glfilter=7893318%3A10739105%2C16312124%2C34515510%2C27124290%2C63319918%2C54775704%2C19834650%2C50262813%2C50262831%2C50262120%2C17780835%2C10716805%2C16312123%2C12785190&hid=62450049&rs=eJwzkv7EKMHBINB4-bGsBL_G8ROPZTVAbI3ddx_LAgCWVgvf&searchContext=sins_ctx'],
-            ['Наполнители на Маркете', 'https://market.yandex.ru/business--mishel-i-k/698399?businessId=698399&fullGeneralContext=&generalContext=t%3DshopInShop%3Bi%3D1%3Bbi%3D698399%3B&hid=12766642&rs=eJwzKvnEWMjBILBpdjebBLPGs39X2TW2fAUSjQs62DRudp1j17iz-A27xp_VQNaPrcvYNNomtbNpfACx-hcClTQcvsCuMWUNUPYPiNvcBiTWg1ggEzUubAYqPvXERqMbJN4N4n2bf44dAMf2MwY%2C&searchContext=sins_ctx']
         ] },
         { id: 'mokryi-nos', name: 'Мокрый Нос', aliases: 'мокрыйнос mokryinos', branches: true, url: 'https://mokryinos.ru/', samples: [
             ['Сухой корм для собак', '/catalog/sobaki/korma_sukhie'],
@@ -177,21 +172,11 @@ const PetCareShops = (() => {
             ['Террариумы', '/category/dlya-reptilij/terrariumy/'],
             ['Фильтры для аквариумов', '/category/dlya-ryb/filtry-dlya-akvariumov/']
         ] },
-        { id: 'shustryi-hvost', name: 'Шустрый Хвост', area: 'Воронеж', aliases: 'hvost vrn', branches: true, url: 'https://hvost-vrn.ru/', samples: [
-            ['Товары для собак', '/dogs'],
-            ['Товары для кошек', '/cats'],
-            ['Товары для других животных', '/otherpet']
-        ] },
         { id: 'korm-drugu', name: 'Корм Другу', area: 'Ростов-на-Дону', aliases: 'kormdrugu ростов дон', url: 'https://korm-drugu.ru/', samples: [
             ['Сухой корм для собак', '/catalog-zoo/zootovary-sobachkam/korm-sukhoj.html'],
             ['Сухой корм для кошек', '/catalog-zoo/zootovary-koshechkam/korm-sukhoj-1.html'],
             ['Лакомства для собак', '/catalog-zoo/zootovary-sobachkam/lakomstva-i-vitaminy.html']
         ] },
-        { id: 'kot-i-pes58', name: 'Кот и Пёс', catalogLabel: 'Ассортимент и контакты ↗', area: 'Пенза', aliases: 'котпес kotipes пензенская область', branches: true, url: 'https://kotipes58.ru/shop', samples: [
-            ['Корма', '/shop#:~:text=%D0%BF%D0%BE%D0%B2%D1%81%D0%B5%D0%B4%D0%BD%D0%B5%D0%B2%D0%BD%D1%8B%D0%B5%20%D0%B8%20%D0%BB%D0%B5%D1%87%D0%B5%D0%B1%D0%BD%D1%8B%D0%B5'],
-            ['Лакомства', '/shop#:~:text=%D0%B2%D0%BA%D1%83%D1%81%D0%BD%D1%8B%D0%B5%20%D0%B8%20%D0%BF%D0%BE%D0%BB%D0%B5%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%BB%D0%B0%D0%BA%D0%BE%D0%BC%D1%81%D1%82%D0%B2%D0%B0'],
-            ['Переноски', '/shop#:~:text=%D1%81%D1%83%D0%BC%D0%BA%D0%B8%2D%D0%BF%D0%B5%D1%80%D0%B5%D0%BD%D0%BE%D1%81%D0%BA%D0%B8']
-        ] }
     ];
     const branchStores = stores.filter(store => store.branches);
     const byId = id => document.getElementById(id);
@@ -244,14 +229,14 @@ const PetCareShops = (() => {
             list.append(row);
         }
         const actions = element('div', '', 'shop-actions');
-        actions.append(link(store.catalogLabel || ('Заказать на сайте ↗'), store.url, 'shop-order'));
+        actions.append(link('Заказать на сайте ↗', store.url, 'shop-order'));
         if (store.branches) {
             const button = element('button', 'Найти филиал', 'clinic-button');
             button.type = 'button';
             button.dataset.pcClick = 'shops-map';
             actions.append(button);
         }
-        body.append(element('h4', store.catalogLabel ? 'Ассортимент в зоомагазине' : 'Категории товаров'), list, actions);
+        body.append(element('h4', 'Категории товаров'), list, actions);
         card.append(summary, body);
         return card;
     }

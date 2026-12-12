@@ -15,7 +15,10 @@ module.exports = async ({ page, context }) => {
     const search = shops.getByRole('searchbox');
     const cards = shops.locator('.shop-card');
     const count = await cards.count();
-    assert(count >= 38);
+    assert(count >= 30);
+    for (const id of ['zoo-galereya', 'shustryi-hvost', 'kot-i-pes58']) {
+        assert.equal(await shops.locator(`[data-shop="${id}"]`).count(), 0);
+    }
     for (const [query, id] of [['  ОЗОН ', 'ozon'], ['wb', 'wildberries'], ['вайлдберрис', 'wildberries'], ['yandex market', 'yandex-market'], ['аквалого', 'aqua-logo']]) {
         await search.fill(query);
         assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.shop)), [id]);
@@ -62,6 +65,8 @@ module.exports = async ({ page, context }) => {
         const market = shops.locator(`[data-shop="${id}"]`);
         await market.locator('summary').click();
         assert(await market.getByRole('heading', { name: 'Категории товаров' }).isVisible());
+        if (id === 'yandex-market') assert.equal(await market.locator('.shop-actions > a').first().getAttribute('href'),
+            'https://market.yandex.ru/category/tovary-dlya-zhivotnykh');
         const categories = market.locator('.shop-body ul a');
         assert.equal(await categories.count(), 6);
         assert.equal(await market.getByRole('link', { name: /Корм для собак/ }).getAttribute('href'), `https://${host}${dogFoodPath}`);
@@ -97,9 +102,6 @@ module.exports = async ({ page, context }) => {
             assert.equal(target, '_blank', id);
         }
     }
-    assert(categoriesByStore.find(store => store.id === 'zoo-galereya').categories.every(category =>
-        new URL(category.href).hostname === 'market.yandex.ru' && new URL(category.href).searchParams.has('hid')));
-    assert(categoriesByStore.find(store => store.id === 'kot-i-pes58').categories.every(category => category.href.includes('/shop#:~:text=')));
     const regionalCard = shops.locator('[data-shop="zoolife"]');
     await regionalCard.locator('summary').click();
     const foodCategory = 'https://zoolife174.ru/catalog/sobaki/sukhie_korma1/';
@@ -123,6 +125,7 @@ module.exports = async ({ page, context }) => {
     assert.match((await query()).get('text'), /Зоозавр/);
     assert.equal(await page.locator('#clinicShopChain option[value="ozon"]').count(), 0);
     assert.equal(await page.locator('#clinicShopChain option[value="dinozavrik"]').count(), 1);
+    assert.equal(await page.locator('#clinicShopChain option[value="kot-i-pes58"], #clinicShopChain option[value="shustryi-hvost"]').count(), 0);
     await page.locator('#clinicShopChain').selectOption('zverushka');
     assert.match((await query()).get('text'), /ЗверУшка/);
     assert.equal((await query()).get('pt'), '37.61,55.75,pm2blm');
