@@ -39,11 +39,15 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
   await page.keyboard.press('Escape');
  }
  await page.evaluate(async()=>{appData.pets.push({id:'pet-two',name:'Кошка',animal:'🐱'});await saveData()});
- await open('wellbeing');await click('Отметить сегодня');
+ await page.evaluate(()=>showHealth());
+ assert.equal(await page.locator('#healthPage [data-kind=wellbeing]').count(),0);
+ await page.evaluate(()=>showHome());await featureTrigger.click();await featureQuery.fill('самочувствие');await featureQuery.press('Enter');
+ await click('Отметить сегодня');
  for(const [name,value] of [['appetite','1'],['activity','2'],['mood','2']])await page.locator(`input[name=${name}][value="${value}"]`).check();
  await page.locator('#wellNote').fill('<img src=x onerror=alert(1)> Играла и гуляла');await save();
  assert.equal(profiles.get(uid).data.wellbeingEntries.length,1);assert.equal(await page.locator('details[open]').count(),0);
  await page.locator('#extrasContent summary').click();await page.locator('#extrasContent .extras-record').first().waitFor();assert(await page.locator('#extrasContent').innerText().then(s=>s.includes('<img')));assert.equal(await page.locator('#extrasContent img').count(),0,'Untrusted diary text stays text');
+ await page.locator('#extrasBack').click();assert(await page.locator('#homePage').isVisible());
  await page.evaluate(()=>switchPet('pet-two'));await open('wellbeing');assert.equal(await page.getByRole('button',{name:'Отметить сегодня',exact:true}).count(),1);
  await page.evaluate(()=>switchPet('pet-one'));await open('supplies');await click('Расходы');
  async function expense(amount,title){await click('＋ Добавить расход');await page.locator('#expenseTitle').fill(title);await page.locator('#expenseAmount').fill(amount);await save();}

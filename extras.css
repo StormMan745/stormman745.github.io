@@ -355,7 +355,6 @@
 .extras-entry-copy small { color: #fff; font-size: 13px; font-weight: 400; line-height: 1.4; }
 .extras-entry-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: #ffffff20; color: #fff; box-shadow: 0 3px 0 #00000020,inset 0 1px #ffffff60; }
 .extras-entry-icon svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.extras-entry[data-kind=wellbeing] { --extras-accent: #a15832; --extras-deep: #804122; --extras-edge: #64331b; }
 .extras-entry[data-kind=collar] { --extras-accent: #72559a; --extras-deep: #594078; --extras-edge: #422d5f; }
 .extras-entry-arrow { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #ffffff20; color: inherit; font-size: 25px; font-weight: 500; }
 .extras-search-entry { min-height: 64px; grid-template-columns: 38px minmax(0,1fr) 28px; gap: 12px; padding: 12px 16px; border-radius: 16px; color: #214b36; border: 1px solid #8aab78; background: #e5efd9; box-shadow: 0 3px 0 #adc39b,inset 0 1px #fff; }
