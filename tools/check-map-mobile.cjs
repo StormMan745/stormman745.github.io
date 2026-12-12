@@ -36,6 +36,32 @@ module.exports=async({page,context})=>{
  await page.evaluate(()=>mobileLocation.success({coords:{latitude:55.76,longitude:37.63,accuracy:10}}));
  await page.waitForFunction(()=>document.querySelector('.clinic-yandex-map')?.src.includes('37.63'));
  assert.equal((await url()).searchParams.get('pt'),'37.63,55.76,pm2blm');
+ await page.evaluate(()=>{
+  window.testLocationPermission='denied';
+  PetCareNative.locationPlatform='android';
+  PetCareNative.checkLocationPermission=async()=>window.testLocationPermission;
+  window.dispatchEvent(new Event('petcare:location-resume'));
+ });
+ await page.waitForFunction(()=>document.getElementById('clinicLocationStatus').textContent.includes('PetCare → Разрешения'));
+ assert.equal(await map().count(),0,'Revoking access removes the previous point');
+ await page.evaluate(()=>{
+  window.testLocationPermission='services-disabled';
+  window.dispatchEvent(new Event('petcare:location-resume'));
+ });
+ await page.waitForFunction(()=>document.getElementById('clinicLocationStatus').textContent.includes('на устройстве выключена'));
+ await page.evaluate(()=>{
+  window.testLocationPermission='granted';
+  window.dispatchEvent(new Event('petcare:location-resume'));
+ });
+ await page.waitForFunction(()=>document.getElementById('clinicLocateButton').disabled);
+ await search('Москва, Арбат 12');
+ await page.evaluate(()=>mobileLocation.error({code:3}));
+ assert.equal(await page.evaluate(()=>mobileLocation.options.enableHighAccuracy),false);
+ assert.match(await page.locator('#clinicLocationStatus').innerText(),/приблизительное/);
+ await page.evaluate(()=>mobileLocation.success({coords:{latitude:55.77,longitude:37.64,accuracy:1800}}));
+ await page.waitForFunction(()=>document.querySelector('.clinic-yandex-map')?.src.includes('37.64'));
+ assert.equal((await url()).searchParams.get('pt'),'37.64,55.77,pm2blm');
+ assert.match((await url()).searchParams.get('text'),/Арбат 12/);
  await page.evaluate(()=>{delete window.PetCareNative});
  console.log('PASS: mobile search without Permissions API, prompt from user gesture, async GPS preserves latest address/category, no duplicate prompts, no blocking/reload/logout, refusal, reset races, native permission and responsive layouts. Coordinates and map mocked.');
 };

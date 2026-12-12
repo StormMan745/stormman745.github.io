@@ -32,6 +32,11 @@ const server = http.createServer((req, res) => {
           if (method === 'getPending') return { notifications: state.pending };
           if (method === 'cancel') { const ids = options.notifications.map(n => n.id); state.pending = state.pending.filter(n => !ids.includes(n.id)); }
           if (method === 'schedule') state.pending = [...state.pending.filter(n=>!options.notifications.some(next=>next.id===n.id)), ...options.notifications];
+          if (plugin === 'Geolocation') {
+            if (state.locationError) throw { code: state.locationError };
+            if (method === 'checkPermissions') return { location: 'denied', coarseLocation: 'granted' };
+            if (method === 'getCurrentPosition') return { coords: { latitude: 55.75, longitude: 37.61, accuracy: 1500 } };
+          }
           if (/Permissions$/.test(method)) return { display: state.permission, location: 'granted' };
           if (method === 'writeFile') return { uri: 'file:///cache/' + options.path };
           return {};
@@ -42,6 +47,18 @@ const server = http.createServer((req, res) => {
     await page.waitForFunction(() => window.PetCareNative && document.getElementById('authPage').offsetParent);
     assert.equal(await page.locator('#installAppButton').isVisible(), false);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+    const locationOptions = { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 };
+    assert.equal(await page.evaluate(() => PetCareNative.checkLocationPermission()), 'granted');
+    const position = await page.evaluate(options => new Promise((resolve, reject) =>
+      PetCareNative.getCurrentPosition(resolve, reject, options)), locationOptions);
+    assert.equal(position.coords.accuracy, 1500);
+    assert.equal(await page.evaluate(() => nativeTest.calls.find(call => call.method === 'getCurrentPosition').options.enableHighAccuracy), false);
+    await page.evaluate(() => { nativeTest.locationError = 'OS-PLUG-GLOC-0007'; });
+    assert.equal(await page.evaluate(() => PetCareNative.checkLocationPermission()), 'services-disabled');
+    const failure = await page.evaluate(options => new Promise(resolve =>
+      PetCareNative.getCurrentPosition(resolve, resolve, options)), locationOptions);
+    assert.equal(failure.servicesDisabled, true);
+    await page.evaluate(() => { delete nativeTest.locationError; });
     await page.evaluate(async () => {
       activeUserId = 'mobile-user-a';
       appData.reminders = [{ id: 1, petId: 'pet-a', name: 'Лекарство', date: '2090-01-01', time: '12:00', repeat: 'once' }];

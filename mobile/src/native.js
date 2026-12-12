@@ -187,6 +187,27 @@ if (Capacitor.isNativePlatform()) {
   window.isPetCareInstalled = () => true;
   window.isAppleMobileDevice = () => Capacitor.getPlatform() === 'ios';
   window.installPetCareApp = window.showInstallButtons = window.openInstallHelp = () => {};
+  const locationServicesDisabled = error => /-(0007|0009|0017)$/.test(error?.code || '');
+  async function getNativePosition(success, fail, options) {
+    let position;
+    try {
+      if (android && options.enableHighAccuracy) {
+        const permissions = await Geolocation.checkPermissions().catch(() => null);
+        if (permissions?.coarseLocation === 'granted' && permissions.location !== 'granted') {
+          options = { ...options, enableHighAccuracy: false };
+        }
+      }
+      position = await Geolocation.getCurrentPosition(options);
+    } catch (error) {
+      const code = error?.code || '';
+      fail({
+        code: /-(0003|0008)$/.test(code) ? 1 : /-0010$/.test(code) ? 3 : 2,
+        servicesDisabled: locationServicesDisabled(error)
+      });
+      return;
+    }
+    success(position);
+  }
   window.PetCareNative = {
     attach(callbacks) {
       api = callbacks;
@@ -196,9 +217,16 @@ if (Capacitor.isNativePlatform()) {
     syncReminders: () => syncReminders().catch(report),
     renderNotificationSettings: () => renderNotificationSettings().catch(report), enableNotifications, disableNotifications, testNotifications, shareFile,
     printHtml: html => Printer.printHtml({ name: 'Медицинская карточка PetCare', html }),
-    getCurrentPosition: (success, fail, options) => Geolocation.getCurrentPosition(options).then(success).catch(error => fail({ code: /permission|denied|0003/i.test(error.code || error.message || '') ? 1 : 2 })),
+    locationPlatform: Capacitor.getPlatform(),
+    getCurrentPosition: getNativePosition,
     checkLocationPermission: async () => {
-      const p = await Geolocation.checkPermissions(); return p.location === 'granted' || p.coarseLocation === 'granted' ? 'granted' : p.location;
+      try {
+        const p = await Geolocation.checkPermissions();
+        return p.location === 'granted' || p.coarseLocation === 'granted' ? 'granted' : p.location;
+      } catch (error) {
+        if (locationServicesDisabled(error)) return 'services-disabled';
+        throw error;
+      }
     }
   };
   window.addEventListener('petcare:account-reset', () => {
@@ -209,7 +237,11 @@ if (Capacitor.isNativePlatform()) {
   });
   App.addListener('backButton', back);
   App.addListener('appStateChange', ({ isActive }) => {
-    if (isActive) { api?.startAutoRefresh(); syncReminders().then(renderNotificationSettings).catch(report); }
+    if (isActive) {
+      window.dispatchEvent(new Event('petcare:location-resume'));
+      api?.startAutoRefresh();
+      syncReminders().then(renderNotificationSettings).catch(report);
+    }
     else api?.stopAutoRefresh();
   });
   LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {

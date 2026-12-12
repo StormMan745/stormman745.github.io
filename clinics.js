@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 let initialized = false, point = null, address = '', mapMode = '__results__';
 let mapFrame = null, permission = null, generation = 0, lastSearch = 0;
-let locationRequest = null, locationAttempted = false;
+let locationRequest = null, locationAttempted = false, locationPermission = null;
 let country = 'RU';
 const countryCodes = new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
 const countryNames = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['ru'], { type: 'region' }) : null;
@@ -64,13 +64,10 @@ function status(message, kind = '') {
     $('clinicStatus').textContent = message;
     $('clinicStatus').dataset.kind = kind;
 }
-function busy(value) {
-    ['clinicSearchButton', 'clinicCategory'].forEach(id => { $(id).disabled = value; });
-    $('clinicLocateButton').disabled = value || locationRequest !== null;
-    $('clinicCancel').hidden = !value;
-    $('clinicSearchPanel').setAttribute('aria-busy', String(value));
+function updateLocationControls() {
+    $('clinicLocateButton').disabled = locationRequest !== null;
+    $('clinicCancel').hidden = locationRequest === null;
 }
-function isBusy() { return $('clinicSearchPanel').getAttribute('aria-busy') === 'true'; }
 function removeMap() { mapFrame?.remove(); mapFrame = null; }
 function externalUrl() {
     const url = new URL('https://yandex.ru/maps/');
@@ -121,12 +118,12 @@ function renderMap() {
     frame.setAttribute('allow', "camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-write 'none'");
     frame.addEventListener('load', () => {
         if (mapFrame !== frame) return;
-        busy(false);
+        updateLocationControls();
         status(ownLocation ? 'На карте — ваше местоположение. Вернитесь к местам через переключатель над картой.' : `На карте: ${currentCategory().label}.${point ? ' Синяя метка — ваше местоположение.' : ' Разрешите геопозицию для поиска рядом с вами.'}`);
     });
     frame.addEventListener('error', () => {
         if (mapFrame !== frame) return;
-        busy(false);
+        updateLocationControls();
         status(`Не удалось загрузить ${provider()}. Проверьте интернет или откройте поиск по ссылке ниже.`, 'error');
     });
     mapFrame = frame;
@@ -136,17 +133,17 @@ function renderMap() {
     $('clinicLocationLegend').hidden = !point;
     $('clinicMapSelect').value = mapMode;
     $('clinicRefresh').hidden = false;
-    $('clinicAreaLabel').textContent = address && !ownLocation ? `Поиск по адресу: ${address}` : point ? `Рядом с вами · точность около ${Math.round(point.accuracy)} м` : `Страна поиска: ${countryNames?.of(country) || country}`;
+    const nearby = point?.accuracy == null ? 'Рядом с вами' : `Рядом с вами · точность около ${Math.round(point.accuracy)} м`;
+    $('clinicAreaLabel').textContent = address && !ownLocation ? `Поиск по адресу: ${address}` : point ? nearby : `Страна поиска: ${countryNames?.of(country) || country}`;
     $('clinicResultSummary').textContent = `Поиск: ${currentCategory().label}. Источник: ${provider()}.`;
     $('clinicMapNote').textContent = `${point ? 'Синяя метка — вы. ' : ''}Нажмите на метку места, чтобы открыть его карточку и маршрут.`;
     $('clinicExternalSearch').href = externalUrl().href;
-    busy(false);
+    updateLocationControls();
     $('clinicCancel').hidden = false;
     status(`Открываю ${provider()}…`, 'loading');
 }
 function search(event) {
     event?.preventDefault();
-    if (isBusy()) return;
     const query = $('clinicAddress').value.trim();
     if (query.length < 3) { status('Укажите город и адрес — не менее трёх символов.'); $('clinicAddress').focus(); return; }
     if (Date.now() - lastSearch < 700) return;
@@ -158,35 +155,51 @@ function search(event) {
     // from this user gesture; keep address results usable while permission is pending.
     if (!point && !locationAttempted) locate({ background: true });
 }
-function permissionUi(state) {
-    $('clinicLocateButton').textContent = state === 'granted' ? '⌖ Обновить геопозицию' : '⌖ Разрешить геопозицию';
-    $('clinicLocationStatus').textContent = state === 'granted' ? 'Доступ к геопозиции разрешён.' : state === 'denied'
-        ? 'Доступ запрещён. Разрешите геопозицию в настройках сайта в браузере или введите адрес.'
-        : 'Разрешите доступ, чтобы найти места рядом с вами.';
+function locationBlockedMessage(state) {
+    if (state === 'services-disabled') return 'Геолокация на устройстве выключена. Включите её в системных настройках.';
+    const platform = window.PetCareNative?.locationPlatform;
+    if (platform === 'android') return 'Доступ запрещён. Откройте настройки Android → Приложения → PetCare → Разрешения → Местоположение.';
+    if (platform === 'ios') return 'Доступ запрещён. Откройте Настройки → Конфиденциальность и безопасность → Службы геолокации → PetCare.';
+    if (window.isAppleMobileDevice?.()) return 'Доступ запрещён. Проверьте Службы геолокации в настройках iPhone и разрешение геопозиции для PetCare в Safari.';
+    if (/Android/i.test(navigator.userAgent)) return 'Доступ запрещён. Разрешите местоположение для Chrome в настройках телефона и для сайта PetCare в Chrome.';
+    return 'Доступ запрещён. Разрешите геопозицию в настройках сайта в браузере или введите адрес.';
 }
-async function checkPermission() {
-    if (window.PetCareNative) {
-        const token = generation;
-        try {
-            const state = await window.PetCareNative.checkLocationPermission();
-            if (token !== generation || !$('clinicsPage').offsetParent) return;
-            permissionUi(state);
-            if (state === 'granted' && !point && !isBusy()) locate();
-        } catch { if (token === generation) permissionUi('prompt'); }
+function permissionUi(state) {
+    locationPermission = state;
+    if (state === 'denied' || state === 'services-disabled') {
+        if (point) {
+            point = null;
+            mapMode = '__results__';
+            renderMap();
+            $('clinicExternalSearch').href = externalUrl().href;
+        }
+        $('clinicLocateButton').textContent = '⌖ Проверить геопозицию снова';
+        $('clinicLocationStatus').textContent = locationBlockedMessage(state);
         return;
     }
-    if (!navigator.permissions?.query) return;
+    $('clinicLocateButton').textContent = state === 'granted' ? '⌖ Обновить геопозицию' : '⌖ Разрешить геопозицию';
+    $('clinicLocationStatus').textContent = state === 'granted' ? 'Доступ к геопозиции разрешён.'
+        : 'Разрешите доступ, чтобы найти места рядом с вами.';
+}
+async function checkPermission({ retry = false } = {}) {
+    if (!$('clinicsPage').offsetParent || locationRequest !== null) return;
+    const token = generation;
     try {
-        permission = permission || await navigator.permissions.query({ name: 'geolocation' });
-        const changed = () => {
-            permissionUi(permission.state);
-            if (permission.state === 'granted' && !point && !isBusy() && $('clinicsPage').offsetParent) locate();
-        };
-        permission.onchange = changed; changed();
+        let state;
+        if (window.PetCareNative?.checkLocationPermission) {
+            state = await window.PetCareNative.checkLocationPermission();
+        } else if (navigator.permissions?.query) {
+            permission = permission || await navigator.permissions.query({ name: 'geolocation' });
+            permission.onchange = () => checkPermission({ retry: true });
+            state = permission.state;
+        } else return;
+        if (token !== generation || locationRequest !== null) return;
+        if (state !== locationPermission) permissionUi(state);
+        if (state === 'granted' && !point && (!locationAttempted || retry)) locate({ background: true });
     } catch { /* The request button also works without the Permissions API. */ }
 }
 function locate({ background = false } = {}) {
-    if (isBusy() || locationRequest !== null) return;
+    if (locationRequest !== null) return;
     locationAttempted = true;
     if (!window.PetCareNative && (!navigator.geolocation || !window.isSecureContext)) {
         $('clinicLocationStatus').textContent = 'Геопозиция недоступна. Введите адрес вручную.';
@@ -195,16 +208,23 @@ function locate({ background = false } = {}) {
     }
     const token = ++generation;
     locationRequest = token;
-    $('clinicLocateButton').disabled = true;
-    $('clinicLocationStatus').textContent = 'Определяем ваше местоположение. Разрешите геопозицию в окне браузера.';
-    if (!background) { busy(true); status('Разрешите определение геопозиции в окне браузера…', 'loading'); }
+    updateLocationControls();
+    $('clinicLocationStatus').textContent = 'Определяем ваше местоположение. Если появится запрос, разрешите доступ.';
+    if (!background) status('Определяем ваше местоположение…', 'loading');
     const geolocation = window.PetCareNative || navigator.geolocation;
-    const failed = error => {
+    const failed = (error, highAccuracy) => {
         if (token !== generation) return;
+        const blocked = error.servicesDisabled ? 'services-disabled' : error.code === 1 ? 'denied' : '';
+        if (!blocked && highAccuracy && (error.code === 2 || error.code === 3)) {
+            $('clinicLocationStatus').textContent = 'Пробуем определить приблизительное местоположение…';
+            request(false);
+            return;
+        }
         locationRequest = null;
-        busy(false);
-        const message = error.code === 1 ? 'Доступ к геопозиции запрещён. Разрешите его в настройках браузера или введите адрес.'
-            : 'Не удалось определить местоположение. Повторите геопозицию или введите город и адрес вручную.';
+        updateLocationControls();
+        if (blocked) permissionUi(blocked);
+        const message = blocked ? locationBlockedMessage(blocked)
+            : 'Не удалось определить местоположение. Проверьте, включена ли геолокация, повторите поиск или введите адрес.';
         $('clinicLocationStatus').textContent = message;
         if (!background) status(message, 'error');
     };
@@ -212,20 +232,27 @@ function locate({ background = false } = {}) {
         if (token !== generation) return;
         const coords = position?.coords;
         if (!coords || !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude) || Math.abs(coords.latitude) > 90 || Math.abs(coords.longitude) > 180) {
-            failed({ code: 2 }); return;
+            failed({ code: 2 }, false); return;
         }
         locationRequest = null;
-        point = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy };
+        const accuracy = Number.isFinite(coords.accuracy) && coords.accuracy >= 0 ? Math.round(coords.accuracy) : null;
+        point = { lat: coords.latitude, lon: coords.longitude, accuracy };
+        locationPermission = 'granted';
         if (!background) mapMode = '__results__';
         $('clinicLocateButton').textContent = '⌖ Обновить геопозицию';
-        $('clinicLocationStatus').textContent = `Геопозиция определена. Точность — около ${Math.round(coords.accuracy)} м.`;
+        $('clinicLocationStatus').textContent = accuracy == null ? 'Геопозиция определена.' : `Геопозиция определена. Точность — около ${accuracy} м.`;
         renderMap();
     };
-    try { geolocation.getCurrentPosition(found, failed, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); }
-    catch { failed({ code: 2 }); }
+    function request(highAccuracy) {
+        try {
+            geolocation.getCurrentPosition(found, error => failed(error, highAccuracy),
+                { enableHighAccuracy: highAccuracy, timeout: highAccuracy ? 10000 : 8000, maximumAge: highAccuracy ? 0 : 60000 });
+        } catch { failed({ code: 2 }, highAccuracy); }
+    }
+    request(true);
 }
 function cancel() {
-    generation++; locationRequest = null; locationAttempted = false; busy(false); removeMap();
+    generation++; locationRequest = null; locationAttempted = false; updateLocationControls(); removeMap();
     placeholder('Поиск отменён');
     status('Поиск отменён. Можно указать другой адрес или повторить поиск.');
 }
@@ -241,7 +268,7 @@ export function open(shop) {
         $('clinicSearchForm').addEventListener('submit', search);
         $('clinicLocateButton').addEventListener('click', locate);
         $('clinicCancel').addEventListener('click', cancel);
-        $('clinicRefresh').addEventListener('click', () => { if (!isBusy()) renderMap(); });
+        $('clinicRefresh').addEventListener('click', renderMap);
         $('clinicOpenOnly').addEventListener('change', () => { if (point || address || country !== 'RU') { mapMode = '__results__'; renderMap(); } });
         const refreshCategory = () => { mapMode = '__results__'; updateCategoryControls(); renderMap(); };
         $('clinicCategory').addEventListener('change', () => { $('clinicShopChain').value = ''; refreshCategory(); });
@@ -249,6 +276,10 @@ export function open(shop) {
         $('clinicMapSelect').addEventListener('change', event => { mapMode = event.target.value; renderMap(); });
         window.addEventListener('petcare:clinics-close', close);
         window.addEventListener('petcare:account-reset', reset);
+        window.addEventListener('petcare:location-resume', () => checkPermission({ retry: true }));
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && !window.PetCareNative?.locationPlatform) checkPermission({ retry: true });
+        });
         window.addEventListener('petcare:data-changed', () => {
             if (savedCountry() === country) return;
             country = savedCountry(); updateProvider();
@@ -265,7 +296,7 @@ export function open(shop) {
     $('clinicAddress').focus({ preventScroll: true });
     checkPermission();
 }
-function close() { generation++; locationRequest = null; locationAttempted = false; busy(false); removeMap(); }
+function close() { generation++; locationRequest = null; locationAttempted = false; updateLocationControls(); removeMap(); }
 function reset() {
     close(); point = null; address = ''; mapMode = '__results__'; lastSearch = 0; country = 'RU';
     $('clinicAddress').value = ''; $('clinicOpenOnly').checked = true; $('clinicCategory').value = 'clinics';

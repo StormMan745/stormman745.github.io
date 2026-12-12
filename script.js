@@ -290,7 +290,7 @@ function loadClinicsRuntime() {
     if (window.PetCareClinics?.open) return Promise.resolve(window.PetCareClinics);
     if (!clinicsRuntimePromise) clinicsRuntimePromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'clinics.bundle.js?v=20261212-shop-directory';
+        script.src = 'clinics.bundle.js?v=20261212-location';
         const fail = () => {
             script.remove();
             clinicsRuntimePromise = null;
