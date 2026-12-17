@@ -332,8 +332,10 @@
         if(!old)appData.medicationIntakes.push({id,petId:course.petId,courseId:course.id,date:today(),time:reminder.time,status:'taken',units:course.unitsPerDose,markedAt:new Date().toISOString(),markedBy:activeUserId});
         courseReminders(appData,course);await saveData();renderReminders();renderHomeReminders();
     };
-    const forgot=button('Забыли пароль?','password-recovery');$('loginForm').append(forgot);
-    const clearDevice=button('Очистить локальные данные на этом устройстве','clear-device-data');$('authPage').querySelector('.auth-card').append(clearDevice);
+    const forgot=button('Забыли пароль?','password-recovery');
+    $('loginForm').querySelector('.password-label').append(forgot);
+    const clearDevice=button('Очистить данные на устройстве','clear-device-data');
+    $('authPage').append(clearDevice);
     actions['clear-device-data']=async()=>{if(!confirm('Удалить локальные копии всех аккаунтов, файлы и неотправленные изменения с этого устройства? Облачные записи останутся. Сначала сохраните нужные копии.'))return;const uid=activeUserId;window.dispatchEvent(new CustomEvent('petcare:local-signout',{detail:{userId:uid,all:true}}));resetActiveAccountData();await sync.purgeAll();supabaseClient.auth.stopAutoRefresh();if(navigator.onLine)await supabaseClient.auth.signOut({scope:'local'});localStorage.removeItem('sb-qexiyikdmdbdxgusqnee-auth-token');$('authMessage').textContent='Локальные данные очищены.';};
     actions['password-recovery']=async()=>{
         const email=$('loginEmail').value.trim();if(!email||!$('loginEmail').checkValidity()){$('authMessage').textContent='Введите корректный email для восстановления.';return;}

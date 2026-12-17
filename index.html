@@ -6,70 +6,70 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PetCare</title>
-    <meta name="theme-color" content="#174f3b">
+    <meta name="theme-color" content="#f5f7fc">
     <meta name="description" content="Удобный помощник для здоровья и ежедневного ухода за питомцем.">
     <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/petcare-192.png">
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
-    <script src="install.js?v=20261028-studio"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=8da0d1220a87">
+    <script src="install.js?v=20261217"></script>
+    <link rel="stylesheet" href="app.bundle.css?v=1c77ede81bab">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="brandPaw" viewBox="0 0 52 50" fill="#295be7">
+        <g transform="rotate(-12 26 25)">
+            <ellipse cx="9" cy="19" rx="5.6" ry="7.5" transform="rotate(-27 9 19)"/>
+            <ellipse cx="20" cy="10" rx="5.7" ry="8" transform="rotate(-8 20 10)"/>
+            <ellipse cx="33" cy="10" rx="5.7" ry="8" transform="rotate(10 33 10)"/>
+            <ellipse cx="44" cy="19" rx="5.4" ry="7.5" transform="rotate(27 44 19)"/>
+            <path d="M26.5 20C19 20 16 26 11 32C4 40 10 49 19 46Q26 43 34 46C43 49 49 40 42 32C37 26 34 20 26.5 20Z"/>
+            <path fill="#fff" d="M26.5 39.5S19 35 19 31.3C19 27.1 24.7 26.4 26.5 30C28.4 26.4 34 27.1 34 31.3C34 35 26.5 39.5 26.5 39.5Z"/>
+        </g>
+    </symbol>
+</svg>
 <div class="app">
 
     <!-- ГЛАВНАЯ -->
     <main id="homePage" class="page" style="display: none;">
+
         <header class="top-header">
-            <div>
-                <span class="page-eyebrow">ВАШЕ ПРОСТРАНСТВО ЗАБОТЫ</span>
-                <h1>Всё для любимого питомца<span class="heading-dot">.</span></h1>
-            </div>
+            <h1>Главная</h1>
             <div class="header-actions">
-                <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span aria-hidden="true">↺</span> История</button>
-                <button type="button" class="install-app-button" id="installAppButton" data-pc-click="install">⬇ Установить</button>
+                <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span data-icon="history"></span>История</button>
+                <button type="button" class="install-app-button" id="installAppButton" data-pc-click="install">Установить приложение</button>
             </div>
         </header>
 
-        <section class="welcome studio-welcome">
+        <section class="welcome studio-welcome" aria-labelledby="welcomeTitle">
             <div class="welcome-copy">
-                <span class="welcome-tag"><span class="status-dot"></span> РЯДОМ В КАЖДЫЙ МОМЕНТ</span>
-                <h2 id="welcomeTitle">Большая любовь начинается с заботы</h2>
-                <p id="welcomeDescription">Здоровье, привычки и счастливые моменты — соберите историю своего питомца в одном месте.</p>
-                <button type="button" class="studio-button" id="welcomeAction" data-pc-click="pet">Профиль питомца ↗</button>
-                <span class="hero-footnote">Маленькие дела. Большая любовь.</span>
+                <div class="pet-photo" id="homePetPhoto" hidden></div>
+                <div class="pet-identity">
+                    <span class="welcome-tag" id="welcomeTitle">Мой питомец</span>
+                    <h2 id="homePetName"></h2>
+                    <p id="homePetBreed"></p>
+                </div>
+                <button type="button" class="studio-button" id="welcomeAction" data-pc-click="pet">Профиль питомца</button>
             </div>
             <div class="pet-scene hero-pet-scene" data-pet-scene="profile" data-animal="🐶" role="group" aria-label="Объёмная модель питомца">
-                <span class="scene-orbit" aria-hidden="true"></span>
-                <span class="scene-spark scene-spark-a" aria-hidden="true">✦</span>
-                <span class="scene-spark scene-spark-b" aria-hidden="true">✧</span>
                 <span class="pet-scene-fallback" aria-hidden="true">🐾</span>
-                <div class="scene-caption"><span class="status-dot"></span><span data-selected-pet-name>Мой питомец</span></div>
-                <button type="button" class="scene-rotate" data-pet-rotate aria-label="Повернуть 3D-модель питомца">↻</button>
+                <svg class="pet-heart" viewBox="0 0 98 88" aria-hidden="true"><use href="#heartLine"/></svg>
+                <button type="button" class="scene-rotate" data-pet-rotate aria-label="Повернуть 3D-модель питомца" data-icon="rotate"></button>
             </div>
         </section>
 
         <section class="care-overview" aria-label="Обзор записей питомца">
-            <button type="button" class="overview-item" data-pc-click="history-open" data-history-type="health"><span class="overview-icon">♡</span><span><strong id="overview-health">00</strong><small>записей о здоровье</small></span><span class="overview-arrow">↗</span></button>
-            <button type="button" class="overview-item" data-pc-click="reminders"><span class="overview-icon">◷</span><span><strong id="overview-reminders">00</strong><small>активных напоминаний</small></span><span class="overview-arrow">↗</span></button>
-            <button type="button" class="overview-item" data-pc-click="nav-stories"><span class="overview-icon">▧</span><span><strong id="overview-photos">00</strong><small>сохранённых фото</small></span><span class="overview-arrow">↗</span></button>
-        </section>
-
-        <section class="pet-card">
-            <div class="pet-photo" id="homePetPhoto">🐶</div>
-            <div class="pet-info">
-                <small>Мой питомец</small>
-                <h2 id="homePetName">Барни</h2>
-                <p id="homePetBreed">Золотистый ретривер</p>
-            </div>
-            <button data-pc-click="pet">→</button>
+            <button type="button" class="overview-item" data-pc-click="history-open" data-history-type="health"><span class="overview-icon" data-icon="health"></span><span><strong id="overview-health">00</strong><small>Здоровье</small></span><span class="overview-arrow">↗</span></button>
+            <button type="button" class="overview-item" data-pc-click="reminders"><span class="overview-icon" data-icon="reminders"></span><span><strong id="overview-reminders">00</strong><small>Напоминания</small></span><span class="overview-arrow">↗</span></button>
+            <button type="button" class="overview-item" data-pc-click="nav-stories"><span class="overview-icon" data-icon="photos"></span><span><strong id="overview-photos">00</strong><small>Фотографии</small></span><span class="overview-arrow">↗</span></button>
         </section>
 
         <section class="today" aria-labelledby="todayTitle">
             <div class="section-heading">
-                <div><span class="page-eyebrow">ЕЖЕДНЕВНЫЙ УХОД</span><h2 id="todayTitle">Сегодня</h2></div>
+                <h2 id="todayTitle">Дела на сегодня</h2>
                 <span id="todayDate"></span>
             </div>
             <div class="routine-progress"><span id="routineProgressLabel" role="status"></span><progress id="routineProgress" max="3" value="0" aria-label="Выполнение ежедневных задач"></progress></div>
@@ -79,10 +79,11 @@
                 <div class="routine-push-controls" id="routinePushControls" hidden><label for="routinePushMinutes">За сколько минут<select id="routinePushMinutes"><option value="5">За 5 минут</option><option value="10" selected>За 10 минут</option><option value="15">За 15 минут</option><option value="30">За 30 минут</option></select></label><button type="button" class="routine-edit" data-routine="connect-push">Подключить push на устройстве</button></div>
                 <p id="routinePushHint" class="routine-field-hint">Только для ежедневных дел выбранного питомца.</p>
             </div>
-            <div class="routine-footer"><button type="button" class="routine-add" data-routine="add">＋ Добавить дело</button><p>Ваш чек-лист на каждый день.</p></div>
+            <div class="routine-footer"><button type="button" class="routine-add" data-routine="add">＋ Добавить дело</button></div>
             <p id="routineStatus" class="routine-status" role="status"></p>
         </section>
 
+        <div class="daily-side">
         <section class="home-reminders" aria-labelledby="homeRemindersTitle">
             <div class="section-heading">
                 <h2 id="homeRemindersTitle">Напоминания</h2>
@@ -90,16 +91,15 @@
             </div>
             <div id="homeRemindersList" class="home-reminders-list" aria-live="polite"></div>
         </section>
-        <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" aria-hidden="true">✚</span><span><strong>Места для питомцев</strong><small>Клиники, площадки, вакцинация и другие места на карте</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
-        <button type="button" class="clinic-entry" data-pc-click="guides-open"><span class="clinic-entry-icon" aria-hidden="true">✧</span><span><strong>Что делать в важной ситуации</strong><small>Питомец потерялся, нужна помощь или предстоит поездка</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
-        <section class="care-discover" aria-labelledby="discoverTitle">
-            <div class="section-heading"><div><span class="page-eyebrow">ПОЛЕЗНОЕ РЯДОМ</span><h2 id="discoverTitle">Забота становится проще</h2></div></div>
-            <div class="discover-grid">
-                <button type="button" class="discover-card discover-memory" data-pc-click="nav-stories"><span class="discover-kicker">НАШИ ВОСПОМИНАНИЯ</span><span class="mini-photo-stack" aria-hidden="true"><i>✿</i><i>♡</i><i>🐾</i></span><strong>Растём вместе</strong><span>Любимые фото оживают в маленьком фильме с музыкой.</span><b>Создать воспоминание <span>↗</span></b></button>
-                <button type="button" class="discover-card discover-assistant" data-pc-click="nav-assistant"><span class="discover-kicker">PETCARE АССИСТЕНТ</span><span class="assistant-orb" aria-hidden="true">✦</span><strong>Есть вопрос?<br>Давайте разберёмся.</strong><b>Открыть чат <span>↗</span></b></button>
-            </div>
-        </section>
-        <div class="care-footer"><span class="footer-brand">PetCare <span>✳</span></span><p>Больше времени вместе.</p><button type="button" data-pc-click="health">Добавить запись о здоровье ↗</button></div>
+        <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" data-icon="pin"></span><span><strong>Места для питомцев</strong><small>Клиники, площадки, вакцинация и другие места на карте</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
+        <button type="button" class="clinic-entry" data-pc-click="guides-open"><span class="clinic-entry-icon" data-icon="book"></span><span><strong>Инструкции для владельца</strong><small>Питомец потерялся, нужна помощь или предстоит поездка</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
+        </div>
+        <button type="button" class="clinic-entry memory-shortcut" data-pc-click="nav-stories">
+            <span class="clinic-entry-icon" data-icon="photos"></span><span><strong>Воспоминания</strong><small>Соберите фильм из любимых фото</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button type="button" class="clinic-entry assistant-shortcut" data-pc-click="nav-assistant">
+            <span class="clinic-entry-icon" data-icon="assistant"></span><span><strong>PetCare ассистент</strong><small>Задайте вопрос о своём питомце</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span>
+        </button>
     </main>
 
     <!-- СТРАНИЦА ПИТОМЦА -->
@@ -107,7 +107,7 @@
         <div class="page-header">
             <button data-pc-click="home">←</button>
             <h2>Мой питомец</h2>
-            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю питомца"><span aria-hidden="true">↺</span> История</button>
+            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю питомца"><span data-icon="history"></span>История</button>
         </div>
 
         <div class="pet-switcher">
@@ -148,10 +148,10 @@
 
         <div class="pet-profile-actions">
             <button class="primary-button" data-pc-click="pet-edit">
-                ✏️ Изменить данные
+                Изменить данные
             </button>
             <button type="button" class="secondary-button" data-pc-click="guides-open">Инструкции для владельца ↗</button>
-            <button type="button" class="secondary-button" data-pc-click="documents-open">📁 Документы питомца</button>
+            <button type="button" class="secondary-button" data-pc-click="documents-open">Документы питомца</button>
             <button class="danger-button" type="button" data-pc-click="pet-delete">
                 Удалить питомца
             </button>
@@ -230,14 +230,13 @@
     <section class="page" id="healthPage">
         <div class="page-header">
             <button data-pc-click="home">←</button>
-            <h2>Здоровье ❤️</h2>
-            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="health" aria-label="Открыть историю записей о здоровье"><span aria-hidden="true">↺</span> История</button>
+            <h2>Здоровье</h2>
+            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="health" aria-label="Открыть историю записей о здоровье"><span data-icon="history"></span>История</button>
         </div>
 
-        <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" aria-hidden="true">✚</span><span><strong>Места для питомцев</strong><small>Клиники, стационары и другие полезные места рядом</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
         <div class="health-header">
-            <span class="surface-eyebrow">С ЗАБОТОЙ О САМОМ ВАЖНОМ</span>
-            <div class="health-icon">❤️</div>
+            
+            <div class="health-icon" data-icon="health"></div>
             <div>
                 <h2 id="healthPetName">Барни</h2>
                 <p>Здоровье питомца</p>
@@ -249,6 +248,7 @@
             <select id="healthPetSwitcher" class="pet-switcher-select" data-pc-change="pet-switch" aria-label="Выбрать питомца для здоровья"></select>
         </div>
 
+        <button class="primary-button" data-pc-click="health-add">＋ Добавить запись</button>
         <section class="health-passport">
             <div class="section-heading">
                 <h3>Медицинская карточка</h3>
@@ -262,13 +262,13 @@
             </div>
             <div class="health-passport-actions" role="group" aria-label="Документы и печать">
                 <button type="button" class="health-passport-action health-documents-action" data-pc-click="documents-open">
-                    <span class="health-action-icon" aria-hidden="true">📁</span>
+                    <span class="health-action-icon" data-icon="folder"></span>
                     <span class="health-action-copy"><strong>Документы и результаты обследований</strong><small>Анализы, заключения и ветпаспорт</small></span>
                     <span class="health-action-arrow" aria-hidden="true">↗</span>
                 </button>
                 <button type="button" class="health-passport-action health-print-action" data-pc-click="health-export">
-                    <span class="health-action-icon" aria-hidden="true">📄</span>
-                    <span class="health-action-copy"><strong>PDF / печать здоровья</strong><small>Выбрать записи для печати</small></span>
+                    <span class="health-action-icon" data-icon="print"></span>
+                    <span class="health-action-copy"><strong>Печать и PDF</strong><small>Выбрать записи для печати</small></span>
                     <span class="health-action-arrow" aria-hidden="true">↗</span>
                 </button>
             </div>
@@ -293,6 +293,7 @@
             <button type="button" class="secondary-button" data-pc-click="history-open" data-history-type="health">↺ История здоровья</button>
         </section>
 
+        <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" data-icon="pin"></span><span><strong>Места для питомцев</strong><small>Клиники, стационары и другие полезные места рядом</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
         <section class="appointment-section" aria-labelledby="appointmentTitle">
             <div class="section-heading"><h3 id="appointmentTitle">Предстоящие приёмы</h3><button type="button" class="home-reminders-link" data-pc-click="appointment-add">Добавить</button></div>
             <p class="appointment-hint">После записи у врача укажите дату здесь — PetCare напомнит о визите. Запись на mos.ru не переносится автоматически.</p>
@@ -300,9 +301,6 @@
             <div class="appointment-actions"><a class="secondary-button" href="https://www.mos.ru/pgu/ru/application/dvm/061101/" target="_blank" rel="noopener noreferrer">Записаться на mos.ru ↗</a><button type="button" class="secondary-button" data-pc-click="appointment-add">Добавить приём в PetCare</button></div>
         </section>
 
-        <button class="primary-button" data-pc-click="health-add">
-            + Добавить запись
-        </button>
 
     </section>
 
@@ -346,14 +344,6 @@
             <button type="button" data-pc-click="history-close" aria-label="Вернуться в предыдущий раздел">←</button>
             <h2 id="entryHistoryTitle" tabindex="-1">История записей</h2>
         </div>
-        <section class="section-hero section-hero-history">
-            <div class="section-hero-copy">
-                <span class="surface-eyebrow">КАЖДЫЙ МОМЕНТ ЗАБОТЫ</span>
-                <h3>Всё важное — в одной истории</h3>
-                <p>Здоровье, вес и выполненные дела вашего питомца. Найдите нужную запись по типу или дате.</p>
-            </div>
-            <div class="care-art care-art-history" aria-hidden="true"><span class="care-art-ring"></span><span class="care-art-tile">↺</span><span class="care-art-pearl"></span><span class="care-art-spark">✦</span></div>
-        </section>
         <div class="pet-switcher compact-pet-switcher">
             <label for="historyPetSwitcher">История питомца</label>
             <select id="historyPetSwitcher" class="pet-switcher-select" data-pc-change="pet-switch" aria-label="Выбрать питомца для просмотра истории"></select>
@@ -438,19 +428,20 @@
     <section class="page" id="remindersPage">
         <div class="page-header">
             <button data-pc-click="home">←</button>
-            <h2>Напоминания 🔔</h2>
-            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="reminder" aria-label="Открыть историю выполненных напоминаний"><span aria-hidden="true">↺</span> История</button>
+            <h2>Напоминания</h2>
+            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="reminder" aria-label="Открыть историю выполненных напоминаний"><span data-icon="history"></span>История</button>
         </div>
-
-        <section class="section-hero section-hero-reminders">
-            <div class="section-hero-copy"><span class="surface-eyebrow">МАЛЕНЬКИЕ ДЕЛА, БОЛЬШАЯ ЗАБОТА</span><h3>Для всего найдётся время</h3><p>Кормление, прогулки и важные процедуры — в вашем ритме.</p></div>
-            <div class="care-art care-art-reminders" aria-hidden="true"><span class="care-art-ring"></span><span class="care-art-tile">🔔</span><span class="care-art-pearl"></span><span class="care-art-spark">✦</span></div>
-        </section>
 
         <div class="pet-switcher compact-pet-switcher">
             <label for="reminderPetSwitcher">Питомец</label>
             <select id="reminderPetSwitcher" class="pet-switcher-select" data-pc-change="pet-switch" aria-label="Выбрать питомца для напоминаний"></select>
         </div>
+
+        <button class="primary-button" data-pc-click="reminder-add">＋ Добавить напоминание</button>
+        <section class="reminders-active">
+            <h3 class="section-title">Активные напоминания</h3>
+            <div id="remindersList"></div>
+        </section>
 
         <section class="calendar-card" aria-label="Календарь ухода">
             <div class="calendar-heading">
@@ -465,7 +456,7 @@
 
         <section class="push-settings-card" id="pushSettingsCard" aria-labelledby="pushSettingsTitle">
             <div class="push-settings-copy">
-                <span class="push-settings-icon" aria-hidden="true">🔔</span>
+                <span class="push-settings-icon" data-icon="reminders"></span>
                 <div>
                     <h3 id="pushSettingsTitle">Уведомления PetCare</h3>
                     <p id="pushSettingsStatus" aria-live="polite">Проверяю настройки…</p>
@@ -486,28 +477,6 @@
             <div><h3>Выполненные напоминания</h3><p>Отмеченные дела хранятся в истории. Здесь остаются только активные напоминания.</p></div>
             <button type="button" class="secondary-button" data-pc-click="history-open" data-history-type="reminder">↺ История напоминаний</button>
         </section>
-        <h3 class="section-title">Активные напоминания</h3>
-        <div id="remindersList">
-            <div class="reminder">
-                <div class="reminder-icon">🍖</div>
-                <div>
-                    <strong>Кормление</strong>
-                    <p>Сегодня, 08:00</p>
-                </div>
-            </div>
-
-            <div class="reminder">
-                <div class="reminder-icon">🚶</div>
-                <div>
-                    <strong>Прогулка</strong>
-                    <p>Сегодня, 18:00</p>
-                </div>
-            </div>
-        </div>
-
-        <button class="primary-button" data-pc-click="reminder-add">
-            + Добавить напоминание
-        </button>
     </section>
 
     <!-- ФОРМА НАПОМИНАНИЯ -->
@@ -563,15 +532,14 @@
         <div class="page-header">
             <button type="button" data-pc-click="home">←</button>
             <h2>Воспоминания</h2>
-            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей питомца"><span aria-hidden="true">↺</span> История</button>
+            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей питомца"><span data-icon="history"></span>История</button>
         </div>
 
         <section class="stories-intro">
-            <span class="stories-intro-icon" aria-hidden="true">▶</span>
+            <span class="stories-intro-icon" data-icon="photos"></span>
             <div>
-                <span class="welcome-tag">МАЛЕНЬКИЕ ФИЛЬМЫ О БОЛЬШОЙ ЛЮБВИ</span>
-                <h3>Ваши моменты оживают</h3>
-                <p>Добавьте от 2 до 12 любимых фото. Мы соединим их плавными переходами, мягким движением и спокойной музыкой — в видео, которое хочется пересматривать.</p>
+                <h3>Фильм из фотографий</h3>
+                <p>Выберите от 2 до 12 снимков. PetCare соберёт их в короткое видео с музыкой.</p>
             </div>
         </section>
 
@@ -612,7 +580,7 @@
             <h3 id="shopFoodTitle">Пополнить запас корма</h3>
             <div class="shop-actions"><a id="shopFoodQuickLink" class="shop-order" href="https://4lapy.ru/catalog/" target="_blank" rel="noopener noreferrer">Четыре Лапы ↗</a><a id="shopFoodAlternative" class="shop-order" href="https://lemurrr.ru/catalog" target="_blank" rel="noopener noreferrer">Ле’Муррр ↗</a></div>
         </section>
-        <button type="button" class="clinic-entry shop-nearby" data-pc-click="shops-map"><span class="clinic-entry-icon" aria-hidden="true">⌖</span><span><strong>Зоомагазины рядом</strong><small>Найти на карте по геопозиции или адресу</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
+        <button type="button" class="clinic-entry shop-nearby" data-pc-click="shops-map"><span class="clinic-entry-icon" data-icon="pin"></span><span><strong>Зоомагазины рядом</strong><small>Найти на карте по геопозиции или адресу</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
         <section class="shop-directory" aria-labelledby="shopOnlineTitle">
             <h3 id="shopOnlineTitle">Заказать онлайн</h3>
             <p>Выберите магазин, чтобы посмотреть ассортимент. Цена, наличие в вашем городе и оформление заказа — на сайте продавца.</p>
@@ -661,112 +629,87 @@
     <section class="page" id="profilePage">
         <div class="page-header">
             <button data-pc-click="home">←</button>
-            <h2>Профиль 👤</h2>
-            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span aria-hidden="true">↺</span> История</button>
+            <h2>Профиль</h2>
+            <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span data-icon="history"></span>История</button>
         </div>
 
         <div class="profile-card">
-            <div class="profile-avatar">👤</div>
+            <div class="profile-avatar" data-icon="profile"></div>
             <h2>Владелец питомца</h2>
-            <p>Добро пожаловать в PetCare</p>
+            
             <p id="userEmail"></p>
         </div>
 
-        <button type="button" class="profile-item" data-pc-click="pet">🐾 Мой питомец</button>
-        <button type="button" class="profile-item" data-pc-click="health">❤️ Здоровье</button>
-        <button type="button" class="profile-item" data-pc-click="reminders">🔔 Напоминания</button>
-        <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" aria-hidden="true">✚</span><span><strong>Места для питомцев</strong><small>Карта клиник и других полезных мест</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
-        <button class="logout-button" type="button" data-pc-click="logout">🚪 Выйти из аккаунта</button>
+        <button type="button" class="profile-item" data-pc-click="pet"><span data-icon="pet"></span>Мой питомец</button>
+        <button type="button" class="profile-item" data-pc-click="health"><span data-icon="health"></span>Здоровье</button>
+        <button type="button" class="profile-item" data-pc-click="reminders"><span data-icon="reminders"></span>Напоминания</button>
+        <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" data-icon="pin"></span><span><strong>Места для питомцев</strong><small>Карта клиник и других полезных мест</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
+        <button class="logout-button" type="button" data-pc-click="logout">Выйти из аккаунта</button>
 
     </section>
      <!-- ВХОД И РЕГИСТРАЦИЯ -->
     <section class="page auth-page" id="authPage" style="display: flex;">
         <div class="auth-story">
-            <a class="studio-wordmark" href="/" aria-label="PetCare — главная">PetCare<span>✳</span></a>
-            <span class="welcome-tag">ДЛЯ ТЕХ, КТО ЧАСТЬ СЕМЬИ</span>
-            <h2>Больше заботы.<br>Больше счастливых<br><em>моментов.</em></h2>
-            <p>Здоровье, планы и фотоистории вашего питомца. Всё важное — в одном уютном месте.</p>
-            <div class="auth-scene-wrap"><div class="pet-scene auth-pet-scene" data-pet-scene="demo" data-animal="🐶" role="group" aria-label="Объёмная модель питомца"><span class="pet-scene-fallback" aria-hidden="true">🐶</span><button type="button" class="scene-rotate" data-pet-rotate aria-label="Повернуть 3D-модель питомца">↻</button></div><span class="auth-floating-note">С любовью к каждому <span>♡</span></span></div>
-            <div class="animal-demo" aria-label="Выбрать вид питомца для просмотра"><button type="button" data-demo-animal="🐶" aria-pressed="true" aria-label="Показать собаку">🐶</button><button type="button" data-demo-animal="🐱" aria-pressed="false" aria-label="Показать кошку">🐱</button><button type="button" data-demo-animal="🐰" aria-pressed="false" aria-label="Показать кролика">🐰</button><button type="button" data-demo-animal="🦜" aria-pressed="false" aria-label="Показать попугая">🦜</button><span>Кто ваш любимец?</span></div>
-            <div class="auth-benefits"><span>♡ Здоровье под рукой</span><span>◷ Забота по плану</span><span>▧ Воспоминания навсегда</span></div>
+            <div class="auth-brand"><svg class="petcare-mark" aria-hidden="true"><use href="#brandPaw"/></svg>PetCare</div>
+            <div class="auth-art">
+                <img class="friends-photo" src="assets/petcare-friends.webp" alt="Щенок и котёнок" width="1122" height="1402" fetchpriority="high">
+                <h2>Всё о питомце<br><span>в одном месте</span></h2>
+                <svg class="art-heart" viewBox="0 0 98 88" aria-hidden="true"><path id="heartLine" d="M47 77C8 52 -2 23 14 15C29 8 44 31 45 34C50 13 72 -1 84 11C104 32 65 67 39 81"/></svg>
+                <svg class="art-rays" viewBox="0 0 72 62" aria-hidden="true"><path d="M38 31 18 10M24 49 5 45M58 22 56 4"/></svg>
+                <div class="pet-scene auth-pet-scene" id="demoScene" data-pet-scene="demo" data-animal="🐶" role="group" aria-label="Объёмная модель питомца" hidden>
+                    <span class="pet-scene-fallback" aria-hidden="true">🐶</span>
+                    <button type="button" class="scene-rotate" data-pet-rotate data-icon="rotate" aria-label="Повернуть 3D-модель питомца"></button>
+                </div>
+                <div class="animal-demo" id="demoPicker" role="group" aria-label="Вид питомца" hidden>
+                    <button type="button" data-demo-animal="🐶" aria-pressed="true" aria-label="Показать собаку">🐶</button>
+                    <button type="button" data-demo-animal="🐱" aria-pressed="false" aria-label="Показать кошку">🐱</button>
+                    <button type="button" data-demo-animal="🐰" aria-pressed="false" aria-label="Показать кролика">🐰</button>
+                    <button type="button" data-demo-animal="🦜" aria-pressed="false" aria-label="Показать попугая">🦜</button>
+                </div>
+                <button type="button" id="demoToggle" aria-expanded="false" aria-controls="demoScene demoPicker">
+                    <span data-icon="cube"></span><span>Питомцы в 3D</span>
+                </button>
+            </div>
         </div>
+        <button type="button" class="install-app-button auth-install-button" id="authInstallAppButton" data-pc-click="install">Установить приложение</button>
         <div class="auth-card">
-            <div class="auth-logo">🐾</div>
-            <h1>PetCare</h1>
-
-            <p class="auth-subtitle">
-                Ваш маленький мир большой заботы
-            </p>
-
-            <button type="button" class="install-app-button auth-install-button" id="authInstallAppButton" data-pc-click="install">⬇ Установить приложение</button>
-
-            <div class="auth-tabs">
-                <button
-                    type="button"
-                    id="loginTab"
-                    class="auth-tab active"
-                    data-pc-click="auth-login"
-                >
-                    Войти
-                </button>
-
-                <button
-                    type="button"
-                    id="registerTab"
-                    class="auth-tab"
-                    data-pc-click="auth-register"
-                >
-                    Регистрация
-                </button>
+            <h1 id="authHeading">С возвращением!</h1>
+            <p class="auth-subtitle" id="authSubtitle">Войдите в свой аккаунт PetCare</p>
+            <div class="auth-tabs" role="group" aria-label="Доступ к аккаунту">
+                <button type="button" id="loginTab" class="auth-tab active" aria-pressed="true" data-pc-click="auth-login">Вход</button>
+                <button type="button" id="registerTab" class="auth-tab" aria-pressed="false" data-pc-click="auth-register">Регистрация</button>
             </div>
-
             <div id="loginForm">
-                <label for="loginEmail">Email</label>
-                <input
-                    type="email"
-                    id="loginEmail"
-                    placeholder="Введите email"
-                >
-
-                <label for="loginPassword">Пароль</label>
-                <input
-                    type="password"
-                    id="loginPassword"
-                    placeholder="Введите пароль"
-                >
-
-                <button type="button" id="loginButton" class="primary-button" data-pc-click="login">
-                    🔐 Войти
-                </button>
+                <label for="loginEmail">Электронная почта</label>
+                <div class="auth-field">
+                    <span data-icon="mail"></span>
+                    <input type="email" id="loginEmail" placeholder="name@example.com" autocomplete="username">
+                </div>
+                <div class="password-label"><label for="loginPassword">Пароль</label></div>
+                <div class="auth-field">
+                    <span data-icon="lock"></span>
+                    <input type="password" id="loginPassword" placeholder="Введите пароль" autocomplete="current-password">
+                </div>
+                <button type="button" id="loginButton" class="primary-button" data-pc-click="login">Войти <span data-icon="forward"></span></button>
             </div>
-
             <div id="registerForm" style="display: none;">
-                <label for="registerEmail">Email</label>
-                <input
-                    type="email"
-                    id="registerEmail"
-                    placeholder="Введите email"
-                >
-
+                <label for="registerEmail">Электронная почта</label>
+                <div class="auth-field">
+                    <span data-icon="mail"></span>
+                    <input type="email" id="registerEmail" placeholder="name@example.com" autocomplete="username">
+                </div>
                 <label for="registerPassword">Пароль</label>
-                <input
-                    type="password"
-                    id="registerPassword"
-                    placeholder="Минимум 6 символов"
-                >
-
+                <div class="auth-field">
+                    <span data-icon="lock"></span>
+                    <input type="password" id="registerPassword" placeholder="Минимум 6 символов" autocomplete="new-password">
+                </div>
                 <label for="registerPassword2">Повторите пароль</label>
-                <input
-                    type="password"
-                    id="registerPassword2"
-                    placeholder="Повторите пароль"
-                >
-
-                <button type="button" id="registerButton" class="primary-button" data-pc-click="register">
-                    📝 Зарегистрироваться
-                </button>
+                <div class="auth-field">
+                    <span data-icon="lock"></span>
+                    <input type="password" id="registerPassword2" placeholder="Ещё раз введите пароль" autocomplete="new-password">
+                </div>
+                <button type="button" id="registerButton" class="primary-button" data-pc-click="register">Зарегистрироваться <span data-icon="forward"></span></button>
             </div>
-
             <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
         </div>
     </section>
@@ -777,7 +720,7 @@
 
     <div class="page-header">
         <button data-pc-click="home">←</button>
-        <h2>PetCare ассистент 🐾</h2>
+        <h2>PetCare ассистент</h2>
     </div>
 
     <div class="assistant-toolbar">
@@ -812,42 +755,15 @@
 
 </section>
     <nav class="bottom-menu" aria-label="Разделы PetCare" style="display: none;">
-        <a href="#" data-pc-click="nav-home">
-            <span>🏠</span>
-            Главная
-        </a>
-
-        <a href="#" data-pc-click="nav-pet">
-            <span>🐾</span>
-            Питомец
-        </a>
-
-        <a href="#" data-pc-click="nav-health">
-            <span>❤️</span>
-            Здоровье
-        </a>
-
-        <a href="#" data-pc-click="nav-reminders">
-            <span>🔔</span>
-            Напоминания
-        </a>
-
-        <a href="#" data-pc-click="nav-shops"><span aria-hidden="true">🛍️</span>Магазины</a>
-
-        <a href="#" data-pc-click="nav-stories">
-            <span>🖼️</span>
-            Воспоминания
-        </a>
-
-        <a href="#" data-pc-click="nav-profile">
-            <span>👤</span>
-            Профиль
-        </a>
-
-        <a href="#" data-pc-click="nav-assistant">
-    <span>🤖</span>
-    ИИ-помощник
-</a>
+        <div class="nav-brand"><svg class="petcare-mark" aria-hidden="true"><use href="#brandPaw"/></svg>PetCare</div>
+        <a href="#" data-pc-click="nav-home"><span data-icon="home"></span>Главная</a>
+        <a href="#" data-pc-click="nav-pet"><span data-icon="pet"></span>Питомец</a>
+        <a href="#" data-pc-click="nav-health"><span data-icon="health"></span>Здоровье</a>
+        <a href="#" data-pc-click="nav-reminders"><span data-icon="reminders"></span>Напоминания</a>
+        <a href="#" data-pc-click="nav-shops"><span data-icon="shops"></span>Магазины</a>
+        <a href="#" data-pc-click="nav-stories"><span data-icon="photos"></span>Воспоминания</a>
+        <a href="#" data-pc-click="nav-profile"><span data-icon="profile"></span>Профиль</a>
+        <a href="#" data-pc-click="nav-assistant"><span data-icon="assistant"></span>ИИ-помощник</a>
     </nav>
 
     <dialog class="install-help-dialog" id="installHelpDialog" aria-labelledby="installHelpTitle">
@@ -952,6 +868,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=22eeda8419fc"></script>
+<script src="app.bundle.js?v=a369b955bfc5"></script>
 </body>
 </html>

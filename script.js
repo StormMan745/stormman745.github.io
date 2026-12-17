@@ -1009,8 +1009,15 @@ function updatePetOnScreen() {
     const homeBreed = document.getElementById("homePetBreed");
     const homePhoto = document.getElementById("homePetPhoto");
 
-    if (homeName) homeName.textContent = name;
-    if (homeBreed) homeBreed.textContent = breed;
+    if (homeName) {
+        homeName.textContent = name;
+        homeName.classList.toggle("long-name", name.length > 9);
+    }
+    if (homeBreed) {
+        const age = pet.birthDate && formatPetAge(pet.birthDate).replace(/(\d) /g, "$1\u00a0");
+        const details = [pet.breed, age, weight && weight + "\u00a0кг"];
+        homeBreed.textContent = details.filter(Boolean).join(" · ") || breed;
+    }
     renderPetAvatar(homePhoto, pet);
 
     const healthName = document.getElementById("healthPetName");
@@ -1059,8 +1066,8 @@ function formatPetAge(birthDate) {
     const years = Math.floor(months / 12);
     const remainingMonths = months % 12;
     if (years === 0) return `${Math.max(0, remainingMonths)} мес.`;
-    if (remainingMonths === 0) return `${years} ${years === 1 ? "год" : years < 5 ? "года" : "лет"}`;
-    return `${years} ${years < 5 ? "года" : "лет"} ${remainingMonths} мес.`;
+    const unit = { one: "год", few: "года", many: "лет" }[new Intl.PluralRules("ru").select(years)] || "лет";
+    return `${years} ${unit}` + (remainingMonths ? ` ${remainingMonths} мес.` : "");
 }
 
 
@@ -2261,6 +2268,7 @@ function changeCalendarMonth(offset) {
     calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + offset, 1);
     selectedCalendarDate = getLocalDateInputValue(calendarCursor);
     renderCalendar();
+    window.PetCareExperience.slide(document.getElementById("calendarGrid"), offset);
 }
 
 function renderCalendar() {
@@ -2399,9 +2407,7 @@ function renderReminders() {
 
     if (reminders.length === 0) {
         container.innerHTML = `
-            <p style="text-align:center;color:#888;">
-                Активных напоминаний нет. Выполненные доступны по кнопке «История напоминаний».
-            </p>
+            <p>Пока нет активных напоминаний. Выполненные можно посмотреть в истории.</p>
         `;
 
         return;
@@ -3766,33 +3772,27 @@ function setTodayDate() {
 // РЕГИСТРАЦИЯ И ВХОД
 // ==============================
 
-function showLoginForm() {
-    const loginForm = document.getElementById("loginForm");
-    const registerForm = document.getElementById("registerForm");
-    const loginTab = document.getElementById("loginTab");
-    const registerTab = document.getElementById("registerTab");
-    const message = document.getElementById("authMessage");
-
-    if (loginForm) loginForm.style.display = "block";
-    if (registerForm) registerForm.style.display = "none";
-    if (loginTab) loginTab.classList.add("active");
-    if (registerTab) registerTab.classList.remove("active");
-    if (message) message.textContent = "";
+function setAuthMode(mode) {
+    for (const name of ["login", "register"]) {
+        const selected = name === mode;
+        const tab = document.getElementById(name + "Tab");
+        tab.classList.toggle("active", selected);
+        tab.setAttribute("aria-pressed", String(selected));
+        document.getElementById(name + "Form").style.display = selected ? "block" : "none";
+    }
+    const register = mode === "register";
+    document.getElementById("authHeading").textContent = register ? "Создайте аккаунт" : "С возвращением!";
+    document.getElementById("authSubtitle").textContent = register ? "Укажите почту и придумайте пароль" : "Войдите в свой аккаунт PetCare";
+    document.getElementById("authMessage").textContent = "";
+    window.PetCareExperience.hidePasswords();
 }
 
+function showLoginForm() {
+    setAuthMode("login");
+}
 
 function showRegisterForm() {
-    const loginForm = document.getElementById("loginForm");
-    const registerForm = document.getElementById("registerForm");
-    const loginTab = document.getElementById("loginTab");
-    const registerTab = document.getElementById("registerTab");
-    const message = document.getElementById("authMessage");
-
-    if (loginForm) loginForm.style.display = "none";
-    if (registerForm) registerForm.style.display = "block";
-    if (loginTab) loginTab.classList.remove("active");
-    if (registerTab) registerTab.classList.add("active");
-    if (message) message.textContent = "";
+    setAuthMode("register");
 }
 
 

@@ -34,7 +34,8 @@
         const functions = entry('Найти функцию', '', 'features', openFeatureSearch);
         functions.setAttribute('aria-haspopup', 'dialog');
         shortcuts.append(search, functions);
-        $(id).querySelector('.top-header,.page-header')?.after(shortcuts);
+        if (id === 'homePage') $(id).querySelector('.header-actions').before(shortcuts);
+        else $(id).querySelector('.page-header').after(shortcuts);
     }
     function ready(){if(!activeUserId)return false;if(appData.pet?.isPlaceholder){openPetForm(true);return false;}return true;}
     const status=(text,error=false)=>{const p=$('extrasStatus');p.textContent=text;p.dataset.error=String(error);};

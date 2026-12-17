@@ -95,6 +95,31 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--motion')){
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    for (const width of [320,390,768,1024,1440]) {
+      await page.setViewportSize({width,height:844});
+      const failures=await page.evaluate(async()=>{
+        const failures=[];
+        for(const view of ['pet','health','reminders','shops','stories','profile','assistant','home']){
+          document.querySelector('.bottom-menu a[data-pc-click="nav-'+view+'"]').click();
+          await Promise.resolve();
+          const visible=[...document.querySelectorAll('.app > .page')].filter(el=>getComputedStyle(el).display!=='none');
+          const start=visible[0]?.getAnimations().flatMap(a=>a.effect.getKeyframes()).find(k=>k.transform?.startsWith('translate3d('));
+          const dx=parseFloat(start?.transform.split('(')[1]);
+          if(visible.length!==1||visible[0].id!==view+'Page'||Math.sign(dx)!==(view==='home'?-1:1)||document.documentElement.scrollWidth>innerWidth) failures.push(view);
+        }
+        return failures;
+      });
+      assert.deepEqual(failures,[],'Rapid navigation at '+width);
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.locator('.bottom-menu [data-pc-click="nav-pet"]').click();
+    assert.equal(await page.locator('#petPage').evaluate(p=>p.getAnimations({subtree:true}).length),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: navigation direction, rapid changes, overflow and reduced motion at five viewport widths.');
+    return;
+  }
   if(process.argv.includes('--storage')){await require('./check-storage.cjs')({page,context,profiles,uid,other});assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--photo-library')){await require('./check-photo-library.cjs')({page,context,profiles,uid,other,objects,setAvailable:value=>{available=value;}});assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--clinic-connections')){await require('./check-clinic-connections.cjs')({page});assert.deepEqual(errors,[]);return;}

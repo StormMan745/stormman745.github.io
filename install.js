@@ -16,7 +16,12 @@
             button.hidden = false;
             button.disabled = busy;
             button.dataset.installState = installed ? 'installed' : offer ? 'ready' : 'manual';
-            button.textContent = installed ? '✓ Приложение установлено' : busy ? 'Открываю установку…' : '↓ Установить приложение';
+            const label = installed ? 'Приложение установлено' : busy ? 'Открываю установку…' : 'Установить приложение';
+            button.setAttribute('aria-label', label);
+            button.textContent = label;
+            if (window.PetCareExperience?.icon) {
+                button.prepend(window.PetCareExperience.icon(installed ? 'check' : 'download'));
+            }
         });
         const nativeButton = document.getElementById('installNativeButton');
         if (nativeButton) { nativeButton.hidden = !offer || installed; nativeButton.disabled = busy; }
