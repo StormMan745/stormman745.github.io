@@ -47,7 +47,9 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
  await page.locator('#wellNote').fill('<img src=x onerror=alert(1)> Играла и гуляла');await save();
  assert.equal(profiles.get(uid).data.wellbeingEntries.length,1);assert.equal(await page.locator('details[open]').count(),0);
  await page.locator('#extrasContent summary').click();await page.locator('#extrasContent .extras-record').first().waitFor();assert(await page.locator('#extrasContent').innerText().then(s=>s.includes('<img')));assert.equal(await page.locator('#extrasContent img').count(),0,'Untrusted diary text stays text');
- await page.locator('#extrasBack').click();assert(await page.locator('#homePage').isVisible());
+ await page.locator('#extrasBack').click();
+ await page.locator('#homePage').waitFor();
+ assert(await page.locator('#homePage').isVisible());
  await page.evaluate(()=>switchPet('pet-two'));await open('wellbeing');assert.equal(await page.getByRole('button',{name:'Отметить сегодня',exact:true}).count(),1);
  await page.evaluate(()=>switchPet('pet-one'));await open('supplies');await click('Расходы');
  async function expense(amount,title){await click('＋ Добавить расход');await page.locator('#expenseTitle').fill(title);await page.locator('#expenseAmount').fill(amount);await save();}

@@ -10,6 +10,7 @@ module.exports = async ({ page, context }) => {
     await context.grantPermissions(['geolocation']);
 
     await nav.getByRole('link', { name: 'Магазины' }).click();
+    await shops.waitFor();
     assert(await shops.isVisible());
     assert(await shops.locator('#shopFoodPanel').isHidden());
     const search = shops.getByRole('searchbox');
@@ -146,6 +147,7 @@ module.exports = async ({ page, context }) => {
     assert.match((await query()).get('text'), /зоомагазины.*Казань/);
     assert(await page.locator('#clinicOfficialMap').isHidden());
     await page.locator('#clinicsPage [data-pc-click="clinics-close"]').click();
+    await shops.waitFor();
     assert(await shops.isVisible());
     await nav.locator('[data-pc-click="nav-home"]').click();
     await page.locator('#homePage [data-pc-click="clinics-open"]').click();
@@ -154,6 +156,7 @@ module.exports = async ({ page, context }) => {
     await page.locator('#clinicCategory').selectOption('shops');
     await page.locator('#clinicShopChain').selectOption('lemurrr');
     await page.getByRole('button', { name: 'Посмотреть каталоги магазинов' }).click();
+    await shops.waitFor();
     assert(await shops.locator('[data-shop="lemurrr"]').evaluate(details => details.open));
 
     await nav.locator('[data-pc-click="nav-pet"]').click();
@@ -161,20 +164,25 @@ module.exports = async ({ page, context }) => {
     await page.getByRole('button', { name: 'Запас корма', exact: true }).click();
     const before = await page.evaluate(() => JSON.stringify(appData.foodStocks));
     await page.getByRole('button', { name: 'Купить корм' }).click();
+    await shops.waitFor();
     assert.equal(await page.locator('#shopFoodTitle').innerText(), 'Корм для собак');
     assert.equal(await search.inputValue(), 'Корм для собак');
     assert(await shops.getByLabel('Товар', { exact: true }).isChecked());
     await search.fill('влажный корм');
     assert.match(await page.locator('#shopFoodQuickLink').getAttribute('href'), /korm-sobaki/);
     await shops.getByRole('button', { name: /Зоомагазины рядом/ }).click();
+    await page.locator('#clinicShopChain').waitFor();
     assert.equal(await page.locator('#clinicShopChain').inputValue(), '');
     await page.locator('#clinicsPage [data-pc-click="clinics-close"]').click();
+    await shops.waitFor();
     assert(await shops.locator('#shopFoodPanel').isVisible());
     assert.equal(await search.inputValue(), 'влажный корм');
     await shops.getByRole('button', { name: 'Назад' }).click();
+    await page.getByRole('button', { name: 'Купить корм' }).waitFor();
     assert(await page.getByRole('button', { name: 'Купить корм' }).isVisible());
     assert.equal(await page.evaluate(() => JSON.stringify(appData.foodStocks)), before);
     await nav.getByRole('link', { name: 'Магазины' }).click();
+    await shops.waitFor();
     assert(await shops.locator('#shopFoodPanel').isHidden());
     for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });

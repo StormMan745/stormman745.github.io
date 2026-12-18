@@ -5,7 +5,7 @@
         { id: 'walk', name: 'Прогулка', time: '18:00', icon: '🚶' },
         { id: 'vitamins', name: 'Витамины', time: '20:00', icon: '💊' }
     ];
-    const icons = new Set(['🍖', '🚶', '💊', '💧', '🪮', '🎾', '🐾']);
+    const icons = new Map([['🍖','bowl'], ['🚶','walk'], ['💊','pill'], ['💧','water'], ['🪮','comb'], ['🎾','play'], ['🐾','pet']]);
     const $ = id => document.getElementById(id);
     const dialog = $('routineDialog');
     let editing = null, busy = false, midnightTimer, renderedKey = '', markedFocus = null;
@@ -87,7 +87,10 @@
             const row = node('div', undefined, 'task'); row.dataset.task = task.id;
             row.classList.toggle('task-multiple', task.checks > 1);
             row.classList.toggle('done', count === task.checks);
-            const icon = node('div', task.icon, 'task-icon'); icon.setAttribute('aria-hidden', 'true');
+            const icon = node('div', undefined, 'task-icon');
+            icon.dataset.kind = icons.get(task.icon) || 'pet';
+            icon.append(window.PetCareExperience.icon(icon.dataset.kind));
+            icon.setAttribute('aria-hidden', 'true');
             const info = node('div', undefined, 'task-info');
             const time = node('time', task.time); time.dateTime = task.time;
             const subline = node('p');
@@ -97,6 +100,7 @@
             info.append(node('strong', task.name), subline);
             const actions = node('div', undefined, 'routine-row-actions');
             const edit = control('Изменить', 'edit', 'routine-edit', task.id);
+            edit.prepend(window.PetCareExperience.icon('pencil'));
             edit.setAttribute('aria-label', `Изменить дело «${task.name}»`);
             const group = node('div', undefined, 'routine-checks'); group.dataset.taskId = task.id;
             group.setAttribute('role', 'group'); group.setAttribute('aria-label', `Отметки выполнения: ${task.name}`);
@@ -258,9 +262,10 @@
             if (pendingTasks.get(pending) === token) pendingTasks.delete(pending);
             if (activeUserId === uid) {
                 render(true); renderEventHistory(); renderCalendar();
-                if (markedFocus?.token === token && petId === getActivePetKey() && date === getLocalDateInputValue() && document.activeElement === document.body) {
+                if (petId === getActivePetKey() && date === getLocalDateInputValue()) {
                     const button = [...$('dailyTaskList').querySelectorAll('[data-routine="toggle"]')].find(button => button.dataset.taskId === id && Number(button.dataset.step) === step);
-                    if (button?.offsetParent) button.focus({ preventScroll: true });
+                    if (!previous && button?.getAttribute('aria-pressed') === 'true') button.classList.add('just-marked');
+                    if (markedFocus?.token === token && document.activeElement === document.body && button?.offsetParent) button.focus({ preventScroll: true });
                 }
             }
         }

@@ -110,8 +110,23 @@
     const saveBlob=async(blob,name)=>{if(window.PetCareNative?.shareFile)return PetCareNative.shareFile(blob,name);const link=E('a');const url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
     const saveJSON=(value,name)=>saveBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),name);
     const actions={home:()=>showHome(),medications:()=>openMedications(), 'course-add':()=>editCourse(), 'course-edit':c=>editCourse(c.dataset.id),dose:markDose,
-        'navigation-more':()=>{dialog('<h2>Другие разделы</h2><p class="care-intro">Всё важное для вашего питомца.</p><div class="care-more-menu" id="careMoreMenu"></div>');for(const [label,target,hint] of [['Воспоминания','nav-stories','Фото, видео и музыка'],['Профиль','nav-profile','Совместный уход, данные и настройки'],['PetCare ассистент','nav-assistant','Вопросы об уходе за питомцем']]){const control=button('','navigation-open',{target});control.append(E('strong',label),E('small',hint));$('careMoreMenu').append(control);}},
-        'navigation-open':control=>{closeDialog();navigation.querySelector(`[data-pc-click="${control.dataset.target}"]`).click();},
+        'navigation-more':()=>{
+            dialog('<h2>Другие разделы</h2><div class="care-more-menu" id="careMoreMenu"></div>');
+            for(const [label,target,hint,icon] of [
+                ['Воспоминания','nav-stories','Фото, видео и музыка','photos'],
+                ['Профиль','nav-profile','Совместный уход, данные и настройки','profile'],
+                ['PetCare ассистент','nav-assistant','Вопросы об уходе за питомцем','assistant']
+            ]){
+                const control=button('','navigation-open',{target});
+                control.append(window.PetCareExperience.icon(icon),E('strong',label),E('small',hint));
+                $('careMoreMenu').append(control);
+            }
+        },
+        'navigation-open':(control,event)=>{
+            const open={'nav-stories':showStories,'nav-profile':showProfile,'nav-assistant':showAssistant}[control.dataset.target];
+            closeDialog();
+            if(open) return window.PetCareExperience.navigate(event,open);
+        },
         'course-stop':async c=>{const data=contextData(),course=data.medicationCourses.find(x=>x.id===c.dataset.id);if(!course)return;course.stopped=!course.stopped;courseReminders(data,course);await saveContext();renderCourses()},
         'course-restock':async c=>{const course=contextData().medicationCourses.find(x=>x.id===c.dataset.id);if(!course)return;const text=prompt('Сколько единиц препарата добавлено к остатку?');if(text===null)return;const amount=Number(text.replace(',','.'));if(!Number.isFinite(amount)||amount<=0||amount>1000000){alert('Введите положительное число.');return;}if(course.initialStock==null)course.initialStock=0;(course.restock ||= []).push({id:createEntryId('stock'),amount,date:today()});await saveContext();renderCourses()},
         'sync-retry':conflictDialog,'conflict-export':async()=>saveJSON(await sync.get('profiles',activeUserId),'PetCare-conflict.json'),
@@ -120,8 +135,20 @@
         'setup-dismiss':async()=>{appData.preferences={...appData.preferences,onboardingDismissed:true};await saveData();renderOnboarding()},
         'setup-pet':()=>openPetForm(), 'setup-reminder':()=>{if(ensurePet())openReminderForm()}, 'setup-document':()=>{if(ensurePet())PetCareDocuments.open()}
     };
-    document.addEventListener('click',async event=>{const control=event.target.closest?.('[data-care]');if(!control||!actions[control.dataset.care])return;
-        try{await actions[control.dataset.care](control,event)}catch{const current=panels.find(([id])=>$(id).style.display!=='none');if(current)message(current[0],'Не удалось выполнить действие. Проверьте связь и повторите попытку.',true);else sync.status(navigator.onLine?'error':'offline',1)}});
+    const careScreens=new Set(['home','medications','vet-share','members','privacy','support','shared-open','setup-pet','setup-reminder','setup-document']);
+    document.addEventListener('click',async event=>{
+        const control=event.target.closest?.('[data-care]');
+        if(!control||!actions[control.dataset.care])return;
+        const perform=()=>actions[control.dataset.care](control,event);
+        try {
+            if(careScreens.has(control.dataset.care)) await window.PetCareExperience.navigate(event,perform);
+            else await perform();
+        } catch {
+            const current=panels.find(([id])=>$(id).style.display!=='none');
+            if(current)message(current[0],'Не удалось выполнить действие. Проверьте связь и повторите попытку.',true);
+            else sync.status(navigator.onLine?'error':'offline',1);
+        }
+    });
     window.addEventListener('petcare:data-changed',()=>{initialiseCourses(appData);renderOnboarding();if($('medicationPage').style.display!=='none'&&!medShared)renderCourses()});
     window.addEventListener('petcare:sync-status',refreshQueue);window.addEventListener('petcare:files-changed',refreshQueue);
     window.addEventListener('petcare:files-error',event=>{fileError=true;reportErrors.push(event.detail?.code||'file_sync_failed');$('fileQueueStatus').textContent='Не удалось отправить файлы или действия. Копия сохранена на устройстве. Нажмите «Повторить» или откройте очередь в разделе «Мои данные».';if(activeUserId){$('syncStatusBar').dataset.phase='error';$('syncStatusBar').querySelector('[role="status"]').textContent='Есть неотправленные изменения';$('syncStatusBar').querySelector('button').hidden=false;}});

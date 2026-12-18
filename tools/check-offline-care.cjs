@@ -113,6 +113,21 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       });
       assert.deepEqual(failures,[],'Rapid navigation at '+width);
     }
+    if (await page.evaluate(()=>!!document.startViewTransition)) {
+      await page.evaluate(()=>{
+        window.turnLog=[];
+        document.addEventListener('animationstart', event=>{
+          if(event.animationName==='pc-incoming') window.turnLog.push(document.documentElement.dataset.turn);
+        });
+      });
+      for (const view of ['health','home']) {
+        await page.locator('.bottom-menu [data-pc-click="nav-'+view+'"]').click();
+        await page.locator('#'+view+'Page').waitFor();
+        await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-turn'));
+        assert.equal(await page.locator('.app > .page:visible').count(),1);
+      }
+      assert.deepEqual(await page.evaluate(()=>window.turnLog),['forward','back']);
+    }
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.locator('.bottom-menu [data-pc-click="nav-pet"]').click();
     assert.equal(await page.locator('#petPage').evaluate(p=>p.getAnimations({subtree:true}).length),0);

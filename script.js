@@ -4613,6 +4613,12 @@ const petCareClickActions = {
     "nav-assistant": () => showAssistant()
 };
 
+const screenActions = new Set([
+    'home','pet','health','reminders','pet-add','pet-edit','pet-edit-health','pet-close',
+    'health-add','health-close','reminder-add','reminder-close','appointment-add','appointment-edit',
+    'appointment-close','history-open','history-close','documents-open','guides-open','guides-close',
+    'clinics-open','clinics-close','shops-map','shops-back','shops-catalog'
+]);
 function bindPetCareActions() {
     // Always stop native submission, including before the optional clinic UI loads.
     document.addEventListener('submit', event => {
@@ -4633,7 +4639,10 @@ function bindPetCareActions() {
         const action = petCareClickActions[element.dataset.pcClick];
         if (!action) return;
         if (element instanceof HTMLAnchorElement) event.preventDefault();
-        action(element, event);
+        const key = element.dataset.pcClick;
+        if (key.startsWith('nav-') || screenActions.has(key)) {
+            window.PetCareExperience.navigate(event, () => action(element, event));
+        } else action(element, event);
     });
 
     document.addEventListener("change", event => {

@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=1c77ede81bab">
+    <link rel="stylesheet" href="app.bundle.css?v=1555773e76bf">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -45,6 +45,39 @@
         </header>
 
         <section class="welcome studio-welcome" aria-labelledby="welcomeTitle">
+            <div class="pet-landscape" aria-hidden="true">
+                <span class="sky-light"></span>
+                <svg viewBox="0 0 640 260" preserveAspectRatio="none">
+                    <defs>
+                        <path id="pine" d="M0 0C-6 10-13 25-16 37L-9 36Q-18 49-21 62L-12 60Q-21 73-25 88H25Q21 73 12 60L21 62Q18 49 9 36L16 37C13 25 6 10 0 0Z"/>
+                        <path id="twinkle" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8Z"/>
+                    </defs>
+                    <g class="sky-stars" fill="#fff">
+                        <use href="#twinkle" x="350" y="78"/><use href="#twinkle" x="507" y="29"/>
+                        <use href="#twinkle" x="614" y="100"/><use href="#twinkle" x="265" y="34"/>
+                        <circle cx="402" cy="38" r="2"/><circle cx="544" cy="46" r="2"/>
+                        <circle cx="301" cy="90" r="2"/><circle cx="375" cy="122" r="1.5"/>
+                    </g>
+                    <g class="sky-clouds" fill="#fff">
+                        <path d="M278 60q2-13 20-13a25 25 0 0 1 49 0q20-4 23 13Z"/>
+                        <path d="M545 104q0-12 18-12a16 16 0 0 1 29-8q21-2 23 20Z"/>
+                        <path d="M413 31q2-8 12-8a12 12 0 0 1 23 1q8 0 11 7Z"/>
+                    </g>
+                    <path fill="var(--ridge)" d="M0 178Q130 109 242 174T449 164T640 124V260H0Z"/>
+                    <g fill="var(--grove)">
+                        <use href="#pine" transform="translate(386 130) scale(.66)"/>
+                        <use href="#pine" transform="translate(361 149) scale(.5)"/>
+                        <use href="#pine" transform="translate(638 83) scale(1.05)"/>
+                        <use href="#pine" transform="translate(606 119) scale(.76)"/>
+                        <path d="M0 225Q128 242 263 194T461 190Q560 201 640 155V260H0Z"/>
+                    </g>
+                    <path fill="var(--meadow)" d="M0 231Q110 207 232 234Q304 252 411 213Q515 177 640 212V260H0Z"/>
+                    <g fill="#fff" opacity=".8">
+                        <circle cx="328" cy="246" r="2.5"/><circle cx="350" cy="239" r="2"/>
+                        <circle cx="395" cy="244" r="3"/><circle cx="570" cy="218" r="2"/>
+                    </g>
+                </svg>
+            </div>
             <div class="welcome-copy">
                 <div class="pet-photo" id="homePetPhoto" hidden></div>
                 <div class="pet-identity">
@@ -56,7 +89,6 @@
             </div>
             <div class="pet-scene hero-pet-scene" data-pet-scene="profile" data-animal="🐶" role="group" aria-label="Объёмная модель питомца">
                 <span class="pet-scene-fallback" aria-hidden="true">🐾</span>
-                <svg class="pet-heart" viewBox="0 0 98 88" aria-hidden="true"><use href="#heartLine"/></svg>
                 <button type="button" class="scene-rotate" data-pet-rotate aria-label="Повернуть 3D-модель питомца" data-icon="rotate"></button>
             </div>
         </section>
@@ -127,7 +159,7 @@
 
         <div class="pet-data">
             <div class="data-item">
-                <span>🎂</span>
+                <span data-icon="cake"></span>
                 <div>
                     <small>Возраст</small>
                     <strong id="petAge">Возраст не указан</strong>
@@ -135,15 +167,15 @@
             </div>
 
             <div class="data-item">
-                <span>⚖️</span>
+                <span data-icon="scale"></span>
                 <div>
                     <small>Вес</small>
                     <strong id="petWeight">28 кг</strong>
                 </div>
             </div>
-            <div class="data-item"><span>⚥</span><div><small>Пол</small><strong id="petSex">Не указан</strong></div></div>
-            <div class="data-item"><span>🎨</span><div><small>Окрас</small><strong id="petColor">Не указан</strong></div></div>
-            <div class="data-item"><span>⌗</span><div><small>Номер чипа</small><strong id="petChip">Не указан</strong></div></div>
+            <div class="data-item"><span data-icon="sex"></span><div><small>Пол</small><strong id="petSex">Не указан</strong></div></div>
+            <div class="data-item"><span data-icon="palette"></span><div><small>Окрас</small><strong id="petColor">Не указан</strong></div></div>
+            <div class="data-item"><span data-icon="chip"></span><div><small>Номер чипа</small><strong id="petChip">Не указан</strong></div></div>
         </div>
 
         <div class="pet-profile-actions">
@@ -241,6 +273,19 @@
                 <h2 id="healthPetName">Барни</h2>
                 <p>Здоровье питомца</p>
             </div>
+            <svg class="heart-art" aria-hidden="true" viewBox="0 0 128 90">
+                <defs>
+                    <linearGradient id="careHeart" x2=".3" y2="1">
+                        <stop stop-color="#ff97a2"/><stop offset="1" stop-color="#ff416a"/>
+                    </linearGradient>
+                </defs>
+                <g transform="rotate(-10 64 46)">
+                    <path fill="url(#careHeart)" d="M64 82C-11 38 31-13 64 20C97-13 139 38 64 82Z"/>
+                    <path d="M33 33Q35 21 45 21" stroke="#ffdada" stroke-width="5" stroke-linecap="round" fill="none"/>
+                </g>
+                <path class="pulse-line" d="M8 46H48L55 34L65 56L73 41L78 46H118" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+                <path d="M10 25h10m-5-5v10M106 65h12m-6-6v12" fill="none" stroke="#f6889f" stroke-width="4" stroke-linecap="round"/>
+            </svg>
         </div>
 
         <div class="pet-switcher compact-pet-switcher">
@@ -541,6 +586,7 @@
                 <h3>Фильм из фотографий</h3>
                 <p>Выберите от 2 до 12 снимков. PetCare соберёт их в короткое видео с музыкой.</p>
             </div>
+            <div class="memory-prints" aria-hidden="true"></div>
         </section>
 
         <div class="pet-switcher compact-pet-switcher">
@@ -636,6 +682,7 @@
         <div class="profile-card">
             <div class="profile-avatar" data-icon="profile"></div>
             <h2>Владелец питомца</h2>
+            <svg class="profile-paw" aria-hidden="true"><use href="#brandPaw"/></svg>
             
             <p id="userEmail"></p>
         </div>
@@ -868,6 +915,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=a369b955bfc5"></script>
+<script src="app.bundle.js?v=b4ee82965270"></script>
 </body>
 </html>

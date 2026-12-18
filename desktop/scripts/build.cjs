@@ -7,7 +7,7 @@ const output = path.join(desktop, 'www');
 if (path.dirname(output) !== desktop || path.basename(output) !== 'www') throw Error('Unsafe output');
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
-for (const file of ['index.html', 'app.bundle.js', 'app.bundle.css', 'document-ocr.js', 'style.css', 'script.js', 'documents.js', 'documents.css', 'experience.js',
+for (const file of ['index.html', 'app.bundle.js', 'app.bundle.css', 'memories.bundle.js', 'document-ocr.js', 'style.css', 'script.js', 'documents.js', 'documents.css', 'experience.js',
   'sync.js','offline-files.js','care.js','care.css','vet.html','vet.js','vet.css',
   'experience.css', 'clinics.css', 'clinics.bundle.js', 'pet-scene.js', 'frameguard.js', 'install.js',
   'manifest.webmanifest', 'document-print.html', 'document-print.css', 'document-print.bundle.js']) {

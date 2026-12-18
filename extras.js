@@ -6,7 +6,8 @@
     function entry(title,hint,kind,fn){
         const paths={supplies:'M3 7h17v13H3V5a2 2 0 0 1 2-2h13v4M20 11h-5v5h5',collar:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6',search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0'};
         paths.features='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';
-        const button=B('',fn,kind==='search'||kind==='features'?'extras-search-entry':'extras-entry');button.dataset.kind=kind;
+        const activate=kind==='features'?fn:event=>window.PetCareExperience.navigate(event,fn);
+        const button=B('',activate,kind==='search'||kind==='features'?'extras-search-entry':'extras-entry');button.dataset.kind=kind;
         const icon=E('span',null,'extras-entry-icon'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
         icon.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('focusable','false');path.setAttribute('d',paths[kind]);svg.append(path);icon.append(svg);
         const copy=E('span',null,'extras-entry-copy');copy.append(E('strong',title));if(hint)copy.append(E('small',hint));const arrow=E('span','›','extras-entry-arrow');arrow.setAttribute('aria-hidden','true');button.append(icon,copy,arrow);return button;
@@ -23,7 +24,7 @@
     const root=document.querySelector('.app'),page=E('section',null,'page extras-page');page.id='extrasPage';page.style.display='none';
     page.innerHTML='<div class="page-header"><button type="button" id="extrasBack" aria-label="Назад">←</button><h2 id="extrasTitle"></h2></div><div class="extras-pet"><label for="extrasPet">Питомец</label><select id="extrasPet"></select></div><p id="extrasStatus" role="status" aria-live="polite"></p><div id="extrasContent"></div>';
     root.append(page);const modal=E('dialog',null,'care-dialog extras-dialog');modal.id='extrasDialog';modal.innerHTML='<button type="button" class="care-close" id="extrasClose" aria-label="Закрыть">×</button><div id="extrasDialogContent"></div><p id="extrasFormStatus" role="status" aria-live="polite"></p>';root.append(modal);
-    $('extrasClose').onclick=()=>modal.close();$('extrasBack').onclick=()=>view==='wellbeing'?showHome():showPet();
+    $('extrasClose').onclick=()=>modal.close();$('extrasBack').onclick=event=>window.PetCareExperience.navigate(event,view==='wellbeing'?showHome:showPet);
     modal.addEventListener('close',()=>{const context=dialogContext;dialogContext=null;if(context?.uid===activeUserId&&context.trigger?.isConnected)context.trigger.focus({preventScroll:true});});
     $('extrasPet').onchange=async event=>{await switchPet(event.target.value);open(view);};
     const tools=E('div',null,'extras-shortcuts');tools.append(entry('Расходы и корм','Покупки и запас','supplies',()=>open('supplies')),entry('QR для ошейника','Связь с владельцем','collar',()=>open('collar')));$('petPage').append(tools);

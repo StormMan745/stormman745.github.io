@@ -438,7 +438,11 @@
         const control = event.target.closest('[data-document-action]');
         if (!control) return;
         const action = control.dataset.documentAction;
-        if (action === 'close') { if (recognition) { stopRecognition(); setBusy(false); } close(); return; }
+        if (action === 'close') {
+            if (recognition) { stopRecognition(); setBusy(false); }
+            window.PetCareExperience.navigate(event, close);
+            return;
+        }
         if (busy) return;
         if (action === 'refresh') { load(); return; }
         if (action === 'cancel') { resetEditor(); el('documentEditor').open = false; return; }

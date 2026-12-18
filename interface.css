@@ -665,20 +665,64 @@ body:has(#authPage[style*="display: flex"]) { background: white; }
     background: #b6dfff;
     box-shadow: none;
 }
-#homePage .studio-welcome::before, #homePage .studio-welcome::after {
-    width: 62%;
-    height: auto;
-    aspect-ratio: 1;
-    right: -9%;
-    top: 50%;
-    transform: translateY(-45%);
-    bottom: auto;
-    background: #d7ecff85;
-    border: none;
+#homePage .studio-welcome::before, #homePage .studio-welcome::after { content: none; }
+.pet-landscape {
+    --sky: #90cdff;
+    --horizon: #e6f8ff;
+    --ridge: #94d9de;
+    --grove: #59bfae;
+    --meadow: #8cdec0;
+    --mist: #d6edff;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(var(--sky),var(--horizon) 78%);
 }
-#homePage .studio-welcome::after { right: -15%; width: 66%; background: none; border: 2px solid #fff9; }
+[data-sky=morning] .pet-landscape {
+    --sky: #ffc4a0; --horizon: #ffefc9; --mist: #ffe6d2;
+    --ridge: #ecc08e; --grove: #74ada5; --meadow: #a4d5ad;
+}
+[data-sky=dusk] .pet-landscape {
+    --sky: #a59df8; --horizon: #ffcaad; --mist: #e7deff;
+    --ridge: #b7a0e2; --grove: #8376c2; --meadow: #b09de7;
+}
+[data-sky=night] .pet-landscape {
+    --sky: #192963; --horizon: #697cea; --mist: #152852;
+    --ridge: #525cb1; --grove: #253875; --meadow: #4559a2;
+}
+.pet-landscape::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg,var(--mist) 2%,transparent 73%);
+}
+.pet-landscape svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky-clouds { opacity: .76; }
+.sky-stars, [data-sky=night] .sky-clouds { display: none; }
+[data-sky=night] .sky-stars { display: block; }
+.sky-light {
+    position: absolute;
+    top: 9%;
+    right: 6%;
+    width: min(9%, 52px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #ffef9a;
+    box-shadow: 0 0 0 10px #fff4bf3d, 0 0 35px 14px #ffe4a95c;
+}
+[data-sky=night] .sky-light {
+    background: transparent;
+    box-shadow: inset -10px -8px 0 1px #fff3cc;
+    transform: rotate(30deg);
+    filter: drop-shadow(0 0 14px #ffe99e88);
+}
+#homePage [data-sky=night]:not(:has(.hero-pet-scene[hidden])) #homePetName { color: white; }
+#homePage [data-sky=night]:not(:has(.hero-pet-scene[hidden])) :is(#homePetBreed,.welcome-tag) { color: #dce7ff; }
+#homePage [data-sky=night]:not(:has(.hero-pet-scene[hidden])) .studio-button { background: white; color: #244bc5; }
 #homePage .studio-welcome:has(.hero-pet-scene[hidden]) { background: #acdffe; }
 #homePage .studio-welcome:has(.hero-pet-scene[hidden])::before {
+    content: "";
+    border: none;
     display: block;
     inset: 0 0 0 auto;
     width: 49%;
@@ -689,7 +733,7 @@ body:has(#authPage[style*="display: flex"]) { background: white; }
     mask-image: linear-gradient(90deg, transparent, black 20%);
 }
 #homePage .studio-welcome:has(.hero-pet-scene[hidden]) #homePetName { font-size: clamp(24px,2.4vw,36px); }
-#homePage .studio-welcome:has(.hero-pet-scene[hidden])::after { display: none; }
+#homePage .studio-welcome:has(.hero-pet-scene[hidden]) .pet-landscape { display: none; }
 #homePage .welcome-copy { padding: 24px 0; text-align: left; }
 #homePage .welcome-tag { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 530; color: #315279; letter-spacing: 0; }
 #homePetName { font-size: clamp(30px, 3.2vw, 46px); font-weight: 710; margin-bottom: 5px; letter-spacing: -.05em; }
@@ -706,7 +750,14 @@ body:has(#authPage[style*="display: flex"]) { background: white; }
     line-height: 1.3;
     gap: 10px;
 }
-#homePage .hero-pet-scene { width: 100%; height: 226px; max-width: none; margin: 0; align-self: center; }
+#homePage .hero-pet-scene { width: 100%; height: 226px; max-width: none; margin: 0; align-self: end; }
+#homePage .hero-pet-scene.has-model::before {
+    content: "";
+    position: absolute;
+    inset: 77% 21% 9%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse,#18233840,transparent 71%);
+}
 .app .scene-rotate { border-radius: 50%; color: var(--accent-text); background: #ffffffc4; border: none; }
 #homePage .care-overview {
     grid-column: 2;
@@ -796,13 +847,17 @@ body:has(#authPage[style*="display: flex"]) { background: white; }
     box-shadow: none;
     border-color: var(--line);
 }
-#homePage .task .task-icon { box-shadow: none; border: none; background: #fff1d2; border-radius: 14px; }
-#homePage .task:nth-child(3n+2) .task-icon { background: #dff6ee; }
-#homePage .task:nth-child(3n) .task-icon { background: #ffeaef; }
+#homePage .task .task-icon { box-shadow: none; border: none; background: var(--ice); color: var(--accent); border-radius: 14px; }
+#homePage .task-icon .pc-icon { width: 23px; height: 23px; }
+#homePage .task .task-icon[data-kind=bowl] { background: #fff1d2; color: #b45b00; }
+#homePage .task .task-icon:is([data-kind=walk],[data-kind=play]) { background: #dff6ee; color: #00846b; }
+#homePage .task .task-icon[data-kind=pill] { background: #ffeaef; color: #e32b59; }
+#homePage .task .task-icon[data-kind=comb] { background: #ece5ff; color: #7044be; }
 #homePage .task-info strong { color: var(--ink); font-size: 16px; font-weight: 600; }
 #homePage .task-info p { font-size: 13px; }
-#homePage .task .routine-edit { color: var(--secondary); background: none; font-size: 13px; padding: 9px; }
+#homePage .task .routine-edit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--secondary); background: none; font-size: 13px; padding: 9px; }
 #homePage .task .routine-edit:hover { color: var(--accent); background: var(--ice); }
+#homePage .routine-edit .pc-icon { width: 16px; height: 16px; }
 #homePage .task .task-complete {
     display: grid;
     place-items: center;
@@ -1045,12 +1100,30 @@ body .app { overflow-x: clip; }
 .app .page :is(.pet-big-card,.profile-card) h2 { font-size: clamp(21px,2vw,28px); align-self: end; line-height: 1.15; margin: 0; }
 .app .page :is(.pet-big-card,.profile-card,.health-header,.stories-intro) p { color: #485a79; font-size: 15px; margin: 0; }
 #petPage .pet-photo-edit { background: white; margin: 8px 0 0; justify-self: start; width: auto; font-size: 14px; padding: 9px 14px; }
-#petPage .data-item span { filter: none; }
+#petPage .data-item span { filter: none; color: var(--accent); }
+#petPage .data-item:first-child span { color: #d4446f; }
+#petPage .data-item:nth-child(2) span { color: #078168; }
+#petPage .data-item:nth-child(4) span { color: #8350cc; }
+#petPage .data-item .pc-icon { width: 23px; height: 23px; }
 #petPage .data-item small { color: var(--secondary); font-size: 13px; }
 #petPage .data-item strong { font-weight: 600; overflow-wrap: anywhere; }
 #petPage .data-item:last-child { grid-column: 1 / -1; }
 #profilePage .profile-avatar { grid-row: 1/3; width: 72px; height: 72px; border-radius: 50%; }
-#profilePage .profile-card { gap: 5px 18px; }
+#profilePage .profile-card { gap: 5px 18px; position: relative; overflow: hidden; }
+#profilePage .profile-paw {
+    position: absolute;
+    width: 115px;
+    height: 110px;
+    right: -7px;
+    bottom: -25px;
+    opacity: .09;
+    transform: rotate(20deg);
+    pointer-events: none;
+}
+#petPage .pet-big-card, #profilePage .profile-card {
+    background: radial-gradient(ellipse at 86% 130%, #aecffc77 0 33%, transparent 33.5%),
+        linear-gradient(110deg,#d9ebff,#e9e9ff);
+}
 #profilePage #userEmail { align-self: start; }
 #profilePage .profile-item {
     display: flex;
@@ -1128,7 +1201,8 @@ body .app { overflow-x: clip; }
     #homePage .task:not(.task-multiple) { grid-template-columns: 39px minmax(0,1fr) auto; gap: 7px; padding: 10px 0; }
     #homePage .task:not(.task-multiple) .routine-row-actions { display: flex; align-items: center; }
     #homePage .task .task-icon { grid-row: 1; }
-    #homePage .task .routine-edit { color: var(--accent-text); }
+    #homePage .task .routine-edit { color: var(--accent-text); font-size: 0; gap: 0; width: 42px; min-height: 44px; }
+    #homePage .routine-edit .pc-icon { width: 19px; height: 19px; }
     #petPage .pet-switcher { display: block; }
     #petPage .pet-switcher-controls { margin-top: 9px; grid-template-columns: minmax(0,1fr) auto; }
     #petPage .pet-photo-edit { grid-column: 1 / -1; justify-self: stretch; }
@@ -1145,13 +1219,18 @@ body .app { overflow-x: clip; }
 }
 @media (max-width: 370px) {
     #homePage .task:not(.task-multiple) { gap: 4px; }
-    #homePage .task .routine-edit { padding: 0 2px; font-size: 11px; }
+    #homePage .task .routine-edit { padding: 0 2px; }
     #homePage .task-info strong { font-size: 14px; }
     .app .pet-switcher:not(.assistant-pet-context) > label { font-size: 13px; }
 }
 
 /* Health, appointments and calendar */
-#healthPage .health-header { background: #ffe8ec; gap: 16px; }
+#healthPage .health-header { background: linear-gradient(110deg,#ffedf0,#ffdae1); gap: 16px; }
+.heart-art { flex: none; width: clamp(70px,22%,128px); margin-left: auto; }
+@media (max-width: 370px) {
+    #healthPage .health-header { gap: 10px; padding-inline: 14px; }
+    #healthPage .heart-art { width: 54px; }
+}
 #healthPage .health-icon { color: #da3b61; }
 #healthPage .passport-grid > div, #healthPage .weight-chart {
     background: var(--canvas);
@@ -1306,7 +1385,32 @@ body .app { overflow-x: clip; }
     color: #ab3440;
     background: #fff2f1;
 }
-.app .page .stories-intro { background: #ebe6ff; gap: 16px; }
+.app .page .stories-intro { background: linear-gradient(110deg,#f1eeff,#e0d9ff); gap: 16px; }
+.memory-prints {
+    flex: none;
+    margin: 0 7px 0 auto;
+    width: clamp(76px,15%,110px);
+    aspect-ratio: 1.15;
+    position: relative;
+    transform: rotate(8deg);
+}
+.memory-prints::before, .memory-prints::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 5px solid white;
+    border-bottom-width: 12px;
+    background: #b6a2ff;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px #4e39872b;
+}
+.memory-prints::before { transform: translate(-8%, -3%) rotate(-21deg); }
+.memory-prints::after { background: #b3ddff url(assets/petcare-friends.webp) center bottom / cover; }
+@media (max-width: 599px) {
+    #storiesPage .stories-intro-icon { display: none; }
+    #storiesPage .stories-intro { gap: 12px; }
+}
+@media (max-width: 365px) { .memory-prints { width: 55px; } }
 #storiesPage .stories-intro-icon { color: #6649c1; }
 #storiesPage .stories-intro h3 { margin-bottom: 5px; }
 #storiesPage .memory-library-toolbar { background: var(--canvas); border: none; padding: 14px; border-radius: 16px; }
@@ -1326,9 +1430,13 @@ body .app { overflow-x: clip; }
     #shopsPage #shopResults .shop-card { margin: 0; }
 }
 body .app:has(#assistantPage[style*="display: block"]) { margin-block: 0; height: 100dvh; min-height: 0; }
-#assistantPage #assistantMessages { background: white; border: 1px solid var(--line); box-shadow: var(--lift); }
+#assistantPage #assistantMessages {
+    background: linear-gradient(150deg,#fff 50%,#f2efff);
+    border: 1px solid var(--line);
+    box-shadow: var(--lift);
+}
 #assistantPage .assistant-info-panel { background: white; color: var(--ink); border-color: var(--line); box-shadow: 0 12px 45px #17294b1c; }
-#assistantPage .assistant-message { color: var(--ink); border: none; box-shadow: none; background: var(--canvas); }
+#assistantPage .assistant-message { color: var(--ink); border: none; box-shadow: none; background: #f0efff; }
 #assistantPage .assistant-message.user-message { background: var(--accent); color: white; }
 #assistantPage .assistant-message.assistant-error { background: #fff2ed; color: #98432d; }
 #assistantPage .assistant-sender::before { color: #7d58d3; }
@@ -1379,18 +1487,54 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     .app .nav-brand { margin-bottom: 15px; }
     .app .bottom-menu a { flex-shrink: 0; min-height: 44px; padding-block: 9px; }
 }
-#homePage .pet-heart {
-    position: absolute;
-    top: 12%;
-    right: 7%;
-    width: clamp(24px,15%,38px);
-    rotate: 14deg;
-    stroke: white;
-    stroke-width: 8;
-    fill: none;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-    pointer-events: none;
+#shopsPage .shop-nearby {
+    background: linear-gradient(110deg,#e1f8f2 45%,transparent),
+        repeating-linear-gradient(32deg,#ffffff60 0 6px,transparent 6px 68px),
+        repeating-linear-gradient(-63deg,#ffffff70 0 6px,transparent 6px 46px),#bcebdc;
+    border-color: #c4e9df;
+}
+#shopsPage .shop-nearby .clinic-entry-icon { background: white; }
+#shopsPage .shop-nearby :is(small,.clinic-entry-arrow) { color: #275b53; }
+#careMoreMenu button {
+    grid-template-columns: 42px 1fr;
+    column-gap: 13px;
+    color: var(--ink);
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+}
+#careMoreMenu button:hover { border-color: #adc4fe; background: var(--canvas); }
+#careMoreMenu .pc-icon {
+    grid-row: 1 / 3;
+    width: 42px;
+    height: 42px;
+    padding: 10px;
+    color: var(--accent);
+    border-radius: 14px;
+    background: var(--ice);
+}
+#careMoreMenu button:last-child .pc-icon { color: #7440ca; background: #ece5ff; }
+@media (max-width: 599px) {
+    body :is(#careDialog,#extrasDialog,#routineDialog) {
+        margin: auto auto 0;
+        width: 100%;
+        max-width: 100%;
+        max-height: 92dvh;
+        border-radius: 26px 26px 0 0;
+        padding: 14px 18px calc(22px + env(safe-area-inset-bottom,0px));
+        overscroll-behavior: contain;
+    }
+    body :is(#careDialog,#extrasDialog,#routineDialog)::before {
+        content: "";
+        display: block;
+        width: 42px;
+        height: 5px;
+        margin: 0 auto 10px;
+        background: #d6def1;
+        border-radius: 8px;
+    }
+    #careDialog:has(#careMoreMenu) > form { float: right; }
+    #careDialog:has(#careMoreMenu) h2 { margin: 10px 0 24px; }
 }
 #homePage .routine-empty-mark { background: var(--ice); box-shadow: none; color: var(--accent); }
 #homePage #homePetName { overflow-wrap: anywhere; }
@@ -1457,11 +1601,31 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     100% { scale: 1; }
 }
 @keyframes pc-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pc-drift { from { transform: translateX(-14px); } to { transform: translateX(26px); } }
+@keyframes pc-twinkle { from { opacity: .45; } to { opacity: 1; } }
+@keyframes pc-sheet { from { transform: translateY(60%); opacity: .24; } }
+@keyframes pc-pulse { from { stroke-dashoffset: 150; } to { stroke-dashoffset: 0; } }
+@keyframes pc-print { from { transform: translateY(8px) rotate(-5deg); opacity: .35; } }
+@keyframes pc-marked {
+    0% { transform: scale(.85); box-shadow: 0 0 0 0 #3765fa44; }
+    35% { transform: scale(1.09); }
+    100% { transform: scale(1); box-shadow: 0 0 0 10px #3765fa00; }
+}
 @keyframes pc-form { from { opacity: .15; translate: var(--form-offset) 0; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: no-preference) {
     :root { --ease-slide: cubic-bezier(.18,.8,.24,1); }
     .app .bottom-menu .nav-indicator { transition: transform .33s var(--ease-slide), width .25s, height .25s, background-color .28s; }
-    #homePage .pet-heart { animation: pc-unfold .46s .14s var(--ease-slide) backwards; }
+    .sky-clouds { animation: pc-drift 16s ease-in-out infinite alternate; }
+    .sky-stars { animation: pc-twinkle 4s ease-in-out infinite alternate; }
+    .heart-art .pulse-line { stroke-dasharray: 150; animation: pc-pulse .62s .15s ease-out backwards; }
+    .memory-prints { animation: pc-print .58s .12s var(--ease-slide) backwards; }
+    #remindersPage .calendar-day.selected { animation: pc-tap .28s var(--ease-slide); }
+    @media (max-width: 599px) {
+        body :is(#careDialog,#extrasDialog,#routineDialog)[open] { animation: pc-sheet .32s var(--ease-slide); }
+        #careMoreMenu button { animation: pc-unfold .3s .06s var(--ease-slide) backwards; }
+        #careMoreMenu button:nth-child(2) { animation-delay: .10s; }
+        #careMoreMenu button:nth-child(3) { animation-delay: .14s; }
+    }
     .app .page :is(button,.shop-order,.shop-card,.extras-result,.shop-search-result,.shop-chevron,.assistant-privacy summary::after),
     .app .bottom-menu :is(a,.care-nav-more), .routine-push-switch input[type=checkbox], .routine-push-switch input[type=checkbox]::before {
         transition: transform .24s var(--ease-slide), background-color .18s, border-color .18s, box-shadow .22s, color .16s;
@@ -1500,7 +1664,7 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     #homePage .care-overview, #remindersPage .calendar-card { animation-delay: 50ms; }
     body dialog[open]::backdrop { animation: pc-appear .19s ease; }
     #routineProgress::-webkit-progress-value { transition: width .32s var(--ease-slide); }
-    #homePage .task-complete[aria-pressed=true]:disabled { animation: pc-tap .28s var(--ease-slide); }
+    #homePage .task-complete.just-marked { animation: pc-marked .48s ease-out; }
     .app .page .assistant-privacy summary::after { transition: transform .25s var(--ease-slide); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -1519,4 +1683,69 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
         animation: none !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* Section changes keep the menu and sync state anchored to the viewport. */
+@keyframes pc-incoming {
+    from { transform: translateX(var(--travel)); }
+    to { transform: none; }
+}
+@keyframes pc-outgoing {
+    from { opacity: 1; transform: none; }
+    to { opacity: .48; transform: translateX(calc(var(--travel) * -.24)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html[data-turn] {
+        --menu-inset: 0px;
+        --travel: calc(100vw - var(--menu-inset));
+        --glide: cubic-bezier(.26,.82,.22,1);
+    }
+    @media (min-width: 900px) {
+        html[data-turn] { --menu-inset: calc(var(--rail) + max(0px,(100vw - 1540px) / 2)); }
+    }
+    html[data-turn] .bottom-menu { view-transition-name: pc-nav; }
+    html[data-turn] #syncStatusBar { view-transition-name: pc-sync; }
+    html[data-turn]::view-transition { pointer-events: none; }
+    html[data-turn]::view-transition-group(root) {
+        animation: none;
+        clip-path: inset(0 0 0 var(--menu-inset));
+    }
+    html[data-turn]::view-transition-old(root) {
+        animation: pc-outgoing .39s var(--glide) both;
+        mix-blend-mode: normal;
+        background: var(--canvas);
+    }
+    html[data-turn]::view-transition-new(root) {
+        animation: pc-incoming .39s var(--glide) both;
+        mix-blend-mode: normal;
+        background: var(--canvas);
+        clip-path: inset(0 0 0 var(--menu-inset));
+    }
+    html[data-turn=back]::view-transition-old(root) {
+        z-index: 1;
+        clip-path: inset(0 0 0 var(--menu-inset));
+        animation: pc-incoming .35s cubic-bezier(.78,0,.74,.18) reverse both;
+    }
+    html[data-turn=back]::view-transition-new(root) {
+        clip-path: none;
+        animation: pc-outgoing .35s cubic-bezier(.78,0,.74,.18) reverse both;
+    }
+    html[data-turn]::view-transition-group(pc-nav), html[data-turn]::view-transition-group(pc-sync) {
+        z-index: 20;
+        animation: none;
+    }
+    html[data-turn]::view-transition-old(pc-nav), html[data-turn]::view-transition-old(pc-sync) {
+        display: none;
+        animation: none;
+    }
+    html[data-turn]::view-transition-new(pc-nav), html[data-turn]::view-transition-new(pc-sync) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+    html[data-turn] .page:not(#authPage) > :is(.studio-welcome,.care-overview,.pet-big-card,.health-header,.profile-card,.stories-intro,.care-section-intro,.reminders-active,.calendar-card) {
+        animation: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html::view-transition-group(*), html::view-transition-old(*), html::view-transition-new(*) { animation: none !important; }
 }

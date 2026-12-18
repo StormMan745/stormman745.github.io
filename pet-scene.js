@@ -357,6 +357,8 @@ async function createEngine() {
     const resizeObserver = new ResizeObserver(resize);
     function attach(slot) {
         resizeObserver.disconnect();
+        pedestal.visible = rimBase.visible = slot.dataset.petScene !== 'profile';
+        floor.position.y = pedestal.visible ? -.275 : -.05;
         slot.prepend(renderer.domElement);
         resizeObserver.observe(slot);
         slots.forEach(item => item.classList.toggle('has-model', item === slot));

@@ -20,6 +20,19 @@
         cube: 'm12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10',
         forward: 'M4 12h16m-7-7 7 7-7 7',
         rotate: 'M21 5v6h-6M21 11a9 9 0 1 0-1 6',
+        back: 'M20 12H4m7 7-7-7 7-7',
+        pencil: 'm4 15 11-11a3.54 3.54 0 0 1 5 5L9 20l-6 1zM14 5l5 5M4 15l5 5',
+        bowl: 'M4.5 10 2 18q0 2 2 2h16q2 0 2-2l-2.5-8zM5 10C3 6 6 4 9 6c1-5 7-4 7 0 3-2 6 1 3 4M10 15h4',
+        walk: 'M8 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 7v1q0 4 4 4h4q4 0 4 3.5T14 19h-4M7 16l-3 3 3 3M20 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+        pill: 'M4 13 13 4a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7ZM8.5 8.5l7 7M14.5 7l1-1',
+        water: 'M12 2C11 4 5 11 5 15a7 7 0 0 0 14 0c0-4-6-11-7-13ZM8.5 15q0 2 2 3',
+        comb: 'M4 3h16a2 2 0 0 1 2 2v3H2V5a2 2 0 0 1 2-2ZM2 8v12M6 8v9M10 8v9M14 8v9M18 8v9M22 8v12',
+        cake: 'M4 20v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M2 20h20M4 14q2 3 4 0 2 3 4 0 2 3 4 0 2 3 4 0M8 10V7m4 3V7m4 3V7M8 4h.01M12 4h.01M16 4h.01',
+        scale: 'M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4ZM7 8q5-4 10 0M12 13l1-4',
+        sex: 'M15 13a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM10 18v4M7.5 20h5M14 9l6-6h-5m5 0v5',
+        palette: 'M14 21a9 9 0 1 1 7-11q1 5-4 5c-4-1-5 1-3 3q2 2 0 3ZM8 9h.1M12 7h.1M7 13h.1M16 9h.1',
+        chip: 'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+        play: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM7 5q0 12 12 12M5 7q12 0 12 12',
         download: 'M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
         check: 'm4 12 5 5L20 6',
         send: 'M21 3 3 10l8 3 3 8ZM11 13 21 3'
@@ -75,6 +88,20 @@
         const fallback = element.querySelector('.pet-scene-fallback');
         if (fallback) fallback.textContent = pet?.animal || '🐾';
     }
+    const welcome = document.querySelector('.studio-welcome');
+    let skyTimer;
+    function updateSky() {
+        clearTimeout(skyTimer);
+        if (document.hidden || !welcome) return;
+        const now = new Date();
+        const hour = now.getHours();
+        welcome.dataset.sky = hour < 5 || hour >= 21 ? 'night' : hour < 10 ? 'morning' : hour < 17 ? 'day' : 'dusk';
+        const nextHour = new Date(now);
+        nextHour.setHours(hour + 1, 0, 0, 0);
+        skyTimer = setTimeout(updateSky, nextHour - now);
+    }
+    updateSky();
+    document.addEventListener('visibilitychange', updateSky);
     function updatePet(pet) {
         const hasPet = pet && !pet.isPlaceholder;
         document.querySelectorAll('[data-pet-scene="profile"]').forEach(element => { element.hidden = !hasPet; setScene(element, pet); });
@@ -100,7 +127,48 @@
     }));
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const ease = 'cubic-bezier(.18,.8,.24,1)';
+    const root = document.documentElement;
     let activeSlide;
+    let turn;
+
+    function stopTurn() {
+        turn?.transition.skipTransition();
+        turn = null;
+        delete root.dataset.turn;
+    }
+
+    // Only navigation gestures take snapshots. Saving, account changes, file pickers
+    // and programmatic routing must stay synchronous and never wait for a frame.
+    function navigate(event, render) {
+        if (turn) {
+            stopTurn();
+            return render();
+        }
+        if (!event?.isTrusted || !document.startViewTransition || reducedMotion.matches || document.hidden) return render();
+        activeSlide?.cancel();
+        const request = { back: !!event.target.closest('.page-header > button:first-child') };
+        root.dataset.turn = 'forward';
+        try {
+            request.transition = document.startViewTransition(() => {
+                if (turn !== request) return;
+                request.committed = true;
+                request.result = render();
+            });
+        } catch {
+            delete root.dataset.turn;
+            return render();
+        }
+        turn = request;
+        const clear = () => {
+            if (turn === request) {
+                turn = null;
+                delete root.dataset.turn;
+            }
+        };
+        request.transition.finished.then(clear, clear);
+        return request.transition.updateCallbackDone.then(() => request.result);
+    }
+    window.addEventListener('petcare:account-reset', stopTurn);
     function slide(element, direction, distance = 28) {
         if (reducedMotion.matches || !element?.animate) return;
         const x = Math.min(innerWidth * .14, distance) * direction;
@@ -138,6 +206,11 @@
         const pages = Array.from(document.querySelectorAll('.app > .page'));
         const nav = document.querySelector('.bottom-menu');
         connectMenu(nav);
+        for (const button of document.querySelectorAll('.page-header > button:first-child')) {
+            if (button.textContent.trim() !== '←') continue;
+            if (!button.hasAttribute('aria-label')) button.setAttribute('aria-label', 'Назад');
+            button.replaceChildren(icon('back'));
+        }
         const order = Array.from(nav.querySelectorAll('a'), link => link.dataset.pcClick.slice(4) + 'Page');
         const visible = () => pages.find(page => ['block', 'flex'].includes(page.style.display));
         let current = visible();
@@ -151,15 +224,21 @@
             if (!next || next === current) return;
             const from = order.indexOf(current?.id);
             const to = order.indexOf(next.id);
-            const reverse = back || (to >= 0 && (from < 0 || from > to) && current?.id !== 'authPage');
+            const reverse = back || turn?.back || (to >= 0 && (from < 0 || from > to) && current?.id !== 'authPage');
             current = next;
             activeSlide?.cancel();
+            if (turn?.committed && !turn.moved) {
+                turn.moved = true;
+                root.dataset.turn = reverse ? 'back' : 'forward';
+                return;
+            }
+            if (turn) stopTurn();
             activeSlide = slide(next, reverse ? -1 : 1, 84);
         });
         for (const page of pages) observer.observe(page, { attributes: true, attributeFilter: ['style'] });
-        reducedMotion.addEventListener?.('change', () => activeSlide?.cancel());
+        reducedMotion.addEventListener?.('change', () => { activeSlide?.cancel(); stopTurn(); });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', connectMotion, { once: true });
     else queueMicrotask(connectMotion);
-    window.PetCareExperience = { updatePet, previewPet, updateSummary, hidePasswords, icon, slide };
+    window.PetCareExperience = { updatePet, previewPet, updateSummary, hidePasswords, icon, slide, navigate };
 })();
