@@ -191,6 +191,60 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     console.log('PASS: cover choices, cancel, search, 3D visibility, fixed scene, invalid image, offline photo, framing, sync and account isolation (mocked accounts).');
     return;
   }
+  if(process.argv.includes('--scroll')){
+    const settle = () => page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))));
+    const reveals = () => page.evaluate(() => document.getAnimations().filter(a => a.id === 'pc-reveal').length);
+    const enter = async selector => {
+      const match = await page.evaluate(selector => {
+        const card = [...document.querySelectorAll(selector)].find(e => e.getBoundingClientRect().top > innerHeight + 10);
+        if (!card) return false;
+        card.dataset.testArrival = 'yes';
+        const bottom = Math.min(innerHeight, document.querySelector('.bottom-menu').getBoundingClientRect().top || innerHeight);
+        window.scrollBy({top:card.getBoundingClientRect().top - bottom + 90,behavior:'instant'});
+        return true;
+      },selector);
+      assert(match,'Missing card below the fold: '+selector);
+      await page.waitForFunction(() => {
+        const card = document.querySelector('[data-test-arrival]');
+        const animation = card.getAnimations().find(a => a.id === 'pc-reveal');
+        if (!animation) return false;
+        animation.pause();
+        return true;
+      },null,{timeout:3500});
+    };
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await settle();
+    assert.equal(await reveals(),0,'Initial viewport should stay still');
+    await enter('.home-reminders');
+    const card = page.locator('[data-test-arrival]');
+    const motion = await card.evaluate(el => {
+      const animation = el.getAnimations().find(a=>a.id==='pc-reveal');
+      const frames = animation.effect.getKeyframes();
+      el.querySelector('button').focus({preventScroll:true});
+      delete el.dataset.testArrival;
+      return [frames[0].opacity < frames[1].opacity, frames[0].translate !== frames[1].translate, animation.playState];
+    });
+    assert.deepEqual(motion,[true,true,'idle'],'Focus immediately cancels the effect');
+    await page.evaluate(()=>document.getAnimations().filter(a=>a.id==='pc-reveal').forEach(a=>a.finish()));
+    await page.evaluate(()=>scrollTo(0,0)); await settle();
+    await page.evaluate(()=>scrollTo(0,400)); await settle();
+    assert.equal(await reveals(),0,'Already seen cards should stay visible on a second pass');
+    await page.setViewportSize({width:1366,height:850});
+    await page.evaluate(()=>document.querySelector('[data-pc-click="nav-shops"]').click());
+    await page.check('#shopModeProduct');
+    await page.fill('#shopSearch','Корм');
+    await settle();
+    await enter('.shop-search-result');
+    await page.emulateMedia({reducedMotion:'reduce'}); await settle();
+    assert.equal(await reveals(),0,'Changing the OS motion preference stops running reveals');
+    assert.equal(await card.evaluate(el=>getComputedStyle(el).opacity),'1');
+    await page.evaluate(()=>scrollBy(0,350)); await settle();
+    assert.equal(await reveals(),0,'Reduced motion disables new reveals');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: scroll entrance, focus, second pass, new store results and reduced motion.');
+    return;
+  }
   if(process.argv.includes('--motion')){
     await page.emulateMedia({reducedMotion:'no-preference'});
     for (const width of [320,390,768,1024,1440]) {

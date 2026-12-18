@@ -383,6 +383,81 @@
         ], { duration: distance > 30 ? 360 : 260, easing: ease });
     }
 
+    // Animate whole cards, leaving forms, the map and the chat's own scroll area alone.
+    const revealCards = [
+        '.task', '.routine-push-settings', '.routine-footer', '.home-reminders', '.clinic-entry',
+        '.data-item', '.pet-profile-actions', '.extras-entry:not(.extras-search-entry)',
+        '.passport-grid > div', '.health-passport-action', '.weight-section', '.history-access-card',
+        '.appointment-section', '.reminder', '.calendar-card', '.push-settings-card', '.history-event',
+        '.document-card', '.guide-card', '.shop-card', '.shop-search-result', '.memory-library-photo',
+        '#storiesPage > .primary-button', '.stories-storage-note', '.story-card', '.profile-item',
+        '.care-hub-heading', '.care-hub-link', '.care-card', '.extras-card', '.extras-record'
+    ].join(',');
+    const bottomNav = matchMedia('(max-width: 899px)');
+
+    function watchReveals(page) {
+        if (!page || reducedMotion.matches || !window.IntersectionObserver || !page.animate ||
+            page.matches('#authPage, #assistantPage, [id$="Form"]')) return;
+
+        const below = new WeakSet();
+        const running = new Set();
+        // Start just behind the mobile navigation. Cards are never hidden while
+        // waiting for an observer, so jumping, searching and printing stay safe.
+        const viewport = new IntersectionObserver(entries => {
+            let stagger = 0;
+            for (const {target, isIntersecting, boundingClientRect: rect, rootBounds} of entries) {
+                if (!rootBounds || !rect.height) continue;
+                if (!isIntersecting && rect.top >= rootBounds.bottom) {
+                    below.add(target);
+                    continue;
+                }
+                viewport.unobserve(target);
+                // Skip the initial screen, upward entries and big scroll jumps.
+                if (!isIntersecting || !below.has(target) || rect.top < rootBounds.height * .45 ||
+                    !window.scrollY || document.hidden || target.matches(':focus-within') || !page.contains(target)) continue;
+                // A long swipe may already have carried the card well into view.
+                // Start partway through its motion so the text catches up immediately.
+                const advance = Math.min(160, Math.max(0, rootBounds.bottom - rect.top - 50) * .6);
+                const lift = Math.min(32, Math.max(18, rect.height * .18));
+                const animation = target.animate([
+                    { opacity: .14, translate: '0 ' + lift + 'px', scale: '.985' },
+                    { opacity: 1, translate: '0 0', scale: '1' }
+                ], { id: 'pc-reveal', duration: 620, delay: stagger - advance, easing: 'cubic-bezier(.2,.76,.22,1)', fill: 'backwards' });
+                stagger = Math.min(stagger + 55, 110);
+                running.add(animation);
+                animation.onfinish = animation.oncancel = () => running.delete(animation);
+            }
+        }, { rootMargin: bottomNav.matches ? '0px 0px -64px 0px' : '0px' });
+
+        // Lists can be replaced after a search or sync. Only visit changed branches.
+        function track(node, added) {
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            const visit = card => added ? viewport.observe(card) : viewport.unobserve(card);
+            if (node.matches(revealCards)) visit(node);
+            if (node.childElementCount) node.querySelectorAll(revealCards).forEach(visit);
+        }
+        track(page, true);
+        const changes = new MutationObserver(records => {
+            for (const record of records) {
+                record.removedNodes.forEach(node => track(node, false));
+                record.addedNodes.forEach(node => track(node, true));
+            }
+        });
+        changes.observe(page, { childList: true, subtree: true });
+        function showFocused(event) {
+            for (const animation of running) {
+                if (animation.effect.target.contains(event.target)) animation.cancel();
+            }
+        }
+        page.addEventListener('focusin', showFocused);
+        return () => {
+            viewport.disconnect();
+            changes.disconnect();
+            page.removeEventListener('focusin', showFocused);
+            for (const animation of running) animation.cancel();
+        };
+    }
+
     // Measure the real menu items so the indicator also follows the mobile "More" item.
     function connectMenu(nav) {
         if (!window.ResizeObserver) return;
@@ -419,6 +494,11 @@
         const order = Array.from(nav.querySelectorAll('a'), link => link.dataset.pcClick.slice(4) + 'Page');
         const visible = () => pages.find(page => ['block', 'flex'].includes(page.style.display));
         let current = visible();
+        let stopReveals = watchReveals(current);
+        function refreshReveals() {
+            stopReveals?.();
+            stopReveals = watchReveals(current);
+        }
         let back = false;
         document.addEventListener('click', event => {
             back = !!event.target.closest('.page-header > button:first-child');
@@ -431,6 +511,7 @@
             const to = order.indexOf(next.id);
             const reverse = back || turn?.back || (to >= 0 && (from < 0 || from > to) && current?.id !== 'authPage');
             current = next;
+            refreshReveals();
             activeSlide?.cancel();
             if (turn?.committed && !turn.moved) {
                 turn.moved = true;
@@ -441,7 +522,8 @@
             activeSlide = slide(next, reverse ? -1 : 1, 84);
         });
         for (const page of pages) observer.observe(page, { attributes: true, attributeFilter: ['style'] });
-        reducedMotion.addEventListener?.('change', () => { activeSlide?.cancel(); stopTurn(); });
+        reducedMotion.addEventListener?.('change', () => { activeSlide?.cancel(); stopTurn(); refreshReveals(); });
+        bottomNav.addEventListener?.('change', refreshReveals);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', connectMotion, { once: true });
     else queueMicrotask(connectMotion);
