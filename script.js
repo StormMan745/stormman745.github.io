@@ -1391,6 +1391,12 @@ function addHealthRecordToScreen(record) {
 }
 
 function appendHealthRecordDetails(container, record) {
+    if (record.source?.kind === "clinic-connection") {
+        const source = document.createElement("small");
+        source.className = "clinic-import-label";
+        source.textContent = "Получено из клиники";
+        container.appendChild(source);
+    }
     const fields = [
         ["Клиника", record.clinic],
         ["Диагноз", record.diagnosis],

@@ -1,0 +1,41 @@
+#healthPage #clinicConnectionsButton { grid-column: 1/-1; background: #e6f1e9; }
+#clinicConnectionDialog { color: var(--ink); width: min(568px,calc(100% - 24px)); }
+#clinicConnectionDialog [hidden] { display: none; }
+#clinicConnectionDialog h2 { margin: 0 42px 12px 0; line-height: 1.15; }
+#clinicConnectionDialog > form[method=dialog] { float: right; }
+#clinicConnectionDialog #clinicConnectionForm { display:block; clear:both; }
+#clinicConnectionDialog :is(input[type=checkbox],input[type=radio]) { min-height:0; height:20px; }
+#clinicConnectionDialog :is(p,small) { overflow-wrap: anywhere; color: #485e55; font-size: 14px; line-height: 1.5; margin: 10px 0; }
+#clinicConnectionDialog small { display: block; font-size: 13px; }
+#clinicConnectionDialog button { min-height: 44px; margin: 0; }
+#clinicConnectionDialog .primary-button { background: var(--accent-text); color: #fff; width: 100%; margin-top: 8px; }
+#clinicConnectionDialog .secondary-button { color: var(--accent-text); }
+#clinicConnectionDialog .clinic-consent { display: flex; align-items: flex-start; line-height: 1.5; gap: 12px; }
+#clinicConnectionConsent { width: 20px; height: 20px; flex: none; margin: 1px 0; accent-color: var(--accent-text); }
+#clinicConnectionDialog input:not([type=checkbox]) { font-size: 16px; }
+#clinicConnectionDialog #clinicConnectionPet, .clinic-import-label {
+    display: inline-block; padding: 5px 11px; border-radius: 12px; font-size: 13px;
+    color: var(--accent-text); background: var(--accent-soft); font-weight: 650; margin: 0;
+}
+#clinicConnectionDialog #clinicConnectionStatus:not(:empty) { font-weight: 600; color: var(--accent-text); padding-block: 4px; }
+.clinic-connection-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+#clinicConnectionDialog h3 { font-size: 18px; margin: 0; }
+#clinicConnectionSecret, #clinicConnectionList article { border-radius: 18px; background: #eff5ee; padding: 16px; margin: 12px 0; overflow-wrap: anywhere; }
+#clinicConnectionDialog #clinicConnectionList button { background: white; color: #903826; font-size: 14px; }
+@media (max-width: 599px) {
+    #clinicConnectionDialog { width: 100%; max-height: 94dvh; padding: 20px 18px calc(22px + env(safe-area-inset-bottom)); margin: auto auto 0; border-radius: 24px 24px 0 0; }
+}
+
+#clinicConnectionForm fieldset { display:grid; gap:8px; padding:0; border:0; margin:16px 0; min-width:0; }
+#clinicConnectionForm legend { font-weight:650; font-size:14px; margin-bottom:8px; }
+#clinicConnectionForm fieldset label { display:flex; gap:12px; align-items:flex-start; background:#f6f6f2; border:1px solid transparent; border-radius:14px; padding:13px; margin:0; cursor:pointer; }
+#clinicConnectionForm fieldset label:has(:checked) { background:#e9f4ed; border-color:#81aa92; }
+#clinicConnectionForm fieldset input { flex:none; width:19px; height:19px; padding:0; margin:0; accent-color:var(--accent-text); }
+#clinicConnectionForm fieldset small { margin:4px 0 0; font-weight:400; }
+#clinicConnectionSecret { text-align:center; }
+#clinicQr { width:min(204px,100%); height:auto; border-radius:12px; }
+.clinic-pin { color:#1e5348; font-size:15px; }
+.clinic-pin strong { font-size:26px; letter-spacing:.14em; font-variant-numeric:tabular-nums; }
+#clinicConnectionSecret .care-actions { align-items:stretch; }
+#clinicConnectionSecret button { margin:0; }
+#clinicConnectionDialog [hidden] { display:none !important; }

@@ -351,7 +351,20 @@
     window.addEventListener('petcare:account-ready',()=>{
         if(realtime)supabaseClient.removeChannel(realtime);
         const uid=activeUserId;if(!uid)return;
-        realtime=supabaseClient.channel('petcare-profile-sync-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'petcare_data',filter:'user_id=eq.'+uid},()=>{if(activeUserId===uid)flush(uid)}).subscribe();
+        const channel=supabaseClient.channel('petcare-profile-sync-'+uid);
+        realtime=channel;
+        // A clinic can commit after an in-flight revision check. Coalesce bursts,
+        // then check again once that request has finished, including on reconnect.
+        let queued=false;
+        async function catchUp() {
+            if (channel!==realtime || queued || activeUserId!==uid) return;
+            queued=true;
+            await flushing.get(uid);
+            queued=false;
+            if (channel===realtime && activeUserId===uid && navigator.onLine) flush(uid);
+        }
+        channel.on('postgres_changes',{event:'*',schema:'public',table:'petcare_data',filter:'user_id=eq.'+uid},catchUp)
+            .subscribe(state=>{if(state==='SUBSCRIBED')catchUp();});
     });
     window.addEventListener('petcare:account-reset',()=>{accountGeneration++;flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};if(realtime){supabaseClient.removeChannel(realtime);realtime=null;}for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
     window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,

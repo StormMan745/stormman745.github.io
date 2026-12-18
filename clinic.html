@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://qexiyikdmdbdxgusqnee.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script src="frameguard.js"></script>
+<title>Передать запись в PetCare</title>
+<link rel="stylesheet" href="clinic.css">
+<script defer src="clinic.js"></script>
+</head>
+<body>
+<main>
+<header>PetCare <span>Для ветеринарной клиники</span></header>
+<h1 id="heading">Подтвердите передачу</h1>
+<p id="recipient" hidden></p>
+<form id="pair" autocomplete="off" hidden>
+    <p>Попросите владельца назвать шестизначный PIN. Ссылка действует 15 минут и открывается один раз.</p>
+    <label for="pin">PIN от владельца</label>
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off">
+    <button>Продолжить</button>
+</form>
+<form id="visit" autocomplete="off" hidden>
+    <p>Сверьте пациента с владельцем. Можно отправить одну запись. Не указывайте данные владельца или других пациентов.</p>
+    <label for="kind">Тип записи</label>
+    <select id="kind" name="kind"><option value="visit">Приём врача</option><option value="examination">Результаты обследования</option></select>
+    <label for="date">Дата</label><input id="date" name="date" type="date" required>
+    <label for="name">Название записи</label><input id="name" name="name" maxlength="160" placeholder="Например, первичный приём" required>
+    <label for="text" id="textLabel">Заключение</label><textarea id="text" maxlength="16000" rows="5" required></textarea>
+    <details><summary>Диагноз и назначения</summary>
+        <label for="diagnosis">Диагноз</label><textarea id="diagnosis" name="diagnosis" maxlength="4000" rows="2"></textarea>
+        <label for="prescription">Назначения</label><textarea id="prescription" name="prescription" maxlength="8000" rows="3"></textarea>
+    </details>
+    <label class="confirm"><input type="checkbox" required>Проверил пациента и согласие владельца</label>
+    <button>Передать в PetCare</button>
+</form>
+<section id="auto" hidden>
+    <p>Сверьте пациента с владельцем. Передайте файл специалисту, который настраивает интеграцию. Внутри находится ключ только для добавления записей этого пациента. Не публикуйте файл.</p>
+    <button id="download" type="button">Скачать настройки</button>
+    <a href="https://github.com/StormMan745/stormman745.github.io/blob/main/CLINIC_INTEGRATIONS.md" target="_blank" rel="noopener noreferrer">Инструкция для клиники ↗</a>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+<footer>Клиника не получает доступ к истории питомца, чату и профилю владельца.</footer>
+</main>
+</body>
+</html>

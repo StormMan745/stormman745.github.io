@@ -32,9 +32,6 @@ Deno.serve(async request => {
         const body = JSON.parse(text);
         if(!body || typeof body!=='object' || Array.isArray(body))return reply({error:'invalid_request'},400);
         const action = body.action;
-        if (action === 'clinic-list' || action === 'clinic-create' || action === 'clinic-revoke') {
-            return reply({ error: 'clinic_sync_disabled' }, 410);
-        }
         if (action === 'maintenance') {
             const supplied=request.headers.get('x-petcare-cron-token')||'';
             if(supplied.length<24||supplied.length>256)return reply({error:'unauthorized'},401);
@@ -115,6 +112,28 @@ Deno.serve(async request => {
             const account = await profile(); const pet = (account.data.pets || []).find((p: any) => petKey(p) === body.petId);
             if (!pet) throw new Error('pet_not_found'); return { account, pet };
         };
+        if(action==='clinic-list'){
+            await ownPet();return reply(check(await admin.rpc('petcare_clinic_connections',{p_user:uid,p_pet:body.petId})));
+        }
+        if(action==='clinic-create'){
+            await ownPet();
+            if(body.consent!==true||typeof body.clinicName!=='string'||!body.clinicName.trim()||/[\u0000-\u001f]/.test(body.clinicName)||body.clinicName.trim().length>120)return reply({error:'invalid_clinic_consent'},400);
+            const bytes=crypto.getRandomValues(new Uint8Array(32));let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+            if(!['once','auto'].includes(body.mode))return reply({error:'invalid_mode'},400);
+            const invite='pc_link_'+btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+            const pin=String(Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*1000000/4294967296)).padStart(6,'0');
+            const created=check(await admin.rpc('petcare_clinic_invite',{
+                p_user:uid,p_pet:body.petId,p_name:body.clinicName.trim(),p_mode:body.mode,
+                p_hash:await hash(invite),p_pin_hash:await hash(invite+'.'+pin)
+            }));
+            if(created?.error)return reply({error:created.error},created.error==='connection_limit'?429:404);
+            return reply({id:created.id,invite,pin,expiresAt:created.expiresAt});
+        }
+        if(action==='clinic-revoke'){
+            if(typeof body.id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.id))return reply({error:'invalid_connection'},400);
+            const revoked=check(await admin.rpc('petcare_clinic_revoke',{p_user:uid,p_id:body.id}));
+            return revoked?reply({ok:true}):reply({error:'connection_unavailable'},404);
+        }
         if (action === 'collar-get') {
             await ownPet();
             return reply(check(await admin.from('petcare_collar_cards').select('id,card,updated_at').eq('user_id',uid).eq('pet_id',body.petId).is('revoked_at',null).maybeSingle())||{});
