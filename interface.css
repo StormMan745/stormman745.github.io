@@ -293,7 +293,24 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     max-width: none;
     height: auto;
 }
+.auth-art:has(#demoScene:not([hidden])) {
+    background:
+        radial-gradient(ellipse at 49% 92%, #fff8ebcc, transparent 47%),
+        radial-gradient(ellipse 96% 36% at 45% 103%, #d2ded0 98%, transparent 99%),
+        linear-gradient(132deg, #fff2da, #f3e5d7 52%, #d8e6e2);
+}
 .auth-art:has(#demoScene:not([hidden])) .friends-photo { visibility: hidden; }
+#demoScene.has-model::before {
+    content: "";
+    position: absolute;
+    height: 19%;
+    aspect-ratio: 4.4;
+    bottom: -1%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse, #5444334d 22%, transparent 69%);
+    pointer-events: none;
+}
 #demoScene .scene-rotate { bottom: 6px; right: 0; }
 #demoPicker {
     position: absolute;
@@ -304,8 +321,8 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     margin: 0;
 }
 #demoPicker[hidden] { display: none; }
-#demoPicker button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; background: #ffffff85; }
-#demoPicker button[aria-pressed=true] { border-color: var(--accent); background: white; }
+#demoPicker button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; background: #fffdf6aa; }
+#demoPicker button[aria-pressed=true] { border-color: var(--accent); background: #fffdf9; box-shadow: 0 3px 8px #2c53461f; }
 #authPage .auth-install-button {
     grid-area: 1 / 2;
     align-self: start;
