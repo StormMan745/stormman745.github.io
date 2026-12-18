@@ -179,7 +179,9 @@ function normalizeAppData() {
         return {
             id: String(task.id ?? task.taskId ?? ""),
             date: String(task.date ?? getLocalDateInputValue()),
-            petId: String(task.petId ?? legacyPetId)
+            petId: String(task.petId ?? legacyPetId),
+            ...(typeof task.markedBy === "string" && {markedBy: task.markedBy}),
+            ...(typeof task.markedByName === "string" && {markedByName: task.markedByName.slice(0, 60)})
         };
     }).filter(task => task && task.id && task.date && task.petId);
 
@@ -464,6 +466,7 @@ function showProfile() {
         profilePage.style.display = "block";
     }
 
+    window.PetCareCare?.renderOwner();
     loadUserProfile();
 }
 
@@ -1495,7 +1498,7 @@ function buildPetEventHistory() {
             kind: event.kind,
             date: event.date,
             title: event.title,
-            note: event.note || "",
+            note: [event.note, event.markedByName].filter(Boolean).join(" · "),
             reminderId: event.kind === "reminder" ? scopedReminders.find(reminder => String(event.id) === `reminder-${reminder.id}-${event.date}`)?.id : null,
             icon: event.kind === "task" ? "✓" : "🔔"
         }));
@@ -1504,7 +1507,7 @@ function buildPetEventHistory() {
         .map(reminder => ({
             id: `completed-reminder-${reminder.id}`, entryType: "reminder", entryId: reminder.id, reminderId: reminder.id, petId, kind: "reminder",
             date: reminder.completedForDate || reminder.date || getLocalDateInputValue(), title: `Выполнено: ${reminder.name}`,
-            note: [reminder.type, reminder.time].filter(Boolean).join(" · "), icon: "✓"
+            note: [reminder.type, reminder.time, reminder.markedByName].filter(Boolean).join(" · "), icon: "✓"
         }));
     return [...health, ...weights, ...activities, ...completedReminders].sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
@@ -2135,14 +2138,17 @@ function renderHomeReminders() {
     reminders.forEach(addHomeReminderToScreen);
 }
 
-async function toggleReminderCompletion(reminderId) {
-    const reminder = appData.reminders.find(item =>
-        String(item.id) === String(reminderId)
-        && String(item.petId ?? getActivePetKey()) === getActivePetKey()
-    );
-    if (!reminder) return;
-    if(reminder.courseId && window.PetCareCare)return PetCareCare.markReminder(reminder);
+// Local bylines also work offline. The server verifies the author on sync.
+function careSignature(data) {
+    const name = appData.ownerProfile?.name;
+    return {
+        markedBy: activeUserId,
+        markedByName: (typeof name === "string" && name.trim().slice(0, 60)) ||
+            (data === appData ? "Владелец" : "Участник семьи")
+    };
+}
 
+function changeReminderMark(data, reminder, petId) {
     let completedDate = null;
     let uncompletedDate = null;
     if (reminder.repeat === "once") {
@@ -2158,11 +2164,29 @@ async function toggleReminderCompletion(reminderId) {
     }
 
     if (completedDate) {
-        addActivityEvent("reminder", `Выполнено: ${reminder.name}`, completedDate, reminder.time || reminder.type || "Напоминание", `reminder-${reminder.id}-${completedDate}`);
+        const author = careSignature(data);
+        Object.assign(reminder, author);
+        const id = `reminder-${reminder.id}-${completedDate}`;
+        if (!data.activityHistory.some(event => event.id === id && event.petId === petId)) {
+            data.activityHistory.push({id, petId, kind: "reminder", date: completedDate, ...author,
+                title: `Выполнено: ${reminder.name}`, note: reminder.time || reminder.type || "Напоминание"});
+        }
     }
     if (uncompletedDate) {
-        appData.activityHistory = appData.activityHistory.filter(event => !(String(event.petId ?? getActivePetKey()) === getActivePetKey() && String(event.id) === `reminder-${reminder.id}-${uncompletedDate}`));
+        delete reminder.markedBy;
+        delete reminder.markedByName;
+        data.activityHistory = data.activityHistory.filter(event => !(String(event.petId ?? petId) === petId && String(event.id) === `reminder-${reminder.id}-${uncompletedDate}`));
     }
+}
+
+async function toggleReminderCompletion(reminderId) {
+    const reminder = appData.reminders.find(item =>
+        String(item.id) === String(reminderId)
+        && String(item.petId ?? getActivePetKey()) === getActivePetKey()
+    );
+    if (!reminder) return;
+    if(reminder.courseId && window.PetCareCare)return PetCareCare.markReminder(reminder);
+    changeReminderMark(appData, reminder, getActivePetKey());
 
     await saveData();
     renderReminders();
@@ -4694,5 +4718,6 @@ window.PetCareNative?.attach({
 window.addEventListener('petcare:snapshot', event=>{
  if(event.detail.userId!==activeUserId)return;
  const selected=getActivePetKey(),previous=appData;applyAccountData(event.detail.data);const kept=appData.pets.find(p=>getPetKey(p)===selected);if(kept){appData.pet=kept;appData.activePetId=selected;}Object.assign(previous,appData);appData=previous;window.PetCareNative?.syncReminders();updatePetOnScreen();renderHealthRecords();renderReminders();restoreTasks();
+ renderEventHistory();
  window.dispatchEvent(new Event('petcare:data-changed'));
 });

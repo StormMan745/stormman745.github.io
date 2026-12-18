@@ -1897,3 +1897,78 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 @media (prefers-reduced-motion: reduce) {
     html::view-transition-group(*), html::view-transition-old(*), html::view-transition-new(*) { animation: none !important; }
 }
+
+/* Owner profile and per-pet family care */
+#profilePage .owner-card { gap: 5px 16px; overflow: clip; }
+#profilePage .owner-card :is(h2,p) { overflow-wrap: anywhere; min-width: 0; }
+#profilePage .owner-card :is(h2,#userEmail) { grid-column: 2; }
+#profilePage #ownerAvatar, #ownerPreview, .family-initial {
+    display: grid;
+    grid-template: minmax(0,1fr) / minmax(0,1fr);
+    place-items: center;
+    border-radius: 50%;
+    padding: 0;
+    overflow: hidden;
+    border: 2px solid #fff;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+#profilePage #ownerAvatar { cursor: pointer; background: #fff9; }
+#ownerAvatar img, #ownerPreview img { width: 100%; height: 100%; object-fit: cover; }
+#profilePage #ownerDetails { grid-column: 1/-1; margin: 8px 0 0; white-space: pre-line; }
+#profilePage #ownerDetails p + p { margin-top: 6px; }
+#profilePage #ownerEdit {
+    grid-column: 1/-1;
+    justify-self: start;
+    margin: 12px 0 0;
+    background: var(--accent-text);
+    color: white;
+    padding: 11px 18px;
+    font-weight: 650;
+    border: 0;
+    border-radius: 14px;
+}
+#profilePage .family-link {
+    display: flex;
+    width: 100%;
+    margin: 14px 0;
+    background: #fff9ee;
+    border-color: #ede3d2;
+}
+#profilePage .family-link .pc-icon { width: 28px; height: 28px; flex-shrink: 0; color: #96623e; margin: 0 6px; }
+#ownerPreview { width: 88px; height: 88px; flex: none; }
+#ownerPreview svg { width: 32px; height: 32px; }
+#ownerForm [hidden] { display: none; }
+.owner-photo-controls { display: flex; align-items: center; gap: 18px; margin: 18px 0; }
+.owner-photo-controls > div + div { display: flex; flex-wrap: wrap; gap: 8px; }
+#ownerForm .care-button { margin: 0; }
+#ownerForm #ownerRemove { background: transparent; color: #973d2f; border-color: transparent; }
+#ownerForm .care-muted { font-size: 13px; margin: 8px 0 0; line-height: 1.45; color: #526357; }
+#ownerForm #ownerError { color: #923823; }
+#ownerForm #ownerError:empty { display: block; height: 16px; margin: 0; }
+#ownerForm .primary-button { width: 100%; background: var(--accent-text); color: #fff; margin: 0; }
+#ownerForm textarea { resize: vertical; min-height: 80px; }
+@media (min-width: 480px) {
+    .owner-contacts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+}
+.family-person, .family-task, .family-history div {
+    padding: 14px 0;
+    border-top: 1px solid #23473217;
+}
+.family-card .family-person { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.family-person > div { flex: 1 1 110px; min-width: 0; }
+.family-person small, .care-byline { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; color: #426351; overflow-wrap: anywhere; }
+.family-initial { width: 40px; height: 40px; font-weight: 700; }
+.family-card .family-person button { margin: 0; padding: 8px 12px; font-size: 13px; }
+.family-card [data-care="shared-open"] { width: 100%; background: var(--accent-text); color: #fff; }
+.family-task { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.family-task > strong { flex: 1 1 120px; }
+.family-slots { display: flex; flex-wrap: wrap; gap: 8px; }
+.family-routine .family-slots button { flex-direction: column; min-width: 90px; max-width: 155px; margin: 0; background: #fff; }
+.family-routine .family-slots button[aria-pressed=true] { color: var(--accent-text); background: var(--accent-soft); }
+.family-history summary { cursor: pointer; font-weight: 650; color: var(--accent-text); padding: 12px 0; }
+.family-history div { overflow-wrap: anywhere; }
+#homePage .routine-check-slot:has(.care-byline) { flex-basis: 84px; }
+#homePage .routine-check-slot .care-byline { max-width: 84px; text-align: center; font-size: 12px; margin: 0; }
+#homePage .task-info .care-byline { white-space: normal; }
+#homePage .routine-checks:has(.care-byline) { align-items: flex-start; }

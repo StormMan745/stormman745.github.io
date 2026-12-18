@@ -39,7 +39,7 @@
     const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
     // A checklist entry identifies one task on one day for one pet, not just a task.
     const keyOf = (row, path = '') => row && typeof row === 'object'
-        ? path === '/completedTasks' && row.id && row.petId && row.date
+        ? path.endsWith('/completedTasks') && row.id && row.petId && row.date
             ? JSON.stringify([String(row.petId), String(row.date), String(row.id)])
             : String(row.dbId ?? row.id ?? '')
         : '';

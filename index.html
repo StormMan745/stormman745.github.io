@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=c27c7657690f">
+    <link rel="stylesheet" href="app.bundle.css?v=7993a105488f">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -746,12 +746,13 @@
             <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span data-icon="history"></span>История</button>
         </div>
 
-        <div class="profile-card">
-            <div class="profile-avatar" data-icon="profile"></div>
-            <h2>Владелец питомца</h2>
+        <div class="profile-card owner-card">
+            <button type="button" class="profile-avatar" id="ownerAvatar" data-care="owner-edit" aria-label="Изменить фото профиля"></button>
+            <h2 id="ownerName">Владелец питомца</h2>
             <svg class="profile-paw" aria-hidden="true"><use href="#brandPaw"/></svg>
-            
             <p id="userEmail"></p>
+            <div id="ownerDetails" hidden></div>
+            <button type="button" class="care-button" data-care="owner-edit" id="ownerEdit">Заполнить профиль</button>
         </div>
 
         <button type="button" class="profile-item" data-pc-click="pet"><span data-icon="pet"></span>Мой питомец</button>
@@ -981,6 +982,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=972ed733adec"></script>
+<script src="app.bundle.js?v=f7d9624047e0"></script>
 </body>
 </html>

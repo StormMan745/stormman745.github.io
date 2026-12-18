@@ -20,7 +20,8 @@
     // normalizers, which preserve id/date/petId but discard unknown properties.
     const markId = (id, step) => step === 1 ? id : `${id}::check:${step}`;
     const pendingKey = (uid, petId, date, id) => JSON.stringify([uid, petId, date, id]);
-    const completedIds = (date = getLocalDateInputValue(), petId = getActivePetKey()) => new Set(appData.completedTasks.filter(row => row.date === date && row.petId === petId).map(row => row.id));
+    const completedIds = (date = getLocalDateInputValue(), petId = getActivePetKey(), data = appData) =>
+        new Map(data.completedTasks.filter(row => row.date === date && row.petId === petId).map(row => [row.id, row.markedByName]));
     const marks = (task, completed) => Array.from({ length: task.checks }, (_, index) => completed.has(markId(task.id, index + 1)));
     function isCompleted(id, date = getLocalDateInputValue()) {
         const task = items().find(row => row.id === id);
@@ -63,7 +64,7 @@
         const done = states.filter(state => state.every(Boolean)).length;
         const total = states.flat().length, checked = states.flat().filter(Boolean).length;
         const preference = pushPreferences();
-        const key = JSON.stringify([activeUserId, petId, date, tasks, states, preference, Boolean(pushSave)]);
+        const key = JSON.stringify([activeUserId, petId, date, tasks, [...completed], preference, Boolean(pushSave)]);
         if (!force && renderedKey === key) return;
         renderedKey = key;
         $('routinePushSettings').hidden = Boolean(appData.pet?.isPlaceholder);
@@ -117,11 +118,21 @@
                 const scheduledTime = task.times[step - 1];
                 complete.setAttribute('aria-label', `${marked ? 'Снять отметку' : 'Отметить выполнение'}: ${task.name}, ${step} из ${task.checks}, ${scheduledTime}`);
                 complete.title = `${step} из ${task.checks} · ${scheduledTime}`;
+                const author = completed.get(markId(task.id, step));
+                if (author) {
+                    complete.title += ' · ' + author;
+                    complete.setAttribute('aria-label', complete.getAttribute('aria-label') + ', ' + author);
+                }
                 if (task.checks > 1) {
                     const slot = node('div', undefined, 'routine-check-slot');
                     const label = node('time', scheduledTime, 'routine-check-time'); label.dateTime = scheduledTime;
-                    slot.append(complete, label); group.append(slot);
-                } else group.append(complete);
+                    slot.append(complete, label);
+                    if (author) slot.append(node('span', author, 'care-byline'));
+                    group.append(slot);
+                } else {
+                    if (author) info.append(node('span', author, 'care-byline'));
+                    group.append(complete);
+                }
             }
             actions.append(edit, group); row.append(icon, info, actions); list.append(row);
             group.scrollLeft = scrollPositions.get(task.id) || 0;
@@ -227,6 +238,24 @@
             }
         } finally { if (editing === draft) setBusy(false); }
     }
+    function setMark(data, petId, date, task, step, done) {
+        const id = markId(task.id, step);
+        const matches = row => row.petId === petId && row.date === date;
+        const historyId = `task-${petId}-${id}-${date}`;
+        if (!done) {
+            data.completedTasks = data.completedTasks.filter(row => !(matches(row) && row.id === id));
+            data.activityHistory = data.activityHistory.filter(row =>
+                !(matches(row) && [historyId, `task-${id}-${date}`].includes(row.id)));
+        } else if (!data.completedTasks.some(row => matches(row) && row.id === id)) {
+            const author = careSignature(data);
+            data.completedTasks.push({ id, date, petId, ...author });
+            if (!data.activityHistory.some(row => row.id === historyId && matches(row))) {
+                data.activityHistory.push({ id: historyId, kind: 'task', date, petId, ...author,
+                    title: `Выполнено: ${task.name}${task.checks > 1 ? ` · ${step} из ${task.checks}` : ''}`,
+                    note: `Ежедневный уход · ${task.times[step - 1]}` });
+            }
+        }
+    }
     async function toggle(element, taskId) {
         if (!activeUserId || appData.pet?.isPlaceholder) return;
         const id = taskId || element?.dataset.taskId || element?.closest('[data-task]')?.dataset.task;
@@ -244,14 +273,7 @@
         const historyId = `task-${petId}-${completionId}-${date}`;
         const hadHistory = appData.activityHistory.some(row => row.id === historyId);
         const priorEvents = appData.activityHistory.filter(row => row.petId === petId && row.date === date && [historyId, `task-${completionId}-${date}`].includes(row.id));
-        if (previous) {
-            appData.completedTasks = appData.completedTasks.filter(row => !match(row));
-            appData.activityHistory = appData.activityHistory.filter(row => !priorEvents.includes(row));
-        }
-        else {
-            appData.completedTasks.push({ id: completionId, date, petId });
-            addActivityEvent('task', `Выполнено: ${task.name}${task.checks > 1 ? ` · ${step} из ${task.checks}` : ''}`, date, `Ежедневный уход · ${task.times[step - 1]}`, historyId);
-        }
+        setMark(appData, petId, date, task, step, !previous);
         render(true);
         try { await saveData(); }
         catch {
@@ -330,6 +352,6 @@
     window.addEventListener('petcare:account-ready', refreshDay);
     window.addEventListener('petcare:account-reset', () => { dialog.close(); renderedKey = ''; markedFocus = null; pushSave = null; pendingTasks.clear(); $('routineStatus').textContent = ''; });
     document.addEventListener('visibilitychange', refreshDay);
-    window.PetCareRoutine = { render, items, toggle, isCompleted };
+    window.PetCareRoutine = { render, items, toggle, isCompleted, setMark, markId, completedIds };
     render(); refreshDay();
 })();

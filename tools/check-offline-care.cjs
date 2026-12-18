@@ -9,7 +9,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
 (async()=>{
  const root=path.resolve(__dirname,'..'),profiles=new Map([[uid,{data:initial(),revision:1}],[other,{data:{...initial(),pets:[{id:'pet-other',name:'Other private'}],pet:{id:'pet-other',name:'Other private'},activePetId:'pet-other'},revision:1}]]),documents=[],objects=new Map(),reports=[],events=[];
  let available=true,consent=false,deleted=false,holdSync=false,releaseSync=null,recoveryRequests=0,holdDocument=false,releaseDocument=null,revoked=false;
- const sharedMembers=[{owner_id:other,member_id:uid,pet_id:'pet-other'}],collars=[];
+ const sharedMembers=[{owner_id:other,member_id:uid,pet_id:'pet-other'}],collars=[],invitations=[];
  if(process.argv.includes('--clinic-connections')){
   profiles.get(uid).data.healthRecords.push({id:'previous-clinic-visit',petId:'pet-one',type:'Ветеринар',
    date:'2026-11-12',name:'Ранее полученный приём',clinic:'Тестовая клиника',source:{kind:'clinic-connection'}});
@@ -41,11 +41,20 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const old=profiles.get(actor)||{data:{},revision:0};if(old.revision!==body.p_revision)return reply({...old,conflict:true});
     const next={data:body.p_data,revision:old.revision+1};profiles.set(actor,next);return reply({...next,conflict:false});
    }
+   if(url.pathname==='/rest/v1/rpc/petcare_family_roster'){
+    return reply(sharedMembers.filter(m=>[m.owner_id,m.member_id].includes(actor)).map(m=>({
+     owner_id:m.owner_id,pet_id:m.pet_id,owner_name:profiles.get(m.owner_id).data.ownerProfile?.name,
+     pet_name:profiles.get(m.owner_id).data.pets.find(p=>p.id===m.pet_id)?.name,
+     members:[{member_id:m.member_id,self:m.member_id===actor,name:profiles.get(m.member_id).data.ownerProfile?.name}]
+    })));
+   }
    if(url.pathname==='/rest/v1/rpc/petcare_care_profile'){
     if(!sharedMembers.some(m=>m.owner_id===body.p_owner&&m.member_id===actor&&m.pet_id===body.p_pet))return reply({code:'42501',message:'Access denied'},403);
     const profile=profiles.get(body.p_owner);
-    if(body.p_data){if(profile.revision!==body.p_revision)return reply({conflict:true,revision:profile.revision});const next=body.p_data;profile.data.pets=profile.data.pets.map(p=>p.id===body.p_pet?next.pet:p);if(profile.data.activePetId===body.p_pet)profile.data.pet=next.pet;for(const key of ['healthRecords','reminders','medicationCourses','medicationIntakes'])profile.data[key]=[...(profile.data[key]||[]).filter(r=>r.petId!==body.p_pet),...(next[key]||[])];profile.revision++;}
-    const data={pet:profile.data.pets.find(p=>p.id===body.p_pet)};for(const key of ['healthRecords','reminders','medicationCourses','medicationIntakes'])data[key]=(profile.data[key]||[]).filter(r=>r.petId===body.p_pet);return reply({conflict:false,data,revision:profile.revision});
+    const keys=['healthRecords','reminders','medicationCourses','medicationIntakes','completedTasks','activityHistory'];
+    const visible=(key,r)=>r.petId===body.p_pet&&(key!=='activityHistory'||['task','reminder'].includes(r.kind));
+    if(body.p_data){if(profile.revision!==body.p_revision)return reply({conflict:true,revision:profile.revision});const next=body.p_data;profile.data.pets=profile.data.pets.map(p=>p.id===body.p_pet?next.pet:p);if(profile.data.activePetId===body.p_pet)profile.data.pet=next.pet;for(const key of keys)profile.data[key]=[...(profile.data[key]||[]).filter(r=>!visible(key,r)),...(next[key]||[])];profile.revision++;}
+    const data={pet:profile.data.pets.find(p=>p.id===body.p_pet)};for(const key of keys)data[key]=(profile.data[key]||[]).filter(r=>visible(key,r));return reply({conflict:false,data,revision:profile.revision});
    }
    if(url.pathname==='/rest/v1/petcare_data')return revoked?reply({code:'42501',message:'Authentication required'},403):reply(profiles.has(actor)?[profiles.get(actor)]:[]);
    if(url.pathname==='/rest/v1/petcare_documents'){
@@ -77,6 +86,17 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     if(body.action==='analytics-consent'){consent=body.enabled;return reply({ok:true});}
     if(body.action==='analytics-event'){events.push(body);return reply({ok:true});}
     if(body.action==='care-list')return reply({memberships:sharedMembers.filter(m=>m.owner_id===actor||m.member_id===actor),invites:[]});
+    if(body.action==='care-invite'){invitations.push({owner_id:actor,pet_id:body.petId,hash:body.tokenHash});return reply({ok:true});}
+    if(body.action==='care-accept'){
+      const hash=require('node:crypto').createHash('sha256').update(body.token).digest('hex');
+      const i=invitations.findIndex(invite=>invite.hash===hash&&invite.owner_id!==actor);
+      if(i<0)return reply({error:'invite_unavailable'},404);
+      const {owner_id,pet_id}=invitations.splice(i,1)[0];sharedMembers.push({owner_id,pet_id,member_id:actor});return reply({ok:true});
+    }
+    if(body.action==='care-revoke'){
+      const i=sharedMembers.findIndex(m=>m.owner_id===actor&&m.pet_id===body.petId&&m.member_id===body.memberId);
+      if(i>=0)sharedMembers.splice(i,1);return reply({ok:true});
+    }
     if(body.action==='share-list')return reply([]);
     if(['clinic-list','clinic-create','clinic-revoke'].includes(body.action))return reply({error:'clinic_sync_disabled'},410);
     if(body.action==='support'){reports.push(body);return reply({id:'test-report'});}
@@ -95,6 +115,10 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--family')){
+    await require('./check-family.cjs')({page,context,profiles,uid,other,base,session,setAvailable:value=>{available=value;}});
+    assert.deepEqual(errors,[]);return;
+  }
   if(process.argv.includes('--covers')){
     page.setDefaultTimeout(7500);
     await page.emulateMedia({reducedMotion:'reduce'});

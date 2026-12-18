@@ -9,11 +9,17 @@
     let consentVersion=0;
     const root=document.querySelector('.app');
     root.insertAdjacentHTML('afterbegin',`<div class="sync-status-bar" id="syncStatusBar" hidden><span role="status" aria-live="polite">Проверяю сохранение…</span><button type="button" data-care="sync-retry">Повторить</button><small id="fileQueueStatus"></small></div>`);
-    const panels=[['medicationPage','Курсы лекарств'],['vetSharePage','Карточка для ветеринара'],['careMembersPage','Совместный уход'],['sharedCarePage','Записи питомца'],['privacyPage','Мои данные'],['supportPage','Сообщить о проблеме']];
+    const panels=[['medicationPage','Курсы лекарств'],['vetSharePage','Карточка для ветеринара'],['careMembersPage','Семейный уход'],['sharedCarePage','Записи питомца'],['privacyPage','Мои данные'],['supportPage','Сообщить о проблеме']];
     for(const [id,title] of panels){const section=E('section',null,'page care-page');section.id=id;section.style.display='none';section.innerHTML=`<div class="page-header"><button type="button" data-care="home" aria-label="Вернуться на главную">←</button><h2>${title}</h2></div><p class="care-status" id="${id}Status" role="status" aria-live="polite"></p><div class="care-content" id="${id}Content"></div>`;root.append(section);}
     root.insertAdjacentHTML('beforeend',`<dialog class="care-dialog" id="careDialog"><form method="dialog"><button class="care-close" aria-label="Закрыть">×</button></form><div id="careDialogContent"></div></dialog>`);
     const links=E('section',null,'care-hub');links.innerHTML='<div class="care-hub-heading"><span class="care-eyebrow">ВСЁ ПОД РУКОЙ</span><h3>Забота и ваши данные</h3><p>Ежедневные дела, помощь близких и сохранность записей.</p></div>';
-    for(const [label,action,icon,hint] of [['Курсы лекарств','medications','✚','Расписание приёмов и остаток препарата'],['Карточка для ветеринара','vet-share','▤','Передайте выбранные записи по временной ссылке'],['Совместный уход','members','♡','Пригласите близкого заботиться вместе'],['Мои данные','privacy','↓','Архив, резервные копии и управление доступом'],['Знакомство с PetCare','onboarding','✦','Три простых шага для начала'],['Сообщить о проблеме','support','?','Помощь и состояние уведомлений']]){const link=button('',''+action);link.classList.add('care-hub-link');const mark=E('span',icon,'care-hub-icon');mark.setAttribute('aria-hidden','true');const text=E('span',null,'care-hub-text');text.append(E('strong',label),E('small',hint));const arrow=E('span','↗','care-hub-arrow');arrow.setAttribute('aria-hidden','true');link.append(mark,text,arrow);links.append(link);}
+    for(const [label,action,icon,hint] of [['Курсы лекарств','medications','✚','Расписание приёмов и остаток препарата'],['Карточка для ветеринара','vet-share','▤','Передайте выбранные записи по временной ссылке'],['Мои данные','privacy','↓','Архив, резервные копии и управление доступом'],['Знакомство с PetCare','onboarding','✦','Три простых шага для начала'],['Сообщить о проблеме','support','?','Помощь и состояние уведомлений']]){const link=button('',''+action);link.classList.add('care-hub-link');const mark=E('span',icon,'care-hub-icon');mark.setAttribute('aria-hidden','true');const text=E('span',null,'care-hub-text');text.append(E('strong',label),E('small',hint));const arrow=E('span','↗','care-hub-arrow');arrow.setAttribute('aria-hidden','true');link.append(mark,text,arrow);links.append(link);}
+    const familyLink = button('', 'members');
+    familyLink.classList.add('care-hub-link', 'family-link');
+    const familyText = E('span', null, 'care-hub-text');
+    familyText.append(E('strong','Семейный уход'), E('small','Пригласить близких или открыть общие дела'));
+    familyLink.append(window.PetCareExperience.icon('pet'), familyText, E('span','↗','care-hub-arrow'));
+    $('profilePage').querySelector('.owner-card').after(familyLink);
     $('profilePage').insertBefore(links,$('profilePage').querySelector('.logout-button'));
     $('healthPage').querySelector('.health-passport').append(button('Курсы лекарств и приёмы →','medications'));
     $('remindersPage')?.querySelector('.push-settings-card')?.before(button('Курсы лекарств →','medications'));
@@ -55,7 +61,12 @@
             const remaining=stock(course,data);if(remaining!==null)card.append(E('p',`Остаток: ${Math.round(remaining*1000)/1000} ${course.stockUnit||'ед.'}${remaining<0?' · проверьте остаток и отметки приёмов':''}`,'care-stock'));
             const actions=E('div',null,'care-actions');actions.append(button('Изменить','course-edit',{id:course.id}),button('Пополнить остаток','course-restock',{id:course.id}),button(course.stopped?'Возобновить':'Остановить курс','course-stop',{id:course.id}));card.append(actions);
             if(date.value>=course.startDate&&(!course.endDate||date.value<=course.endDate))for(const time of course.times){const intake=data.medicationIntakes.find(x=>x.courseId===course.id&&x.date===date.value&&x.time===time);const row=E('div',null,'care-dose');row.dataset.status=intake?.status||'pending';row.append(E('strong',time),E('span',intake?.status==='taken'?'Принято':intake?.status==='skipped'?'Пропущено':'Без отметки','care-dose-status'));
-                const controls=E('div',null,'care-actions');for(const [label,status] of [['Принято','taken'],['Пропущено','skipped'],['Снять отметку','clear']]){const b=button(label,'dose',{id:course.id,date:date.value,time,status});b.disabled=date.value>today()||(course.stopped&&!intake);b.setAttribute('aria-label',`${label}: ${course.name}, ${time}, ${date.value}`);if(status!=='clear')b.setAttribute('aria-pressed',String(intake?.status===status));else b.hidden=!intake;controls.append(b);}row.append(controls);card.append(row);}
+                if (intake?.markedByName) {
+                    const status = row.querySelector('.care-dose-status'), group = E('div');
+                    status.replaceWith(group);
+                    group.append(status, E('small', intake.markedByName, 'care-byline'));
+                }
+                const controls=E('div',null,'care-actions');for(const [label,status] of [['Принято','taken'],['Пропущено','skipped'],['Снять отметку','clear']]){const b=button(label,'dose',{id:course.id,date:date.value,time,status});b.disabled=date.value>today()||(course.stopped&&!intake)||status===intake?.status;b.setAttribute('aria-label',`${label}: ${course.name}, ${time}, ${date.value}`);if(status!=='clear')b.setAttribute('aria-pressed',String(intake?.status===status));else b.hidden=!intake;controls.append(b);}row.append(controls);card.append(row);}
             content.append(card);
         }
     }
@@ -93,7 +104,7 @@
     }
     async function markDose(control){const data=contextData(),course=data.medicationCourses.find(c=>c.id===control.dataset.id);if(!course||control.dataset.date>today())return;
         const id=`${course.id}:${control.dataset.date}:${control.dataset.time}`;data.medicationIntakes=data.medicationIntakes.filter(r=>r.id!==id);
-        if(control.dataset.status!=='clear')data.medicationIntakes.push({id,petId:course.petId,courseId:course.id,date:control.dataset.date,time:control.dataset.time,status:control.dataset.status,units:course.unitsPerDose,markedAt:new Date().toISOString(),markedBy:activeUserId});
+        if(control.dataset.status!=='clear')data.medicationIntakes.push({id,petId:course.petId,courseId:course.id,date:control.dataset.date,time:control.dataset.time,status:control.dataset.status,units:course.unitsPerDose,markedAt:new Date().toISOString(),...careSignature(data)});
         courseReminders(data,course);await saveContext();renderCourses();
     }
     function renderOnboarding(){
@@ -114,7 +125,7 @@
             dialog('<h2>Другие разделы</h2><div class="care-more-menu" id="careMoreMenu"></div>');
             for(const [label,target,hint,icon] of [
                 ['Воспоминания','nav-stories','Фото, видео и музыка','photos'],
-                ['Профиль','nav-profile','Совместный уход, данные и настройки','profile'],
+                ['Профиль','nav-profile','Семейный уход, данные и настройки','profile'],
                 ['PetCare ассистент','nav-assistant','Вопросы об уходе за питомцем','assistant']
             ]){
                 const control=button('','navigation-open',{target});
@@ -135,6 +146,9 @@
         'setup-dismiss':async()=>{appData.preferences={...appData.preferences,onboardingDismissed:true};await saveData();renderOnboarding()},
         'setup-pet':()=>openPetForm(), 'setup-reminder':()=>{if(ensurePet())openReminderForm()}, 'setup-document':()=>{if(ensurePet())PetCareDocuments.open()}
     };
+    const familyBack = $('sharedCarePage').querySelector('.page-header button');
+    familyBack.dataset.care = 'members';
+    familyBack.setAttribute('aria-label','Вернуться к семейному уходу');
     const careScreens=new Set(['home','medications','vet-share','members','privacy','support','shared-open','setup-pet','setup-reminder','setup-document']);
     document.addEventListener('click',async event=>{
         const control=event.target.closest?.('[data-care]');
@@ -154,7 +168,7 @@
     window.addEventListener('petcare:files-error',event=>{fileError=true;reportErrors.push(event.detail?.code||'file_sync_failed');$('fileQueueStatus').textContent='Не удалось отправить файлы или действия. Копия сохранена на устройстве. Нажмите «Повторить» или откройте очередь в разделе «Мои данные».';if(activeUserId){$('syncStatusBar').dataset.phase='error';$('syncStatusBar').querySelector('[role="status"]').textContent='Есть неотправленные изменения';$('syncStatusBar').querySelector('button').hidden=false;}});
     window.addEventListener('error',()=>{reportErrors.push('script_error')});window.addEventListener('unhandledrejection',()=>{reportErrors.push('unhandled_promise')});
     window.addEventListener('petcare:account-reset',()=>{consentVersion++;shared=null;medShared=false;analyticsEnabled=false;reportErrors=[];fileError=false;closeDialog();for(const [id] of panels)$(id+'Content').replaceChildren();$('careOnboarding').hidden=true});
-    window.addEventListener('petcare:account-ready',async()=>{initialiseCourses(appData);renderOnboarding();refreshQueue();if(navigator.onLine)recordEvent('active');checkInvitation();});
+    window.addEventListener('petcare:account-ready',()=>{initialiseCourses(appData);renderOnboarding();refreshQueue();if(navigator.onLine)recordEvent('active');queueMicrotask(checkInvitation);});
     function recordEvent(event){if(analyticsEnabled&&activeUserId&&['pet_added','reminder_created','active'].includes(event))files.queue({key:`${activeUserId}:analytics:${event}:${today()}`,userId:activeUserId,type:'analytics',event,day:today()}).catch(()=>{});}
     files.register('analytics',async job=>{await files.platform('analytics-event',{event:job.event,day:job.day},job.userId);});
     files.register('support-report',async job=>{const result=await files.platform('support',{id:job.id,message:job.message,diagnostics:job.diagnostics},job.userId);if(activeUserId===job.userId&&$('supportPage').style.display!=='none')message('supportPage','Сообщение сохранено. Номер обращения: '+result.id);});
@@ -164,7 +178,15 @@
     window.addEventListener('error',()=>recordError('script_error'));window.addEventListener('unhandledrejection',()=>recordError('unhandled_promise'));
     window.addEventListener('petcare:files-error',event=>recordError(event.detail?.code||'file_sync_failed'));
     window.addEventListener('petcare:sync-status',event=>{if(event.detail.phase==='error')recordError('profile_sync_failed');if(event.detail.phase==='storage')recordError('local_write_failed')});
-    async function checkInvitation(){const match=location.hash.match(/^#care=([A-Za-z0-9_-]{43})$/);if(match){inviteToken=match[1];history.replaceState({},'',location.pathname+location.search);}if(inviteToken&&activeUserId){openMembers();}}
+    function checkInvitation() {
+        const match = location.hash.match(/^#care=([A-Za-z0-9_-]{43})$/);
+        if (match) {
+            inviteToken = match[1];
+            history.replaceState({}, '', location.pathname + location.search);
+        }
+        if (inviteToken && activeUserId) openMembers();
+    }
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#care=')) checkInvitation(); });
     checkInvitation();
     // Additional privacy and sharing actions are registered below.
     window.PetCareCare={courseDate:today(),stock,courseReminders,initialiseCourses,recordEvent};
@@ -192,37 +214,404 @@
         const uid=activeUserId;
         try{const shares=await rpc('share-list');if(activeUserId!==uid)return;for(const share of shares){const card=E('article',null,'care-card');const active=!share.revoked_at&&Date.parse(share.expires_at)>Date.now();card.append(E('p',`${active?'Активна':share.revoked_at?'Отозвана':'Истекла'} · до ${new Date(share.expires_at).toLocaleString('ru-RU')}`));if(active){const revoke=button('Отозвать доступ','share-revoke');revoke.addEventListener('click',async()=>{try{await rpc('share-revoke',{id:share.id});await renderShares(container)}catch{message('vetSharePage','Не удалось отозвать ссылку. Повторите при восстановлении связи.',true)}});card.append(revoke);}box.append(card);}if(!shares.length)box.append(E('p','Ссылок пока нет.'));}catch{box.append(E('p','Не удалось проверить ссылки. Нажмите раздел ещё раз после восстановления связи.'));}
     }
-    async function openMembers(){page('careMembersPage');const content=$('careMembersPageContent');content.replaceChildren(E('p','Участник получает полное редактирование выбранного питомца: медицинской карточки, записей, напоминаний и курсов лекарств. Другие питомцы, чат и настройки владельца закрыты. Передавайте приглашение только нужному человеку.','care-intro'));
-        if(inviteToken){const accept=button('Принять приглашение к уходу','invite-accept');accept.addEventListener('click',async()=>{try{await rpc('care-accept',{token:inviteToken});inviteToken=null;await openMembers()}catch{message('careMembersPage','Приглашение недоступно, отозвано или уже использовано.',true)}});content.append(accept);}
-        if(appData.pet&&!appData.pet.isPlaceholder){const invite=button('Пригласить к уходу за '+appData.pet.name,'invite-create');invite.addEventListener('click',async()=>{if(!await sync.flush()){message('careMembersPage','Сначала синхронизируйте карточку питомца.',true);return;}try{const pair=await tokenPair();await rpc('care-invite',{petId:getActivePetKey(),tokenHash:pair.hash});outputLink(content,new URL('index.html','https://stormman745.github.io/').href+'#care='+pair.token);await renderMembers(content)}catch{message('careMembersPage','Приглашение не создано. Проверьте связь.',true)}});content.append(invite);}
+    const ownerFields = {name: 60, phone: 30, city: 80, about: 300};
+    function ownerInfo(profile) {
+        const info = {};
+        for (const [field, length] of Object.entries(ownerFields)) {
+            const value = profile?.[field];
+            info[field] = typeof value === 'string' ? value.trim().slice(0, length) : '';
+        }
+        const photo = profile?.photoData;
+        info.photoData = typeof photo === 'string' && photo.startsWith('data:image/jpeg;base64,') && photo.length < 800000 ? photo : '';
+        return info;
+    }
+    function ownerPicture(target, photo) {
+        if (photo) {
+            const image = E('img');
+            image.alt = 'Фото владельца';
+            image.src = photo;
+            target.replaceChildren(image);
+        } else target.replaceChildren(window.PetCareExperience.icon('profile'));
+    }
+    function renderOwner() {
+        const info = ownerInfo(activeUserId ? appData.ownerProfile : null);
+        const avatar = $('ownerAvatar');
+        if (!avatar.childElementCount || (avatar.querySelector('img')?.src || '') !== info.photoData) ownerPicture(avatar, info.photoData);
+        $('ownerName').textContent = info.name || 'Владелец питомца';
+        $('ownerEdit').textContent = info.name ? 'Изменить профиль' : 'Заполнить профиль';
+        const details = $('ownerDetails');
+        details.replaceChildren();
+        const contact = [info.city, info.phone].filter(Boolean).join(' · ');
+        if (contact) details.append(E('p', contact));
+        if (info.about) details.append(E('p', info.about));
+        details.hidden = !details.childElementCount;
+    }
+    function editOwner() {
+        const uid = activeUserId;
+        if (!uid) return;
+        const draft = ownerInfo(appData.ownerProfile);
+        dialog(`<h2>Профиль владельца</h2>
+            <form id="ownerForm">
+                <div class="owner-photo-controls">
+                    <div id="ownerPreview"></div>
+                    <div><button type="button" class="care-button" id="ownerChoose"></button>
+                    <button type="button" class="care-button" id="ownerRemove">Удалить фото</button></div>
+                    <input type="file" id="ownerFile" accept="image/*" hidden>
+                </div>
+                <label for="ownerInput">Ваше имя</label>
+                <input id="ownerInput" name="name" autocomplete="name" required placeholder="Как вас называть?">
+                <p class="care-muted">Семья увидит это имя в списке участников и под новыми отметками. Фото и остальные поля видны только вам.</p>
+                <div class="owner-contacts">
+                    <div><label for="ownerCity">Город</label><input id="ownerCity" name="city" autocomplete="address-level2"></div>
+                    <div><label for="ownerPhone">Телефон</label><input id="ownerPhone" name="phone" type="tel" autocomplete="tel"></div>
+                </div>
+                <label for="ownerAbout">О себе</label><textarea id="ownerAbout" name="about" rows="2"></textarea>
+                <p role="alert" id="ownerError"></p>
+                <button type="submit" class="primary-button">Сохранить профиль</button>
+            </form>`);
+        const form = $('ownerForm'), file = $('ownerFile'), error = $('ownerError');
+        const submit = form.querySelector('[type=submit]'), choose = $('ownerChoose'), remove = $('ownerRemove');
+        const current = () => uid === activeUserId && form.isConnected && $('careDialog').open;
+        const busy = value => { submit.disabled = choose.disabled = remove.disabled = value; };
+        function preview(photo) {
+            draft.photoData = photo;
+            ownerPicture($('ownerPreview'), photo);
+            choose.textContent = photo ? 'Заменить фото' : 'Добавить фото';
+            remove.hidden = !photo;
+        }
+        for (const [field, length] of Object.entries(ownerFields)) {
+            const input = form.elements.namedItem(field);
+            input.maxLength = length;
+            input.value = draft[field];
+        }
+        preview(draft.photoData);
+        choose.onclick = () => file.click();
+        remove.onclick = () => { error.textContent = ''; preview(''); };
+        file.onchange = async () => {
+            const image = file.files[0];
+            file.value = '';
+            if (!image || !current()) return;
+            if (image.size > 10 * 1024 * 1024 || !/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/i.test(image.type)) {
+                error.textContent = 'Выберите фото до 10 МБ, например JPEG или PNG.';
+                return;
+            }
+            busy(true);
+            error.textContent = 'Обрабатываем фото…';
+            try {
+                const photo = await compressPetPhoto(image, 512, .82);
+                if (current()) { preview(photo); error.textContent = ''; }
+            } catch { error.textContent = 'Не удалось прочитать фото. Попробуйте JPEG или PNG.'; }
+            finally { busy(false); }
+        };
+        form.onsubmit = async event => {
+            event.preventDefault();
+            if (!current() || submit.disabled) return;
+            const next = ownerInfo({...Object.fromEntries(new FormData(form)), photoData:draft.photoData});
+            if (!next.name) {
+                error.textContent = 'Укажите имя для подписи отметок.';
+                $('ownerInput').focus();
+                return;
+            }
+            const previous = appData.ownerProfile;
+            appData.ownerProfile = next;
+            busy(true);
+            error.textContent = '';
+            try {
+                await saveData();
+                if (!current()) return;
+                closeDialog();
+                renderOwner();
+                if ($('careMembersPage').style.display !== 'none') openMembers();
+            } catch {
+                if (activeUserId === uid && appData.ownerProfile === next) appData.ownerProfile = previous;
+                error.textContent = 'Не удалось сохранить профиль. Проверьте свободное место и повторите.';
+            } finally { busy(false); }
+        };
+    }
+    actions['owner-edit'] = editOwner;
+    window.addEventListener('petcare:account-ready', renderOwner);
+    window.addEventListener('petcare:data-changed', () => {
+        if ($('profilePage').style.display !== 'none') renderOwner();
+    });
+    window.addEventListener('petcare:account-reset', () => {
+        familyRequest++;
+        $('userEmail').textContent = '';
+        $('careDialogContent').replaceChildren();
+        $('ownerAvatar').replaceChildren();
+        $('ownerName').textContent = 'Владелец питомца';
+        $('ownerDetails').replaceChildren();
+        $('ownerDetails').hidden = true;
+        $('ownerEdit').textContent = 'Заполнить профиль';
+    });
+
+    async function openMembers() {
+        page('careMembersPage');
+        const content = $('careMembersPageContent');
+        content.replaceChildren(E('p','Близкие смогут отмечать дела и редактировать карточку, записи, напоминания и курсы лекарств выбранного питомца. Участники увидят имена друг друга. Передавайте ссылку только тем, кому доверяете.','care-intro'));
+        if (!ownerInfo(appData.ownerProfile).name) content.append(button('Указать имя для отметок','owner-edit'));
+        const uid = activeUserId;
+        if (inviteToken) {
+            const accept = button('Принять приглашение к уходу','invite-accept');
+            accept.addEventListener('click', async () => {
+                const token = inviteToken;
+                accept.disabled = true;
+                try {
+                    await rpc('care-accept', {token});
+                    if (uid !== activeUserId || token !== inviteToken) return;
+                    inviteToken = null;
+                    await openMembers();
+                } catch {
+                    accept.disabled = false;
+                    if (accept.isConnected) message('careMembersPage','Приглашение недоступно, отозвано или уже использовано.',true);
+                }
+            });
+            content.append(accept);
+        }
+        if (appData.pet && !appData.pet.isPlaceholder) {
+            const petId = getActivePetKey();
+            const invite = button('Пригласить к уходу за ' + appData.pet.name,'invite-create');
+            invite.addEventListener('click', async () => {
+                invite.disabled = true;
+                try {
+                    if (!await sync.flush(uid)) {
+                        if (invite.isConnected) message('careMembersPage','Сначала синхронизируйте карточку питомца.',true);
+                        return;
+                    }
+                    const pair = await tokenPair();
+                    if (uid !== activeUserId || !invite.isConnected) return;
+                    await rpc('care-invite',{petId,tokenHash:pair.hash});
+                    if (uid !== activeUserId || !invite.isConnected) return;
+                    outputLink(content, 'https://stormman745.github.io/index.html#care=' + pair.token);
+                    await renderMembers(content);
+                } catch {
+                    if (invite.isConnected) message('careMembersPage','Приглашение не создано. Проверьте связь.',true);
+                } finally { invite.disabled = false; }
+            });
+            content.append(invite);
+        }
         await renderMembers(content);
     }
-    async function renderMembers(container){container.querySelector('.care-members-list')?.remove();const list=E('section',null,'care-members-list');container.append(list);const uid=activeUserId;
-        let data=(await sync.get('preferences',`members:${uid}`))?.data;
-        if(navigator.onLine)try{data=await rpc('care-list');if(uid!==activeUserId)return;await sync.put('preferences',`members:${uid}`,{key:`members:${uid}`,userId:uid,data})}catch{message('careMembersPage','Показаны сохранённые участники. Связь недоступна.',true)}
-        if(!data){list.append(E('p','При первом открытии совместного ухода нужен интернет.'));return;}
-        list.append(E('h3','Участники и доступные питомцы'));
-        for(const member of data.memberships){const card=E('article',null,'care-card');const own=member.owner_id===uid;const pet=appData.pets.find(p=>getPetKey(p)===member.pet_id);card.append(E('p',own?`${pet?.name||'Питомец'} · Участник ${member.member_id.slice(0,8)}`:'Питомец в совместном уходе'));if(!own){const open=button('Открыть записи','shared-open');open.addEventListener('click',()=>openShared(member.owner_id,member.pet_id));card.append(open);}else{const revoke=button('Отозвать доступ','member-revoke');revoke.addEventListener('click',async()=>{if(!confirm('Отозвать доступ участника к этому питомцу?'))return;try{await rpc('care-revoke',{memberId:member.member_id,petId:member.pet_id});await renderMembers(container)}catch{message('careMembersPage','Отзыв не выполнен. Проверьте интернет.',true)}});card.append(revoke);}list.append(card);}
+    function renderFamily(container, list, family, uid) {
+        const own = family.owner_id === uid;
+        const card = E('article', null, 'care-card family-card');
+        const pet = own && appData.pets.find(p => getPetKey(p) === family.pet_id);
+        card.append(E('h3', pet?.name || family.pet_name || 'Общий питомец'));
+        function person(name, role, self) {
+            const row = E('div', null, 'family-person');
+            const badge = E('span', name.slice(0, 1).toUpperCase(), 'family-initial');
+            badge.setAttribute('aria-hidden', 'true');
+            const info = E('div');
+            info.append(E('strong', name), E('small', role + (self ? ' · Вы' : '')));
+            row.append(badge, info);
+            card.append(row);
+            return row;
+        }
+        const myName = ownerInfo(appData.ownerProfile).name;
+        person((own && myName) || family.owner_name || 'Владелец', 'Владелец питомца', own);
+        family.members.forEach((member, index) => {
+            const self = member.self || member.member_id === uid;
+            const name = (self && myName) || member.name || 'Участник ' + (index + 1);
+            const row = person(name, 'Семейный уход', self);
+            if (!own || !member.member_id) return;
+            const revoke = button('Отозвать доступ', 'member-revoke');
+            revoke.addEventListener('click', async () => {
+                if (activeUserId !== uid || !confirm('Закрыть доступ к питомцу для «' + name + '»?')) return;
+                try {
+                    await rpc('care-revoke', {memberId:member.member_id, petId:family.pet_id});
+                    if (uid === activeUserId) await renderMembers(container);
+                } catch { message('careMembersPage','Не удалось отозвать доступ. Проверьте связь.',true); }
+            });
+            row.append(revoke);
+        });
+        if (!own) {
+            const open = button('Открыть дела и записи', 'shared-open');
+            open.addEventListener('click', () => openShared(family.owner_id, family.pet_id));
+            card.append(open);
+        }
+        list.append(card);
+    }
+    async function renderMembers(container) {
+        container.querySelector('.care-members-list')?.remove();
+        const list = E('section', null, 'care-members-list');
+        container.append(list);
+        const uid = activeUserId, key = 'members:' + uid;
+        let data = (await sync.get('preferences',key))?.data;
+        if (navigator.onLine && uid === activeUserId) {
+            try {
+                const [access, roster] = await Promise.all([
+                    rpc('care-list'),
+                    sync.request(uid,'rest/v1/rpc/petcare_family_roster',{}).catch(() => [])
+                ]);
+                if (uid !== activeUserId || !list.isConnected) return;
+                data = {...access, roster};
+                await sync.put('preferences',key,{key,userId:uid,data});
+            } catch { message('careMembersPage','Не удалось обновить список участников.',true); }
+        }
+        if (uid !== activeUserId || !list.isConnected) return;
+        if (!data) { list.append(E('p','При первом открытии семейного ухода нужен интернет.')); return; }
+        list.append(E('h3','Кто ухаживает за питомцами'));
+        const groups = new Map();
+        for (const member of data.memberships) {
+            const key = member.owner_id + ':' + member.pet_id;
+            if (!groups.has(key)) groups.set(key, {owner_id:member.owner_id,pet_id:member.pet_id,members:[]});
+            groups.get(key).members.push(member);
+        }
+        for (const group of groups.values()) {
+            const family = data.roster?.find(r => r.owner_id === group.owner_id && r.pet_id === group.pet_id);
+            renderFamily(container, list, family || group, uid);
+        }
         for(const invite of data.invites.filter(i=>!i.revoked_at&&!i.used_by&&Date.parse(i.expires_at)>Date.now())){const card=E('article',null,'care-card');card.append(E('p','Неиспользованное приглашение до '+new Date(invite.expires_at).toLocaleString('ru-RU')));const revoke=button('Отозвать приглашение','invite-revoke');revoke.addEventListener('click',async()=>{await rpc('care-revoke',{inviteId:invite.id});await renderMembers(container)});card.append(revoke);list.append(card);}
         if(!data.memberships.length)list.append(E('p','Участников пока нет. Создайте приглашение или откройте ссылку от владельца питомца.'));
     }
     async function sharedRequest(owner,pet,revision=null,data=null){return sync.request(activeUserId,'rest/v1/rpc/petcare_care_profile',{p_owner:owner,p_pet:pet,p_revision:revision,p_data:data});}
-    async function openShared(owner,petId){page('sharedCarePage');message('sharedCarePage','Загружаю записи…');const uid=activeUserId,key=`shared:${uid}:${owner}:${petId}`;
-        let cached=await sync.get('preferences',key);
-        if(navigator.onLine)try{const cloud=await sharedRequest(owner,petId);if(uid!==activeUserId)return;
-            const pending=(await sync.all('outbox',uid)).find(j=>j.type==='shared-profile'&&j.owner===owner&&j.petId===petId);
-            if(pending){const conflicts=[];const merged=sync.merge(pending.base,pending.data,cloud.data,'care',conflicts);cached={key,userId:uid,owner,petId,data:merged,base:cloud.data,revision:cloud.revision,pending:true,conflicts};}
-            else cached={key,userId:uid,owner,petId,data:cloud.data,base:JSON.parse(JSON.stringify(cloud.data)),revision:cloud.revision};
+    let familyRequest = 0;
+    async function openShared(owner,petId) {
+        const version = ++familyRequest;
+        shared = null;
+        page('sharedCarePage');
+        $('sharedCarePageContent').replaceChildren();
+        message('sharedCarePage','Загружаю записи…');
+        const uid = activeUserId, key = `shared:${uid}:${owner}:${petId}`;
+        const current = () => version === familyRequest && uid === activeUserId;
+        let cached = await sync.get('preferences',key);
+        if (!current()) return;
+        if (navigator.onLine) try {
+            const cloud = await sharedRequest(owner,petId);
+            if (!current()) return;
+            const pending = (await sync.all('outbox',uid)).find(j => j.type==='shared-profile' && j.owner===owner && j.petId===petId);
+            if (!current()) return;
+            const conflicts = [];
+            const data = pending ? sync.merge(pending.base,pending.data,cloud.data,'care',conflicts) : JSON.parse(JSON.stringify(cloud.data));
+            cached = {key,userId:uid,owner,petId,data,base:cloud.data,revision:cloud.revision,pending:!!pending,conflicts};
             await sync.put('preferences',key,cached);
-        }catch{message('sharedCarePage','Не удалось проверить доступ. Сохранённая копия доступна на этом устройстве; отправка потребует действующего доступа.',true)}
-        if(uid!==activeUserId)return;
-        if(!cached){message('sharedCarePage','Нет сохранённой копии или доступ отозван. Откройте раздел при наличии связи.',true);return;}
-        shared=cached;initialiseCourses(shared.data);renderShared();
+        } catch (error) {
+            if (!current()) return;
+            if (error.message === 'authentication_required' || error.message === 'sync_http_400') {
+                message('sharedCarePage','Нет доступа к питомцу. Проверьте вход или запросите новое приглашение.',true);
+                return;
+            }
+        }
+        if (!current()) return;
+        if (!cached) { message('sharedCarePage','При первом открытии записей нужен интернет.',true); return; }
+        shared = cached;
+        initialiseCourses(shared.data);
+        renderShared();
     }
-    function renderShared(){if(!shared)return;const content=$('sharedCarePageContent');content.replaceChildren();message('sharedCarePage',shared.pending?'Есть изменения, ожидающие отправки.':navigator.onLine?'Записи доступны для редактирования.':'Нет связи. Доступна сохранённая копия.');
-        const pet=shared.data.pet;content.append(E('h3',pet.name||'Питомец'),E('p',[pet.breed,pet.weight?pet.weight+' кг':''].filter(Boolean).join(' · ')),button('Изменить карточку питомца','shared-pet-edit'),button('＋ Медицинская запись','shared-health-add'),button('＋ Напоминание','shared-reminder-add'),button('Курсы лекарств','shared-medications'),button('Обновить и отправить изменения','shared-refresh'));
-        if(shared.conflicts?.length){const warning=E('div',null,'care-card');warning.append(E('p','Эти поля изменены другим участником. Перед выбором сохраните копию.'),button('Скачать обе версии','shared-conflict-export'),button('Оставить мои изменения','shared-conflict-local'),button('Загрузить изменения владельца','shared-conflict-remote'));content.append(warning);}
-        for(const [key,title] of [['healthRecords','Медицинские записи'],['reminders','Напоминания']]){content.append(E('h3',title));for(const record of shared.data[key].filter(r=>!r.courseId)){const card=E('article',null,'care-card');card.append(E('strong',record.name),E('p',[record.date,record.time,record.note,record.diagnosis,record.prescription].filter(Boolean).join(' · ')),button('Изменить','shared-record-edit',{id:record.id,kind:key}),button('Удалить','shared-record-delete',{id:record.id,kind:key}));if(key==='reminders')card.append(button(record.completed?'Снять отметку':'Выполнено','shared-record-complete',{id:record.id}));content.append(card);}}
+    function familyTasks(content) {
+        const {data, petId} = shared;
+        const routine = window.PetCareRoutine;
+        if (!routine || !Array.isArray(data.completedTasks) || !Array.isArray(data.activityHistory)) return;
+        const date = today();
+        const marks = routine.completedIds(date, petId, data);
+        const box = E('section', null, 'care-card family-routine');
+        box.append(E('h3', 'Сегодня'));
+        for (const task of routine.items(data.pet).sort((a,b) => a.time.localeCompare(b.time))) {
+            const row = E('div', null, 'family-task');
+            row.append(E('strong', task.name));
+            const slots = E('div', null, 'family-slots');
+            task.times.slice(0,task.checks).forEach((time, index) => {
+                const step = index + 1, id = routine.markId(task.id,step);
+                const done = marks.has(id), author = marks.get(id);
+                const toggle = button('', 'shared-task', {id:task.id,step,date});
+                toggle.setAttribute('aria-pressed',String(done));
+                toggle.setAttribute('aria-label', [done ? 'Снять отметку' : 'Выполнить',task.name,time,author].filter(Boolean).join(', '));
+                toggle.append(E('span',(done ? '✓ ' : '○ ') + time));
+                if (author) toggle.append(E('small',author,'care-byline'));
+                slots.append(toggle);
+            });
+            row.append(slots);
+            box.append(row);
+        }
+        if (box.childElementCount > 1) content.append(box);
+        const events = data.activityHistory.filter(row => row.markedByName)
+            .reverse().sort((a,b) => String(b.date).localeCompare(String(a.date)));
+        if (!events.length) return;
+        const history = E('details',null,'family-history');
+        history.append(E('summary','История ухода'));
+        history.addEventListener('toggle', () => {
+            if (!history.open || history.childElementCount > 1) return;
+            for (const row of events) {
+                const line = E('div');
+                line.append(E('strong', row.title), E('p',[row.date,row.note,row.markedByName].filter(Boolean).join(' · ')));
+                history.append(line);
+            }
+        });
+        content.append(history);
+    }
+    async function markShared(control) {
+        const view = shared;
+        if (!view || view.userId !== activeUserId || !control.isConnected) return;
+        const {data,petId} = view;
+        const {id,step,date} = control.dataset;
+        const previous = JSON.parse(JSON.stringify(data));
+        if (control.dataset.care === 'shared-task') {
+            if (date !== today()) { renderShared(); return; }
+            const task = PetCareRoutine.items(data.pet).find(t => t.id === id);
+            if (!task || !task.times[Number(step)-1]) return;
+            PetCareRoutine.setMark(data,petId,date,task,Number(step),control.getAttribute('aria-pressed') !== 'true');
+        } else {
+            const reminder = data.reminders.find(r => String(r.id) === id && !r.courseId);
+            if (!reminder) return;
+            data.activityHistory ||= [];
+            changeReminderMark(data,reminder,petId);
+        }
+        const panel = $('sharedCarePageContent');
+        panel.inert = true;
+        try {
+            await saveShared();
+            if (shared !== view) return;
+            renderShared();
+            const next = [...panel.querySelectorAll('[data-care]')].find(el => el.dataset.care === control.dataset.care &&
+                el.dataset.id === id && el.dataset.step === step);
+            panel.inert = false;
+            next?.focus({preventScroll:true});
+        } catch {
+            if (shared !== view) return;
+            view.data = previous;
+            renderShared();
+            message('sharedCarePage','Не удалось сохранить отметку. Обновите записи и попробуйте ещё раз.',true);
+        } finally { panel.inert = false; }
+    }
+    function renderShared() {
+        if (!shared) return;
+        const content = $('sharedCarePageContent');
+        content.replaceChildren();
+        message('sharedCarePage', shared.pending ? 'Есть изменения, ожидающие отправки.' :
+            navigator.onLine ? 'Записи доступны для редактирования.' : 'Нет связи. Доступна сохранённая копия.');
+        const pet = shared.data.pet;
+        const head = E('div', null, 'care-card-heading');
+        const info = E('div');
+        info.append(E('h3',pet.name || 'Питомец'), E('p',[pet.breed,pet.weight ? pet.weight + ' кг' : ''].filter(Boolean).join(' · ')));
+        head.append(info, button('Обновить','shared-refresh'));
+        content.append(head);
+        if (shared.conflicts?.length) {
+            const warning = E('div',null,'care-card');
+            warning.append(E('p','Эти поля изменены другим участником. Перед выбором сохраните копию.'),button('Скачать обе версии','shared-conflict-export'),button('Оставить мои изменения','shared-conflict-local'),button('Загрузить изменения владельца','shared-conflict-remote'));
+            content.append(warning);
+        }
+        familyTasks(content);
+        const controls = E('div', null, 'care-actions');
+        controls.append(button('Изменить карточку питомца','shared-pet-edit'),button('＋ Медицинская запись','shared-health-add'),
+            button('＋ Напоминание','shared-reminder-add'),button('Курсы лекарств','shared-medications'));
+        content.append(controls);
+        for (const [key,title] of [['reminders','Напоминания'],['healthRecords','Медицинские записи']]) {
+            const records = shared.data[key].filter(r => !r.courseId);
+            if (!records.length) continue;
+            content.append(E('h3',title));
+            for (const record of records) {
+                const card = E('article',null,'care-card');
+                card.append(E('strong',record.name),E('p',[record.date,record.time,record.note,record.diagnosis,record.prescription].filter(Boolean).join(' · ')));
+                if (key === 'reminders') {
+                    const done = isReminderCompleted(record);
+                    if (done && record.markedByName) card.append(E('p','✓ ' + record.markedByName,'care-byline'));
+                    const mark = button(done ? 'Снять отметку' : 'Выполнено','shared-record-complete',{id:record.id});
+                    mark.setAttribute('aria-pressed',String(done));
+                    card.append(mark);
+                }
+                card.append(button('Изменить','shared-record-edit',{id:record.id,kind:key}),button('Удалить','shared-record-delete',{id:record.id,kind:key}));
+                content.append(card);
+            }
+        }
     }
     async function saveShared(){if(!shared||shared.userId!==activeUserId)throw new Error('account_changed');const captured=shared,version=crypto.randomUUID(),key=`${activeUserId}:shared:${shared.owner}:${shared.petId}`;shared.pending=true;shared.version=version;await sync.put('preferences',shared.key,shared);await sync.put('outbox',key,{key,userId:activeUserId,type:'shared-profile',owner:shared.owner,petId:shared.petId,data:JSON.parse(JSON.stringify(shared.data)),base:JSON.parse(JSON.stringify(shared.base)),revision:shared.revision,version,createdAt:Date.now()});await files.flush();if(shared===captured&&shared.version===version){const latest=await sync.get('preferences',shared.key);if(latest?.version===version){shared.data=latest.data;shared.base=latest.base;shared.revision=latest.revision;shared.pending=latest.pending;}message('sharedCarePage',shared.pending?'Изменения сохранены на устройстве. Синхронизация — при доступной связи.':'Сохранено.');}return !shared?.pending;}
     function editShared(kind,id){if(!shared)return;const row=id?shared.data[kind].find(r=>r.id===id):null;
@@ -237,7 +626,7 @@
     Object.assign(actions,{'vet-share':openVetShare,members:openMembers,'shared-medications':()=>openMedications(true),'shared-pet-edit':()=>editShared('pet'),
         'shared-health-add':()=>editShared('healthRecords'),'shared-reminder-add':()=>editShared('reminders'),'shared-record-edit':c=>editShared(c.dataset.kind,c.dataset.id),
         'shared-record-delete':async c=>{if(confirm('Удалить эту запись у питомца?')){shared.data[c.dataset.kind]=shared.data[c.dataset.kind].filter(r=>r.id!==c.dataset.id);await saveShared();renderShared()}},
-        'shared-record-complete':async c=>{const row=shared.data.reminders.find(r=>r.id===c.dataset.id);if(!row)return;if(row.repeat==='once')row.completed=!row.completed;else row.completedForDate=row.completedForDate===today()?null:today();await saveShared();renderShared()},
+        'shared-record-complete':markShared, 'shared-task':markShared,
         'shared-refresh':async()=>{await files.flush();await openShared(shared.owner,shared.petId)},'shared-conflict-export':()=>saveJSON(shared,'PetCare-shared-conflict.json'),
         'shared-conflict-local':async()=>{shared.base=(await sharedRequest(shared.owner,shared.petId)).data;shared.conflicts=[];await saveShared();renderShared()},
         'shared-conflict-remote':async()=>{await sync.remove('outbox',`${activeUserId}:shared:${shared.owner}:${shared.petId}`);await openShared(shared.owner,shared.petId)} });
@@ -343,7 +732,7 @@
                 alert('Во время выхода появились новые изменения. Они сохранены на устройстве до следующего входа.');
         },
         'download-diagnostics':()=>saveJSON(diagnostics(),'PetCare-support.json')});
-    Object.assign(window.PetCareCare,{zip,exportArchive,openPrivacy,openMedications,openVetShare,openMembers,diagnostics});
+    Object.assign(window.PetCareCare,{renderOwner,zip,exportArchive,openPrivacy,openMedications,openVetShare,openMembers,diagnostics});
     window.PetCareCare.resolveDocument=async id=>{
         const uid=activeUserId,job=(await sync.all('outbox',uid)).find(j=>j.type==='document-edit'&&j.id===id&&j.conflict);if(!job||activeUserId!==uid)return;
         dialog('<h2>Документ изменён на другом устройстве</h2><p>Выберите, какие сведения о документе оставить. Оригинал файла не изменяется.</p><pre id="documentConflictDetails"></pre><div class="care-actions"><button type="button" id="documentConflictExport">Скачать обе версии</button><button type="button" id="documentConflictLocal">Оставить мои изменения</button><button type="button" id="documentConflictRemote">Использовать серверные сведения</button></div>');
@@ -356,7 +745,7 @@
     window.PetCareCare.markReminder=async reminder=>{
         initialiseCourses(appData);const course=appData.medicationCourses.find(c=>c.id===reminder.courseId);if(!course)return;
         const id=`${course.id}:${today()}:${reminder.time}`;const old=appData.medicationIntakes.find(r=>r.id===id);appData.medicationIntakes=appData.medicationIntakes.filter(r=>r.id!==id);
-        if(!old)appData.medicationIntakes.push({id,petId:course.petId,courseId:course.id,date:today(),time:reminder.time,status:'taken',units:course.unitsPerDose,markedAt:new Date().toISOString(),markedBy:activeUserId});
+        if(!old)appData.medicationIntakes.push({id,petId:course.petId,courseId:course.id,date:today(),time:reminder.time,status:'taken',units:course.unitsPerDose,markedAt:new Date().toISOString(),...careSignature(appData)});
         courseReminders(appData,course);await saveData();renderReminders();renderHomeReminders();
     };
     const forgot=button('Забыли пароль?','password-recovery');
