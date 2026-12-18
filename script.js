@@ -407,6 +407,17 @@ function showPet() {
 // ЗДОРОВЬЕ
 // ==============================
 
+function showVetHelp() {
+    const page = document.getElementById("vetHelpPage");
+    if (page.offsetParent) return;
+    page.querySelector(".page-header button").dataset.pcClick =
+        document.getElementById("healthPage").offsetParent ? "health" : "home";
+    hideAllPages();
+    markActiveNavigation("nav-vethelp");
+    page.style.display = "block";
+    document.getElementById("vetHelpTitle").focus({ preventScroll: true });
+}
+
 function showHealth() {
     hideAllPages();
     markActiveNavigation("nav-health");
@@ -4559,6 +4570,7 @@ document.getElementById("assistantForm")?.addEventListener("submit", sendAssista
 const petCareClickActions = {
     "documents-open": element => window.PetCareDocuments?.open(element.dataset.recordId || ""),
     "clinics-open": () => showClinics(),
+    "nav-vethelp": showVetHelp,
     "nav-shops": () => showShops(),
     "shops-back": () => shopsFromStock ? window.PetCareExtras.open('supplies') : showHome(),
     "shops-map": element => showClinics(element.closest('[data-shop]')?.dataset.shop || ''),

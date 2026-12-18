@@ -9,6 +9,10 @@
         profile: 'M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM4 21c0-4 3.6-6 8-6s8 2 8 6Z',
         assistant: 'M10 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Zm8-3v6m-3-3h6m-2 12v4m-2-2h4',
         pin: 'M20 10c0 5.5-8 12-8 12S4 15.5 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+        stethoscope: 'M5 3H3v5a5 5 0 0 0 10 0V3h-2M5 2v2m6-2v2M8 13v2.5a5.5 5.5 0 0 0 11 0V12m2.5-2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+        shield: 'M12 2c2 2 5 3 8 3v6c0 5-3 9-8 11-5-2-8-6-8-11V5c3 0 6-1 8-3ZM8.5 12l2.5 2.5 5-5',
+        firstAid: 'M5 6h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3ZM8 6V5q0-2 2-2h4q2 0 2 2v1M9 13h6m-3-3v6',
+        external: 'M5 19 19 5M6 5h13v13',
         book: 'M12 6v15Q8 18 2 19V4q6-1 10 2 4-3 10-2v15q-6-1-10 2',
         history: 'M3 4v5h5M3 9a9 9 0 1 1 0 6M12 7v5l3 2',
         folder: 'M2 7q0-2 2-2h5l3 3h8q2 0 2 2v8q0 2-2 2H4q-2 0-2-2ZM2 11h20',
@@ -389,7 +393,7 @@
         '.data-item', '.pet-profile-actions', '.extras-entry:not(.extras-search-entry)',
         '.passport-grid > div', '.health-passport-action', '.weight-section', '.history-access-card',
         '.appointment-section', '.reminder', '.calendar-card', '.push-settings-card', '.history-event',
-        '.document-card', '.guide-card', '.shop-card', '.shop-search-result', '.memory-library-photo',
+        '.document-card', '.guide-card', '.vet-services a', '.shop-card', '.shop-search-result', '.memory-library-photo',
         '#storiesPage > .primary-button', '.stories-storage-note', '.story-card', '.profile-item',
         '.care-hub-heading', '.care-hub-link', '.care-card', '.extras-card', '.extras-record'
     ].join(',');

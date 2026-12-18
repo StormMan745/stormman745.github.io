@@ -536,7 +536,7 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
 .app .bottom-menu a .pc-icon { width: 22px; height: 22px; }
 .app .bottom-menu a:hover { color: var(--accent-text); background: var(--canvas); }
 .app .bottom-menu a[aria-current="page"],
-.app .bottom-menu:has(a:is([data-pc-click="nav-stories"],[data-pc-click="nav-profile"],[data-pc-click="nav-assistant"])[aria-current="page"]) .care-nav-more {
+.app .bottom-menu:has(a:is([data-pc-click="nav-vethelp"],[data-pc-click="nav-stories"],[data-pc-click="nav-profile"],[data-pc-click="nav-assistant"])[aria-current="page"]) .care-nav-more {
     color: var(--accent-text);
     font-weight: 660;
     background: var(--accent-soft);
@@ -1638,6 +1638,55 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     .app .bottom-menu { overflow-y: auto; padding-top: 21px; gap: 3px; }
     .app .nav-brand { margin-bottom: 15px; }
     .app .bottom-menu a { flex-shrink: 0; min-height: 44px; padding-block: 9px; }
+}
+/* Petstory */
+#healthPage [data-pc-click=nav-vethelp] { background: var(--accent-soft); }
+#healthPage [data-icon=stethoscope] { color: var(--accent-text); background: white; }
+#healthPage [data-icon=forward] { color: var(--accent-text); }
+.vet-provider { margin: 0 0 20px; font-size: 16px; color: var(--secondary); }
+.vet-provider strong { color: var(--accent-text); font-weight: 650; }
+.vet-offline { display: none; margin-bottom: 16px; color: #885127; }
+#syncStatusBar[data-phase=offline] ~ #vetHelpPage .vet-offline { display: block; }
+.vet-services { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.vet-services a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto 1fr;
+    gap: 22px 10px;
+    align-items: start;
+    padding: clamp(20px,2.2vw,30px);
+    border-radius: 22px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    box-shadow: var(--lift);
+    color: var(--ink);
+    text-decoration: none;
+}
+.vet-services a:hover, .vet-services a:focus-visible { border-color: #80ae9e; box-shadow: 0 6px 20px #2547380e; }
+.vet-services a:active { background: var(--canvas); }
+.vet-services a > :first-child { width: 54px; height: 54px; border-radius: 18px; }
+.vet-services a > :first-child .pc-icon { width: 28px; height: 28px; }
+.vet-services [data-icon=stethoscope] { background: var(--accent-soft); color: var(--accent-text); }
+.vet-services [data-icon=shield] { background: var(--blue-soft); color: var(--blue-ink); }
+.vet-services [data-icon=health] { background: #f7edd8; color: #905819; }
+.vet-services [data-icon=firstAid] { background: #f8e6e1; color: #a55343; }
+.vet-services a > :nth-child(2) { grid-column: 1/-1; }
+.vet-services [data-icon=external] { grid-area: 1/2; color: var(--secondary); }
+.vet-services strong { display: block; font-size: clamp(20px,1.6vw,24px); line-height: 1.2; letter-spacing: -.03em; font-weight: 620; }
+.vet-services small { display: block; max-width: 42ch; margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--secondary); }
+.vet-notice { display: flex; gap: 9px; margin: 20px 0; color: var(--secondary); font-size: 14px; line-height: 1.5; }
+.vet-notice .pc-icon { width: 17px; height: 17px; }
+.vet-notice [data-icon] { align-self: start; margin-top: 2px; }
+@media (max-width: 649px) {
+    .vet-provider { font-size: 14px; margin-bottom: 16px; }
+    .vet-services { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .vet-services a { padding: 17px 14px; grid-template: auto / auto 1fr auto; gap: 11px; border-radius: 18px; }
+    .vet-services a > :first-child { width: 42px; height: 42px; border-radius: 14px; }
+    .vet-services a > :first-child .pc-icon { width: 23px; height: 23px; }
+    .vet-services a > :nth-child(2), .vet-services [data-icon=external] { grid-area: auto; }
+    .vet-services [data-icon=external] .pc-icon { width: 18px; height: 18px; }
+    .vet-services strong { font-size: 17px; }
+    .vet-services small { font-size: 14px; margin-top: 5px; }
 }
 #shopsPage .shop-nearby {
     background: linear-gradient(110deg,#e6f0e9 45%,transparent),

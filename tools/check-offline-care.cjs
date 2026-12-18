@@ -121,6 +121,55 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--vethelp')){
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const section=page.locator('#vetHelpPage'),links=section.locator('a'),back=section.locator('.page-header button');
+    const urls=['televet','pet-insurance','test-checker','emergency-care-course'].map(path=>'https://petstory.ru/'+path+'/');
+    const requests=[];
+    await context.route('https://petstory.ru/**',route=>{
+      requests.push([route.request().url(),route.request().headers().referer]);
+      return route.fulfill({contentType:'text/html',body:'Petstory'});
+    });
+    for(const width of [1440,900,760,600,390,320]){
+      await page.setViewportSize({width,height:844});
+      if(width<760){
+        await page.locator('.care-nav-more').click();
+        await page.locator('#careMoreMenu [data-target="nav-vethelp"]').click();
+      }else await page.locator('.bottom-menu [data-pc-click="nav-vethelp"]').click();
+      await section.waitFor();
+      assert(await section.getByText('Ресурс предоставляется через Petstory.').isVisible());
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'layout at '+width);
+      assert.equal(await links.count(),4);
+      if(width===390){
+        for(const link of await links.all()){
+          const [tab]=await Promise.all([context.waitForEvent('page'),link.click()]);
+          await tab.waitForLoadState();
+          assert.equal(await tab.evaluate(()=>window.opener),null);
+          await tab.close();
+          assert(await section.isVisible());
+        }
+        assert.deepEqual(requests,urls.map(url=>[url,undefined]));
+      }
+      await back.click();
+      await page.locator('#homePage').waitFor();
+    }
+    await page.locator('.bottom-menu [data-pc-click="nav-health"]').click();
+    await page.locator('#healthPage [data-pc-click="nav-vethelp"]').click();
+    await back.click();
+    await page.locator('#healthPage').waitFor();
+    await page.locator('.bottom-menu [data-pc-click="nav-home"]').click();
+    await page.getByRole('button',{name:'Найти функцию',exact:true}).click();
+    await page.locator('#extrasFeatureQuery').fill('страховка');
+    await page.locator('#extrasFeatureQuery').press('Enter');
+    await section.waitFor();
+    await context.setOffline(true);
+    await section.locator('.vet-offline').waitFor();
+    await context.setOffline(false);
+    await section.locator('.vet-offline').waitFor({state:'hidden'});
+    assert.deepEqual(errors,[]);
+    console.log('PASS: Petstory links, no referrer or opener, mobile and desktop navigation, health return, search and offline notice.');
+    return;
+  }
   if(process.argv.includes('--family')){
     await require('./check-family.cjs')({page,context,profiles,uid,other,base,session,setAvailable:value=>{available=value;}});
     assert.deepEqual(errors,[]);return;

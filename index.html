@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=fcab1786f66b">
+    <link rel="stylesheet" href="app.bundle.css?v=e1a4e9e0bbd0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -361,6 +361,11 @@
         </div>
 
         <button class="primary-button" data-pc-click="health-add">＋ Добавить запись</button>
+        <button type="button" class="clinic-entry" data-pc-click="nav-vethelp">
+            <span class="clinic-entry-icon" data-icon="stethoscope"></span>
+            <span><strong>Ветпомощь</strong><small>Ветеринар онлайн и сервисы Petstory</small></span>
+            <span data-icon="forward"></span>
+        </button>
         <section class="health-passport">
             <div class="section-heading">
                 <h3>Медицинская карточка</h3>
@@ -692,6 +697,38 @@
         </div>
     </section>
 
+    <section class="page" id="vetHelpPage" style="display: none;" aria-labelledby="vetHelpTitle">
+        <div class="page-header">
+            <button type="button" data-pc-click="home" aria-label="Назад">←</button>
+            <h2 id="vetHelpTitle" tabindex="-1">Ветпомощь</h2>
+        </div>
+        <p class="vet-provider">Ресурс предоставляется через <strong>Petstory</strong>.</p>
+        <p class="vet-offline" role="status">Для перехода на Petstory нужен интернет.</p>
+        <div class="vet-services">
+            <a href="https://petstory.ru/televet/" target="_blank" rel="noopener noreferrer">
+                <span data-icon="stethoscope"></span>
+                <span><strong>Ветеринар онлайн</strong><small>Задайте вопрос врачу или обсудите результаты анализов.</small></span>
+                <span data-icon="external"></span>
+            </a>
+            <a href="https://petstory.ru/pet-insurance/" target="_blank" rel="noopener noreferrer">
+                <span data-icon="shield"></span>
+                <span><strong>Страховка</strong><small>Сравните условия страхования для кошек и собак.</small></span>
+                <span data-icon="external"></span>
+            </a>
+            <a href="https://petstory.ru/test-checker/" target="_blank" rel="noopener noreferrer">
+                <span data-icon="health"></span>
+                <span><strong>Диагностика по симптомам</strong><small>Ответьте на вопросы о самочувствии питомца. Тест не заменяет осмотр врача.</small></span>
+                <span data-icon="external"></span>
+            </a>
+            <a href="https://petstory.ru/emergency-care-course/" target="_blank" rel="noopener noreferrer">
+                <span data-icon="firstAid"></span>
+                <span><strong>Курс экстренной помощи</strong><small>Узнайте, как помочь питомцу до визита в клинику.</small></span>
+                <span data-icon="external"></span>
+            </a>
+        </div>
+        <p class="vet-notice"><span data-icon="lock"></span>Ссылки открываются на сайте Petstory. PetCare не передаёт записи питомца. Некоторые услуги платные.</p>
+    </section>
+
     <section class="page" id="shopsPage" style="display: none;" aria-labelledby="shopsTitle">
         <div class="page-header"><button type="button" data-pc-click="shops-back" aria-label="Назад">←</button><h2 id="shopsTitle" tabindex="-1">Магазины</h2></div>
         <section id="shopFoodPanel" class="shop-food" aria-labelledby="shopFoodTitle" hidden>
@@ -879,6 +916,7 @@
         <a href="#" data-pc-click="nav-pet"><span data-icon="pet"></span>Питомец</a>
         <a href="#" data-pc-click="nav-health"><span data-icon="health"></span>Здоровье</a>
         <a href="#" data-pc-click="nav-reminders"><span data-icon="reminders"></span>Напоминания</a>
+        <a href="#" data-pc-click="nav-vethelp"><span data-icon="stethoscope"></span>Ветпомощь</a>
         <a href="#" data-pc-click="nav-shops"><span data-icon="shops"></span>Магазины</a>
         <a href="#" data-pc-click="nav-stories"><span data-icon="photos"></span>Воспоминания</a>
         <a href="#" data-pc-click="nav-profile"><span data-icon="profile"></span>Профиль</a>
@@ -987,6 +1025,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=184f642a8b11"></script>
+<script src="app.bundle.js?v=f28b8b1c2814"></script>
 </body>
 </html>

@@ -124,6 +124,7 @@
         'navigation-more':()=>{
             dialog('<h2>Другие разделы</h2><div class="care-more-menu" id="careMoreMenu"></div>');
             for(const [label,target,hint,icon] of [
+                ['Ветпомощь','nav-vethelp','Ветеринар онлайн и другие сервисы Petstory','stethoscope'],
                 ['Воспоминания','nav-stories','Фото, видео и музыка','photos'],
                 ['Профиль','nav-profile','Семейный уход, данные и настройки','profile'],
                 ['PetCare ассистент','nav-assistant','Вопросы об уходе за питомцем','assistant']
@@ -134,7 +135,7 @@
             }
         },
         'navigation-open':(control,event)=>{
-            const open={'nav-stories':showStories,'nav-profile':showProfile,'nav-assistant':showAssistant}[control.dataset.target];
+            const open={'nav-vethelp':showVetHelp,'nav-stories':showStories,'nav-profile':showProfile,'nav-assistant':showAssistant}[control.dataset.target];
             closeDialog();
             if(open) return window.PetCareExperience.navigate(event,open);
         },
