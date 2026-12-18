@@ -6,7 +6,7 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PetCare</title>
-    <meta name="theme-color" content="#f5f7fc">
+    <meta name="theme-color" content="#fbf6ee">
     <meta name="description" content="Удобный помощник для здоровья и ежедневного ухода за питомцем.">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/petcare-192.png">
@@ -16,11 +16,11 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=1555773e76bf">
+    <link rel="stylesheet" href="app.bundle.css?v=a95f2fed4859">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="brandPaw" viewBox="0 0 52 50" fill="#295be7">
+    <symbol id="brandPaw" viewBox="0 0 52 50" fill="#c4522f">
         <g transform="rotate(-12 26 25)">
             <ellipse cx="9" cy="19" rx="5.6" ry="7.5" transform="rotate(-27 9 19)"/>
             <ellipse cx="20" cy="10" rx="5.7" ry="8" transform="rotate(-8 20 10)"/>
@@ -37,7 +37,7 @@
     <main id="homePage" class="page" style="display: none;">
 
         <header class="top-header">
-            <h1>Главная</h1>
+            <h1><span id="homeGreeting">Здравствуйте!</span><svg class="greeting-heart" aria-hidden="true" viewBox="0 0 36 34"><path d="M17 29C15 26 1 17 4 9C7 1 15 7 17 13C18 6 25 0 30 5C38 14 20 28 14 31"/></svg></h1>
             <div class="header-actions">
                 <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span data-icon="history"></span>История</button>
                 <button type="button" class="install-app-button" id="installAppButton" data-pc-click="install">Установить приложение</button>
@@ -49,7 +49,15 @@
                 <span class="sky-light"></span>
                 <svg viewBox="0 0 640 260" preserveAspectRatio="none">
                     <defs>
-                        <path id="pine" d="M0 0C-6 10-13 25-16 37L-9 36Q-18 49-21 62L-12 60Q-21 73-25 88H25Q21 73 12 60L21 62Q18 49 9 36L16 37C13 25 6 10 0 0Z"/>
+                        <g id="orchardTree">
+                            <path d="M-23 23C-24-9 18-11 20 18C47 45 12 71-12 61C-32 58-43 35-23 23Z"/>
+                            <path d="M0 86Q-4 60 0 24M-1 48Q9 45 14 34M-1 40Q-11 36-14 29" fill="none" stroke="#573e2e" stroke-opacity=".44" stroke-width="4" stroke-linecap="round"/>
+                        </g>
+                        <g id="daisy">
+                            <path d="M0 1Q0 14 4 22M2 14Q-9 13-9 7Q-3 6 2 14M2 16Q6 6 13 8Q10 15 2 16" stroke="#607337" fill="#607337" stroke-width="1.5"/>
+                            <path fill="#fffdf3" d="M0-2C-10-12 7-16 3-3C13-13 15 3 4 1C14 9 1 14 1 4C-4 16-14 4-4 2C-17 1-10-12 0-2"/>
+                            <circle r="3.6" fill="#edac42"/>
+                        </g>
                         <path id="twinkle" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8Z"/>
                     </defs>
                     <g class="sky-stars" fill="#fff">
@@ -65,16 +73,19 @@
                     </g>
                     <path fill="var(--ridge)" d="M0 178Q130 109 242 174T449 164T640 124V260H0Z"/>
                     <g fill="var(--grove)">
-                        <use href="#pine" transform="translate(386 130) scale(.66)"/>
-                        <use href="#pine" transform="translate(361 149) scale(.5)"/>
-                        <use href="#pine" transform="translate(638 83) scale(1.05)"/>
-                        <use href="#pine" transform="translate(606 119) scale(.76)"/>
+                        <use href="#orchardTree" transform="translate(390 123) scale(.73)"/>
+                        <use href="#orchardTree" transform="translate(362 147) scale(.48)"/>
+                        <use href="#orchardTree" transform="translate(638 82) scale(1.1)"/>
+                        <use href="#orchardTree" transform="translate(606 119) scale(.7)"/>
                         <path d="M0 225Q128 242 263 194T461 190Q560 201 640 155V260H0Z"/>
                     </g>
                     <path fill="var(--meadow)" d="M0 231Q110 207 232 234Q304 252 411 213Q515 177 640 212V260H0Z"/>
-                    <g fill="#fff" opacity=".8">
-                        <circle cx="328" cy="246" r="2.5"/><circle cx="350" cy="239" r="2"/>
-                        <circle cx="395" cy="244" r="3"/><circle cx="570" cy="218" r="2"/>
+                    <g class="meadow-flowers">
+                        <use href="#daisy" transform="translate(368 244) rotate(-23) scale(.76)"/>
+                        <use href="#daisy" transform="translate(388 232) rotate(12)"/>
+                        <use href="#daisy" transform="translate(419 248) rotate(-10) scale(.64)"/>
+                        <use href="#daisy" transform="translate(565 224) rotate(16) scale(.74)"/>
+                        <use href="#daisy" transform="translate(547 245) rotate(-6) scale(.5)"/>
                     </g>
                 </svg>
             </div>
@@ -122,6 +133,30 @@
                 <button type="button" class="home-reminders-link" data-pc-click="reminders">Все</button>
             </div>
             <div id="homeRemindersList" class="home-reminders-list" aria-live="polite"></div>
+            <template id="homeRemindersEmpty">
+                <div class="home-reminders-empty">
+                    <svg class="sleeping-cat" viewBox="0 0 142 70" aria-hidden="true">
+                        <ellipse cx="70" cy="61" rx="60" ry="6" fill="#e7d8bd"/>
+                        <g class="cat-nap">
+                            <path fill="#d87a45" d="M37 53C29 32 48 11 76 12C106 12 126 36 118 52C113 63 48 66 37 53Z"/>
+                            <path fill="#b8552c" d="M76 12Q76 18 70 27Q68 18 68 13M91 15Q90 21 84 26Q83 19 84 13M105 23Q100 30 94 32Q97 22 99 19"/>
+                            <path fill="#f3ac69" d="M16 42Q11 17 17 18L32 27Q42 24 48 27Q61 14 63 19L65 42C71 68 9 67 16 42Z"/>
+                            <path fill="#bf582d" d="M18 23L26 30L19 34ZM60 23L54 30L61 33ZM35 26L39 35L42 26Z"/>
+                            <path fill="#fff1cd" d="M21 53Q22 38 39 45Q55 39 58 54Q46 66 21 53Z"/>
+                            <g fill="none" stroke="#573727" stroke-linecap="round" stroke-width="2">
+                                <path d="M24 40q4 5 8 0m14 0q4 5 8 0M35 50q3 2 4-2q2 4 5 2"/>
+                                <path d="M23 47l-14-2m14 5L9 53m46-6l12-2m-11 5l12 2" stroke-width="1.25"/>
+                            </g>
+                            <path fill="#753f2e" d="M35 45q4-2 8 0l-4 4Z"/>
+                        </g>
+                        <path d="M116 41Q125 59 96 58H53" stroke="#ec9a52" stroke-width="12" stroke-linecap="round" fill="none"/>
+                        <path d="M63 58H53" stroke="#fff1cd" stroke-width="12" stroke-linecap="round"/>
+                        <path class="cat-heart" fill="#ce5a39" d="M36 17C15 9 29-3 34 8C40-3 49 9 36 17Z"/>
+                    </svg>
+                    <p>Напоминаний пока нет</p>
+                    <button type="button" class="home-reminders-add" data-pc-click="reminder-add">+ Добавить напоминание</button>
+                </div>
+            </template>
         </section>
         <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" data-icon="pin"></span><span><strong>Места для питомцев</strong><small>Клиники, площадки, вакцинация и другие места на карте</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
         <button type="button" class="clinic-entry" data-pc-click="guides-open"><span class="clinic-entry-icon" data-icon="book"></span><span><strong>Инструкции для владельца</strong><small>Питомец потерялся, нужна помощь или предстоит поездка</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
@@ -699,10 +734,8 @@
         <div class="auth-story">
             <div class="auth-brand"><svg class="petcare-mark" aria-hidden="true"><use href="#brandPaw"/></svg>PetCare</div>
             <div class="auth-art">
-                <img class="friends-photo" src="assets/petcare-friends.webp" alt="Щенок и котёнок" width="1122" height="1402" fetchpriority="high">
-                <h2>Всё о питомце<br><span>в одном месте</span></h2>
-                <svg class="art-heart" viewBox="0 0 98 88" aria-hidden="true"><path id="heartLine" d="M47 77C8 52 -2 23 14 15C29 8 44 31 45 34C50 13 72 -1 84 11C104 32 65 67 39 81"/></svg>
-                <svg class="art-rays" viewBox="0 0 72 62" aria-hidden="true"><path d="M38 31 18 10M24 49 5 45M58 22 56 4"/></svg>
+                <img class="friends-photo" src="assets/petcare-hug.webp" alt="Хозяйка обнимает собаку и кошку" width="1122" height="1402" fetchpriority="high">
+                <h2>Для тех, кого<br><span>мы любим</span></h2>
                 <div class="pet-scene auth-pet-scene" id="demoScene" data-pet-scene="demo" data-animal="🐶" role="group" aria-label="Объёмная модель питомца" hidden>
                     <span class="pet-scene-fallback" aria-hidden="true">🐶</span>
                     <button type="button" class="scene-rotate" data-pet-rotate data-icon="rotate" aria-label="Повернуть 3D-модель питомца"></button>
@@ -721,7 +754,7 @@
         <button type="button" class="install-app-button auth-install-button" id="authInstallAppButton" data-pc-click="install">Установить приложение</button>
         <div class="auth-card">
             <h1 id="authHeading">С возвращением!</h1>
-            <p class="auth-subtitle" id="authSubtitle">Войдите в свой аккаунт PetCare</p>
+            <p class="auth-subtitle" id="authSubtitle">Войдите, чтобы открыть дневник питомца.</p>
             <div class="auth-tabs" role="group" aria-label="Доступ к аккаунту">
                 <button type="button" id="loginTab" class="auth-tab active" aria-pressed="true" data-pc-click="auth-login">Вход</button>
                 <button type="button" id="registerTab" class="auth-tab" aria-pressed="false" data-pc-click="auth-register">Регистрация</button>
@@ -915,6 +948,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=b4ee82965270"></script>
+<script src="app.bundle.js?v=2ac704e2c4c0"></script>
 </body>
 </html>

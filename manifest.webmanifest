@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#f5f7fc",
+  "background_color": "#fbf6ee",
+  "theme_color": "#fbf6ee",
   "categories": ["lifestyle", "health"],
   "shortcuts": [
     { "name": "Напоминания", "url": "/?page=reminders", "icons": [{ "src": "/assets/petcare-192.png", "sizes": "192x192" }] }

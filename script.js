@@ -2128,17 +2128,7 @@ function renderHomeReminders() {
         });
 
     if (!reminders.length) {
-        const empty = document.createElement("div");
-        empty.className = "home-reminders-empty";
-        const message = document.createElement("p");
-        message.textContent = "Нет активных напоминаний";
-        const addButton = document.createElement("button");
-        addButton.type = "button";
-        addButton.className = "home-reminders-add";
-        addButton.textContent = "+ Добавить напоминание";
-        addButton.addEventListener("click", openReminderForm);
-        empty.append(message, addButton);
-        container.appendChild(empty);
+        container.appendChild(document.getElementById("homeRemindersEmpty").content.cloneNode(true));
         return;
     }
 
@@ -3782,7 +3772,7 @@ function setAuthMode(mode) {
     }
     const register = mode === "register";
     document.getElementById("authHeading").textContent = register ? "Создайте аккаунт" : "С возвращением!";
-    document.getElementById("authSubtitle").textContent = register ? "Укажите почту и придумайте пароль" : "Войдите в свой аккаунт PetCare";
+    document.getElementById("authSubtitle").textContent = register ? "Укажите почту и придумайте пароль." : "Войдите, чтобы открыть дневник питомца.";
     document.getElementById("authMessage").textContent = "";
     window.PetCareExperience.hidePasswords();
 }

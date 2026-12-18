@@ -72,10 +72,14 @@
         $('routinePushEnabled').disabled = Boolean(pushSave) || !activeUserId;
         $('routinePushMinutes').disabled = Boolean(pushSave) || !preference.enabled;
         $('routinePushControls').hidden = !preference.enabled;
-        $('routinePushHint').textContent = preference.enabled ? `Отдельный push за ${preference.minutes} минут до каждого времени. Выполненные дела пропускаются. На устройстве должны быть подключены push.` : 'Push ежедневных дел выключен для этого питомца. Обычные напоминания работают отдельно.';
+        $('routinePushHint').textContent = preference.enabled ? `Напомним за ${preference.minutes} мин до каждого дела, если оно ещё не отмечено. Для этого нужны push-уведомления на устройстве.` : 'Можно включить уведомления о ежедневных делах этого питомца. Остальные напоминания работают отдельно.';
         const focused = document.activeElement?.closest('[data-routine][data-task-id]');
         const restoreFocus = focused ? { action: focused.dataset.routine, id: focused.dataset.taskId, step: focused.dataset.step } : null;
-        $('routineProgressLabel').textContent = tasks.length ? (done === tasks.length ? 'Все дела сделаны. Вы отличная команда!' : total === tasks.length ? `${done} из ${tasks.length} дел выполнено` : `${checked} из ${total} отметок · ${done} из ${tasks.length} дел выполнено`) : 'Маленькие дела, большая забота';
+        let progress = `Выполнено ${done} из ${tasks.length}`;
+        if (!tasks.length) progress = 'Маленькие дела, большая забота';
+        else if (done === tasks.length) progress = 'Всё на сегодня сделано. Спасибо за заботу!';
+        else if (total !== tasks.length) progress = `Отметки ${checked} из ${total} · Дела ${done} из ${tasks.length}`;
+        $('routineProgressLabel').textContent = progress;
         $('routineProgress').max = Math.max(total, 1);
         $('routineProgress').value = checked;
         $('routineProgress').hidden = !tasks.length;

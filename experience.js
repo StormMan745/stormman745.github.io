@@ -56,7 +56,7 @@
         scene.hidden = !showDemo;
         document.getElementById('demoPicker').hidden = !showDemo;
         demoToggle.setAttribute('aria-expanded', String(showDemo));
-        demoToggle.replaceChildren(icon(showDemo ? 'photos' : 'cube'), showDemo ? 'К фото' : 'Питомцы в 3D');
+        demoToggle.replaceChildren(icon(showDemo ? 'photos' : 'cube'), showDemo ? 'К рисунку' : 'Питомцы в 3D');
     });
 
     const passwordFields = document.querySelectorAll('.auth-field input[type="password"]');
@@ -89,6 +89,7 @@
         if (fallback) fallback.textContent = pet?.animal || '🐾';
     }
     const welcome = document.querySelector('.studio-welcome');
+    const greetings = { morning: 'Доброе утро!', day: 'Добрый день!', dusk: 'Добрый вечер!', night: 'Доброй ночи!' };
     let skyTimer;
     function updateSky() {
         clearTimeout(skyTimer);
@@ -96,6 +97,7 @@
         const now = new Date();
         const hour = now.getHours();
         welcome.dataset.sky = hour < 5 || hour >= 21 ? 'night' : hour < 10 ? 'morning' : hour < 17 ? 'day' : 'dusk';
+        document.getElementById('homeGreeting').textContent = greetings[welcome.dataset.sky];
         const nextHour = new Date(now);
         nextHour.setHours(hour + 1, 0, 0, 0);
         skyTimer = setTimeout(updateSky, nextHour - now);
