@@ -76,8 +76,8 @@
         const focused = document.activeElement?.closest('[data-routine][data-task-id]');
         const restoreFocus = focused ? { action: focused.dataset.routine, id: focused.dataset.taskId, step: focused.dataset.step } : null;
         let progress = `Выполнено ${done} из ${tasks.length}`;
-        if (!tasks.length) progress = 'Маленькие дела, большая забота';
-        else if (done === tasks.length) progress = 'Всё на сегодня сделано. Спасибо за заботу!';
+        if (!tasks.length) progress = '';
+        else if (done === tasks.length) progress = 'Все дела на сегодня выполнены';
         else if (total !== tasks.length) progress = `Отметки ${checked} из ${total} · Дела ${done} из ${tasks.length}`;
         $('routineProgressLabel').textContent = progress;
         $('routineProgress').max = Math.max(total, 1);
@@ -128,7 +128,7 @@
         }
         if (!tasks.length) {
             const empty = node('div', undefined, 'routine-empty');
-            empty.append(node('span', '✦', 'routine-empty-mark'), node('strong', appData.pet?.isPlaceholder ? 'Начнём с вашего питомца' : 'Ритм дня выбираете вы'), node('p', appData.pet?.isPlaceholder ? 'Добавьте питомца, чтобы составить его ежедневный план.' : 'Добавьте кормление, прогулку или игру — всё, что важно для вашего любимца.'));
+            empty.append(node('strong', appData.pet?.isPlaceholder ? 'Начните с профиля питомца' : 'Пока нет ежедневных дел'), node('p', appData.pet?.isPlaceholder ? 'Затем можно будет настроить распорядок дня.' : 'Добавьте кормление, прогулку или время для игры.'));
             if (appData.pet?.isPlaceholder) { const add = control('Добавить питомца', 'pet', 'routine-add'); empty.append(add); }
             list.append(empty);
         }

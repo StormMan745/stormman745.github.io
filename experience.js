@@ -56,7 +56,6 @@
         scene.hidden = !showDemo;
         document.getElementById('demoPicker').hidden = !showDemo;
         demoToggle.setAttribute('aria-expanded', String(showDemo));
-        demoToggle.replaceChildren(icon(showDemo ? 'photos' : 'cube'), showDemo ? 'К рисунку' : 'Питомцы в 3D');
     });
 
     const passwordFields = document.querySelectorAll('.auth-field input[type="password"]');
