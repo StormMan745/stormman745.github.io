@@ -95,7 +95,9 @@
     const greetings = { morning: 'Доброе утро!', day: 'Добрый день!', dusk: 'Добрый вечер!', night: 'Доброй ночи!' };
     const covers = new Map([
         ['auto','Авто'], ['morning','Утро'], ['day','День'], ['dusk','Закат'],
-        ['night','Ночь'], ['peaks','Горы'], ['sea','Море'], ['photo','Своё фото']
+        ['night','Ночь'], ['peaks','Горы'], ['sea','Море'], ['photo','Своё фото'],
+        ['blossom','Сакура'], ['balloons','Полёт'], ['autumn','Осень'], ['winter','Зима'],
+        ['savanna','Саванна'], ['city','Город'], ['aurora','Сияние'], ['space','Космос']
     ]);
     const coverDialog = document.getElementById('coverDialog');
     const preview = coverDialog.querySelector('.cover-preview');
@@ -118,9 +120,20 @@
             focus:Number.isFinite(value.focus) ? Math.min(100, Math.max(0, value.focus)) : 50};
     }
 
+    // Each scene is defined once. The hero, preview and miniature reference the same artwork.
+    function setSky(container, scene) {
+        if (container.dataset.sky === scene) return;
+        container.dataset.sky = scene;
+        const artwork = document.getElementById('landscape-' + scene);
+        const layer = container.querySelector('.cover-art');
+        container.classList.toggle('illustrated-sky', !!artwork && scene !== 'peaks' && scene !== 'sea');
+        if (artwork) layer.setAttribute('href', '#' + artwork.id);
+        else layer.removeAttribute('href');
+    }
+
     function showBackground(container, cover) {
         const custom = cover.scene === 'photo';
-        container.dataset.sky = cover.scene === 'auto' ? (hasPet ? timeOfDay : 'friends') : cover.scene;
+        setSky(container, cover.scene === 'auto' ? (hasPet ? timeOfDay : 'friends') : cover.scene);
         const image = container.querySelector('.cover-photo');
         image.hidden = !custom;
         if (custom) {
@@ -194,7 +207,6 @@
             const option = document.createElement('button');
             option.type = 'button';
             option.dataset.cover = scene;
-            option.dataset.sky = scene === 'auto' ? 'morning' : scene;
             const thumb = document.createElement('span');
             thumb.className = 'cover-thumb';
             thumb.append(scenery.cloneNode(true));
@@ -206,6 +218,7 @@
             }
             if (scene === 'photo') thumb.append(icon('photos'));
             option.append(thumb, name, icon('check'));
+            setSky(option, scene === 'auto' ? 'morning' : scene);
             option.addEventListener('click', () => chooseCover(scene));
             choices.append(option);
         }
@@ -222,6 +235,8 @@
         setScene(preview.querySelector('.pet-scene'), appData.pet);
         coverDialog.showModal();
         previewCover();
+        const selected = choices.querySelector('[aria-pressed=true]');
+        choices.scrollTop = selected.offsetTop - choices.offsetTop - (choices.clientHeight - selected.offsetHeight) / 2;
         coverDialog.scrollTop = 0;
     }
     function currentDraft(edit) {

@@ -183,11 +183,22 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const save=async()=>{await modal.locator('#coverSave').click();await modal.waitFor({state:'hidden'});};
     const original=await home.getAttribute('data-sky'),greeting=await page.locator('#homeGreeting').textContent();
     await open();
-    assert.equal(await modal.locator('[data-cover]').count(),8);
+    const artwork=['sea','peaks','blossom','balloons','autumn','winter','savanna','city','aurora','space'];
+    assert.equal(await modal.locator('[data-cover]').count(),artwork.length+6);
     await modal.locator('[data-pet-scene=cover] canvas').waitFor();
-    for (const scene of ['morning','day','dusk','night','sea','peaks']) {
+    for (const [width,height] of [[320,568],[375,667],[1180,720],[1440,900],[390,844]]) {
+      await page.setViewportSize({width,height});
+      assert(await modal.locator('#coverChoices').evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),'Cover grid at '+width);
+    }
+    for (const scene of ['morning','day','dusk','night',...artwork,'day']) {
       await choose(scene);
       assert.equal(await modal.locator('.cover-preview').getAttribute('data-sky'),scene);
+      for (const target of ['.cover-preview','[data-cover="'+scene+'"]']) {
+        const layer=modal.locator(target+' .cover-art');
+        assert.equal(await layer.getAttribute('href'),artwork.includes(scene)?'#landscape-'+scene:null);
+        assert.equal(await modal.locator(target+' .cover-park').isHidden(),artwork.includes(scene));
+        if(artwork.includes(scene))assert(await layer.evaluate(el=>el.getBBox().width>0));
+      }
       assert.equal(await home.getAttribute('data-sky'),original);
     }
     await page.keyboard.press('Escape');
@@ -216,6 +227,10 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert(await home.locator('.hero-pet-scene').isHidden());
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
     available=false;await context.setOffline(true);
+    await open();await choose('aurora');await save();
+    await page.reload();await home.waitFor();
+    assert.equal(await home.locator('.cover-art').getAttribute('href'),'#landscape-aurora');
+    assert(await home.locator('.cover-art').evaluate(el=>el.getBBox().width>0));
     await open();
     const file=modal.locator('#coverFile');
     await file.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('bad image')});
