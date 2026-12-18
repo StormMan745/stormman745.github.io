@@ -1,13 +1,14 @@
-const CACHE_NAME = "petcare-shell-d37a194b031a4a7b";
+const CACHE_NAME = "petcare-shell-5aabb3e8a0c1a2ac";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=9dcf6ced5e5c",
+    "/app.bundle.js?v=0b901019eeb5",
     "/app.bundle.css?v=b980c92f1dc3",
     "/memories.bundle.js",
     "/vet.html",
     "/vet.js",
     "/vet.css",
     "/assets/vendor/supabase/supabase-2.118.0.min.js",
+    "/assets/vendor/three/three.runtime.min.js?v=20261218-companions",
     "/document-print.html",
     "/document-print.bundle.js",
     "/document-print.css",

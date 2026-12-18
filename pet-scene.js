@@ -1,6 +1,6 @@
 // Classic script so animated pets also work when opening index.html directly.
 (() => {
-const rendererUrl = new URL('./assets/vendor/three/three.runtime.min.js?v=20261104-daily-care', document.currentScript.src).href;
+const rendererUrl = new URL('./assets/vendor/three/three.runtime.min.js?v=20261218-companions', document.currentScript.src).href;
 let rendererPromise;
 function loadRenderer() {
     if (window.PetCareThree) return Promise.resolve(window.PetCareThree);
@@ -36,7 +36,7 @@ async function createEngine() {
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.type = T.PCFShadowMap;
     renderer.domElement.className = 'pet-scene-canvas';
     renderer.domElement.setAttribute('aria-hidden', 'true');
     const scene = new T.Scene();
@@ -61,7 +61,7 @@ async function createEngine() {
     const modelRoot = new T.Group();
     scene.add(modelRoot);
     const materials = new Map();
-    const geometry = new T.SphereGeometry(1, 32, 24);
+    const geometry = new T.SphereGeometry(1, 22, 16);
     const mat = color => {
         if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.48, metalness: 0.02 }));
         return materials.get(color);
@@ -77,7 +77,6 @@ async function createEngine() {
     };
     const ball = (parent, color, x, y, z, sx, sy = sx, sz = sx) => mesh(parent, geometry, color, x, y, z, sx, sy, sz);
     const curve = (parent, color, points, radius) => mesh(parent, new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 24, radius, 10, false), color, 0, 0, 0);
-    const cone = (parent, color, x, y, z, radius, height, depth = 1) => mesh(parent, new T.ConeGeometry(radius, height, 4, 1), color, x, y, z, 1, 1, depth);
     const pedestal = mesh(scene, new T.CylinderGeometry(1.06, 1.08, 0.16, 64), 0xd8dfcb, 0, -0.13, 0);
     const rimBase = mesh(scene, new T.CylinderGeometry(1.07, 1.09, 0.065, 64), 0x8ca78e, 0, -0.235, 0);
     pedestal.castShadow = rimBase.castShadow = false;
@@ -88,7 +87,6 @@ async function createEngine() {
     scene.add(floor);
     let pet;
     let tail;
-    let earGroup;
     let companion;
     const eye = (parent, x, y, z, scale = 1) => {
         ball(parent, 0x292c2c, x, y, z, 0.065 * scale, 0.09 * scale, 0.047 * scale);
@@ -101,11 +99,6 @@ async function createEngine() {
         curve(head, 0x624a40, [[0, -0.12, 0.618], [0, -0.21, 0.621], [-0.07, -0.235, 0.606]], 0.012);
         curve(head, 0x624a40, [[0, -0.21, 0.621], [0.07, -0.235, 0.606]], 0.012);
     };
-    const collar = (parent, y, radius = 0.32, color = 0x387e6a) => {
-        const ring = mesh(parent, new T.TorusGeometry(radius, 0.065, 12, 48), color, 0, y, 0);
-        ring.rotation.x = Math.PI / 2;
-        ball(parent, 0xe8bf72, 0, y - 0.105, radius + 0.055, 0.07, 0.09, 0.035);
-    };
     // Wag around the attachment inside the body, not around the model origin.
     const tailJoint = (parent, x, y, z) => {
         const joint = new T.Group();
@@ -114,118 +107,452 @@ async function createEngine() {
         parent.add(joint);
         return joint;
     };
-    const roundedTail = (parent, color, points, radius) => {
-        const [rootX, rootY, rootZ] = points[0];
-        const joint = tailJoint(parent, rootX, rootY, rootZ);
-        const localPoints = points.map(([x, y, z]) => [x - rootX, y - rootY, z - rootZ]);
-        curve(joint, color, localPoints, radius);
-        // TubeGeometry has open ends. Rounded caps keep the tip and root closed.
-        ball(joint, color, 0, 0, 0, radius);
-        ball(joint, color, ...localPoints[localPoints.length - 1], radius);
-        return joint;
-    };
-
-    // Dog and cat have their own silhouettes and a small reusable animation rig.
-    function buildCompanion(kind) {
-        const cat = kind === 'cat';
-        const fur = cat ? 0xa8b6c5 : 0xe8ad66;
-        const accent = cat ? 0x6f839b : 0xa86e47;
-        const ivory = 0xffefd7, blush = 0xe5ada6;
-        const soft = (item, roughness = .72) => {
-            const key = `companion:${item.material.color.getHex()}:${roughness}`;
-            if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({ color:item.material.color, roughness, metalness:0 }));
-            item.material = materials.get(key);
-            return item;
-        };
-        const pebble = (...args) => soft(ball(...args));
-        const profile = new T.CatmullRomCurve3([
-            [0,.055,0],[.24,.07,0],[.38,.17,0],[.43,.38,0],[.38,.68,0],[.29,.96,0],[.23,1.08,0],[0,1.12,0]
-        ].map(p=>new T.Vector3(...p)));
-        const body = soft(mesh(pet,new T.LatheGeometry(profile.getPoints(32).map(p=>new T.Vector2(Math.max(0,p.x),p.y)),40),fur,0,0,-.04,cat?.9:1,1,.86));
-        pebble(pet,ivory,0,.57,.255,cat?.225:.275,.385,.105);
-        for(const side of [-1,1]) {
-            pebble(pet,fur,side*.34,.205,-.055,.235,.245,.29);
-            const leg=pebble(pet,fur,side*.225,.39,.24,cat?.12:.145,.31,.15);
-            leg.rotation.z=side*-.035;
-            pebble(pet,ivory,side*.225,.10,.39,cat?.145:.17,.13,.205);
-            for(const offset of [-.045,.045]) curve(pet,cat?0xc2c3b8:0xd3b78e,[[side*.225+offset,.085,.575],[side*.225+offset,.12,.566],[side*.225+offset,.15,.542]],.007);
-        }
-        const head=new T.Group();head.position.set(0,cat?1.43:1.45,.045);pet.add(head);
-        const skull=new T.SphereGeometry(1,40,28);
-        const position=skull.attributes.position;
-        for(let i=0;i<position.count;i++) {const y=position.getY(i);position.setX(i,position.getX(i)*(1+.075*Math.exp(-(((y+.22)/.42)**2))));}
-        skull.computeVertexNormals();
-        soft(mesh(head,skull,fur,0,0,0,cat?.565:.58,cat?.49:.53,.49));
-        const eyes=[],ears=[];
-        for(const side of [-1,1]) {
-            const gaze=new T.Group();gaze.position.set(side*.235,.065,.423);gaze.rotation.y=side*.20;head.add(gaze);eyes.push(gaze);
-            soft(ball(gaze,0xfff8e8,0,0,0,.091,.107,.039),.36);
-            soft(ball(gaze,cat?0x6d9c7a:0x785032,.006,.002,.025,.074,.093,.025),.22);
-            soft(ball(gaze,0x25302c,.010,.005,.046,cat?.027:.045,.072,.013),.18);
-            ball(gaze,0xffffff,-.022,.038,.059,.021,.023,.008);
-            ball(gaze,0xfff1c9,.030,-.028,.059,.009,.010,.005);
-            const ear=new T.Group();ear.position.set(side*(cat?.38:.46),cat?.32:.25,cat?-.015:-.025);head.add(ear);
-            ear.rotation.z=side*(cat?-.16:.19);ears.push({joint:ear,rest:ear.rotation.z,side});
-            if(cat) {
-                const shape=new T.Shape();shape.moveTo(-.18,0);shape.quadraticCurveTo(-.13,.22,-.018,.405);shape.quadraticCurveTo(0,.43,.024,.4);shape.quadraticCurveTo(.15,.20,.18,0);shape.quadraticCurveTo(0,-.07,-.18,0);
-                const earShape=new T.ExtrudeGeometry(shape,{depth:.11,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035,curveSegments:12});
-                soft(mesh(ear,earShape,fur,0,0,-.07));
-                soft(mesh(ear,earShape,blush,0,.035,.065,.61,.70,.28));
-                for(const height of [-.11,-.18,-.25]) curve(head,0x6f7f8c,[[side*.29,height,.49],[side*.49,height-.015,.50],[side*.68,height+.035,.43]],.0065);
-            } else {
-                const lobe=pebble(ear,accent,side*.025,-.22,.015,.185,.37,.16);lobe.rotation.z=side*.11;
-                pebble(ear,0xc99573,side*.032,-.24,.151,.095,.23,.027);
-                curve(head,0xf3c58b,[[side*.15,.235,.427],[side*.23,.25,.415],[side*.31,.23,.386]],.027);
+    // A closed grid of rings. Neighboring rings share their vertices, including
+    // the seam, so both the coat and the moving tongue have smooth normals.
+    function rings(rows, sides, reverse = false) {
+        const surface = new T.BufferGeometry();
+        const indices = [];
+        for (let i = 0; i < rows; i++) {
+            for (let j = 0; j < sides; j++) {
+                const a = i * sides + j, b = i * sides + (j + 1) % sides;
+                indices.push(a, b, a + sides, b, b + sides, a + sides);
             }
-            pebble(head,blush,side*.37,-.145,.397,.064,.031,.015);
         }
-        if(cat) {
-            pebble(head,ivory,-.125,-.135,.455,.18,.125,.115);
-            pebble(head,ivory,.125,-.135,.455,.18,.125,.115);
-            soft(ball(head,0xd28e87,0,-.075,.568,.066,.045,.038),.4);
-            curve(head,0x6c6764,[[0,-.11,.577],[0,-.17,.579]],.009);
-            for(const side of [-1,1]) curve(head,0x6c6764,[[0,-.17,.579],[side*.065,-.202,.564],[side*.117,-.168,.548]],.009);
-            for(const side of [-1,1]) for(const [x,y] of [[.18,-.115],[.22,-.16]]) pebble(head,0xb0aaa0,side*x,y,.554,.012,.010,.006);
-            for(let i=-1;i<=1;i++){curve(head,accent,[[i*.13,.39,.277],[i*.105,.32,.363],[i*.09,.255,.411]],.022);pebble(head,accent,i*.13,.39,.277,.022);pebble(head,accent,i*.09,.255,.411,.022);}
-            collar(pet,1.025,.275,0x65988a);
-        } else {
-            // A recessed open mouth, lifted corners and a visible tongue read as a smile.
-            soft(ball(head,0x573b32,0,-.235,.49,.225,.155,.067),.65);
-            pebble(head,ivory,0,-.33,.44,.23,.085,.10);
-            pebble(head,ivory,-.135,-.115,.464,.205,.135,.145);
-            pebble(head,ivory,.135,-.115,.464,.205,.135,.145);
-            soft(ball(head,0x3b302c,0,-.055,.605,.103,.07,.058),.28);
-            ball(head,0x8d7660,-.025,-.034,.652,.024,.008,.004);
-            for(const side of [-1,1]) curve(head,0x684432,[[side*.13,-.245,.556],[side*.22,-.205,.548],[side*.27,-.15,.515]],.011);
-            // A soft, rounded tongue grows out of the mouth and curls towards its tip.
-            const tongueShape = new T.Shape();
-            tongueShape.moveTo(-.066,0);
-            tongueShape.bezierCurveTo(-.080,-.035,-.094,-.095,-.080,-.148);
-            tongueShape.bezierCurveTo(-.067,-.197,.067,-.197,.080,-.148);
-            tongueShape.bezierCurveTo(.094,-.095,.080,-.035,.066,0);
-            tongueShape.quadraticCurveTo(0,.016,-.066,0);
-            const tongueGeometry = new T.ExtrudeGeometry(tongueShape,{depth:.024,bevelEnabled:true,bevelSize:.014,bevelThickness:.012,bevelSegments:4,steps:1,curveSegments:16});
-            const tongueVertices = tongueGeometry.attributes.position;
-            const curl = y => .044*Math.sin(Math.min(1,Math.max(0,-y/.20))*Math.PI*.8);
-            for(let i=0;i<tongueVertices.count;i++) tongueVertices.setZ(i,tongueVertices.getZ(i)+curl(tongueVertices.getY(i)));
-            tongueGeometry.computeVertexNormals();
-            const tongue = new T.Group();tongue.position.set(.022,-.211,.546);tongue.rotation.z=-.07;head.add(tongue);
-            soft(mesh(tongue,tongueGeometry,0xec8b9d,0,0,0),.46);
-            curve(tongue,0xcf758a,[[-.001,-.035,.037+curl(-.035)],[0,-.08,.037+curl(-.08)],[.001,-.124,.037+curl(-.124)]],.003);
-            soft(ball(tongue,0xf5b0bc,-.037,-.132,.038+curl(-.132),.018,.025,.003),.48);
-            collar(pet,1.025,.275,0x337e70);
+        surface.setIndex(reverse ? indices.reverse() : indices);
+        for (const name of ['position', 'color']) {
+            surface.setAttribute(name, new T.Float32BufferAttribute(new Float32Array((rows + 1) * sides * 3), 3));
         }
-        const tailPoints=cat?[[-.20,.40,-.22],[-.58,.48,-.36],[-.79,.85,-.32],[-.79,1.18,-.13],[-.65,1.27,.01]]:[[-.17,.46,-.23],[-.53,.64,-.36],[-.75,.86,-.30],[-.82,1.06,-.15]];
-        const origin=tailPoints[0];tail=tailJoint(pet,...origin);
-        const path=new T.CatmullRomCurve3(tailPoints.map(p=>new T.Vector3(...p.map((n,i)=>n-origin[i]))));
-        const radius=cat?.105:.13,segments=40,radial=12;
-        const tube=new T.TubeGeometry(path,segments,radius,radial,false),vertices=tube.attributes.position;
-        for(let i=0;i<=segments;i++){const center=path.getPointAt(i/segments),taper=1-.45*i/segments;for(let j=0;j<=radial;j++){const n=i*(radial+1)+j;vertices.setXYZ(n,center.x+(vertices.getX(n)-center.x)*taper,center.y+(vertices.getY(n)-center.y)*taper,center.z+(vertices.getZ(n)-center.z)*taper);}}
-        tube.computeVertexNormals();soft(mesh(tail,tube,fur,0,0,0));pebble(tail,fur,0,0,0,radius);
-        const tip=path.getPoint(1);pebble(tail,fur,tip.x,tip.y,tip.z,radius*.55);
-        if(cat)for(const t of [.65,.78,.91]){const p=path.getPointAt(t),stripe=pebble(tail,accent,p.x,p.y,p.z,radius*(1-.45*t)*1.015,.026,radius*(1-.45*t)*1.015);stripe.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),path.getTangentAt(t));}
-        companion={cat,head,body,eyes,ears};
+        return surface;
     }
+
+    const clamp = t => Math.max(0, Math.min(1, t));
+    const falloff = t => Math.exp(-t*t);
+    const group = (parent, x, y, z) => {
+        const node = new T.Group();
+        node.position.set(x, y, z);
+        parent.add(node);
+        return node;
+    };
+    function painted(parent, shape, roughness = .88) {
+        const key = 'paint:' + roughness;
+        if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({vertexColors:true, roughness}));
+        const item = new T.Mesh(shape, materials.get(key));
+        item.castShadow = item.receiveShadow = true;
+        parent.add(item);
+        return item;
+    }
+
+    // Cross sections run from the bottom up: height, width and depth radii,
+    // forward offset, lateral offset. Interpolate the profile between sections.
+    function sculpt(parent, sections, color, paint, sides = 32, steps = 3, roughness = .88) {
+        const rows = (sections.length - 1) * steps;
+        const surface = rings(rows, sides);
+        const { position, color: tint } = surface.attributes;
+        const base = new T.Color(color), shade = new T.Color(), vertex = new T.Vector3();
+        const section = (i, k) => sections[Math.max(0, Math.min(i, sections.length - 1))][k] || 0;
+        for (let i = 0; i <= rows; i++) {
+            const index = Math.floor(i / steps), t = i / steps - index;
+            function sample(k) {
+                const a = section(index - 1, k), b = section(index, k);
+                const c = section(index + 1, k), d = section(index + 2, k);
+                return b + .5*t*((c-a) + t*((2*a-5*b+4*c-d) + t*(3*b-3*c+d-a)));
+            }
+            const y = sample(0), w = Math.max(.0001, sample(1)), h = Math.max(.0001, sample(2));
+            const z = sample(3), x = sample(4);
+            for (let j = 0; j < sides; j++) {
+                const a = 2*Math.PI*j/sides, u = Math.sin(a), v = Math.cos(a);
+                vertex.set(x + u*w, y, z + v*h);
+                shade.copy(base);
+                if (paint) paint(vertex, shade, u, v);
+                position.setXYZ(i*sides+j, vertex.x, vertex.y, vertex.z);
+                tint.setXYZ(i*sides+j, shade.r, shade.g, shade.b);
+            }
+        }
+        surface.computeVertexNormals();
+        return painted(parent, surface, roughness);
+    }
+
+    // Short, tapered guard hairs. All strands of a part share one draw call.
+    function coat(item, length, spread = 1) {
+        const {position, normal, color} = item.geometry.attributes;
+        const points = [], normals = [], colors = [];
+        let seed = 1341;
+        const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
+        for (let i = 0; i < position.count; i++) {
+            const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+            const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
+            const size = length * (.45 + .65*random());
+            const dx = (random() - .5)*size, dy = (random() - .5)*size;
+            const tx = nz * size * .29, tz = -nx * size * .29;
+            const red = color.getX(i), green = color.getY(i), blue = color.getZ(i);
+            const value = .79 + .36*random();
+            points.push(x+dx+tx, y+dy, z+tz, x+dx-tx, y+dy, z-tz,
+                x+dx+size*(nx*.55+x*spread), y+dy+size*(ny*.45-.83), z+size*(nz*.51-.15));
+            for (let j = 0; j < 3; j++) {
+                normals.push(nx, ny, nz);
+                const k = j === 2 ? value*1.14 : value;
+                colors.push(red*k, green*k, blue*k);
+            }
+        }
+        const shell = new T.BufferGeometry();
+        shell.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+        shell.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+        shell.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+        const hair = painted(item, shell);
+        hair.castShadow = false;
+    }
+
+    // The tongue is a flexible volume. A section's upper surface follows
+    // the curve normal, so the central groove also bends over the lower lip.
+    function makeTongue(parent, cat) {
+        const rows = 24, sides = 24;
+        const surface = rings(rows, sides, true);
+        const {position, color} = surface.attributes;
+        const root = new T.Color(0x701626), tip = new T.Color(cat ? 0xf98e91 : 0xe9667a);
+        const tongue = painted(parent, surface, .34);
+        const cross = Array.from({length:sides}, (_, j) => {
+            const angle = j * 2*Math.PI/sides;
+            const u = Math.sin(angle), v = Math.cos(angle);
+            return {u, v, groove:falloff(u/.15)*Math.max(0,v)};
+        });
+        for (let i = 0; i <= rows; i++) {
+            const t = i / rows;
+            for (let j = 0; j < sides; j++) {
+                const {v, groove} = cross[j];
+                const shade = root.clone().lerp(tip, Math.sin(t*Math.PI*.5))
+                    .multiplyScalar(1 + .13*v - .32*groove*Math.sin(t*Math.PI));
+                color.setXYZ(i*sides+j, shade.r, shade.g, shade.b);
+            }
+        }
+        tongue.frustumCulled = false;
+        return (time, phase, lick) => {
+            tongue.visible = !cat || lick > .01;
+            if (!tongue.visible) return;
+            for (let i = 0; i <= rows; i++) {
+                const t = i / rows, bend = t*t;
+                const wave = Math.sin(phase - t*.92);
+                const round = Math.sqrt(1 - clamp((t-.72)/.28)**2);
+                const width = (cat ? .053 : .091) * (1 + .12*Math.sin(t*Math.PI)) * round;
+                const depth = (cat ? .017 : .031) * (1-.32*t) * round;
+                let x, y, z, angle;
+                if (cat) {
+                    x = .049 * lick * bend;
+                    y = -.238 + .181 * lick * bend;
+                    z = .475 + .132 * Math.sqrt(lick) * Math.sin(t*1.89);
+                    angle = t*2.15;
+                } else {
+                    x = bend*(.024 + .019*Math.sin(time*2.8) + .008*wave);
+                    y = -.253 - .015*t - (.196+.036*wave)*bend + .010*wave;
+                    z = .44 + (.345+.016*wave)*Math.sin(t*1.58) - .027*bend*bend;
+                    angle = -.07 - 1.68*Math.pow(t,1.42) + .12*bend*wave;
+                }
+                const cos = Math.cos(angle), sin = Math.sin(angle);
+                for (let j = 0; j < sides; j++) {
+                    const {u, v, groove} = cross[j];
+                    const h = depth*(v - .29*groove*Math.sin(t*Math.PI) + .21*u*u);
+                    position.setXYZ(i*sides+j, x + width*u, y + h*cos, z - h*sin);
+                }
+            }
+            position.needsUpdate = true;
+            surface.computeVertexNormals();
+        };
+    }
+
+    function buildCompanion(kind) {
+        const cat = kind === 'cat', puppy = kind === 'puppy';
+        const fur = cat ? 0x908780 : puppy ? 0xe9a656 : 0xd2833b;
+        const cream = new T.Color(cat ? 0xfff6e8 : 0xffe6bc);
+        const dark = new T.Color(cat ? 0x342f30 : 0x813e1a);
+        const light = new T.Color(cat ? 0xd7c9b2 : 0xffcd86);
+        const eyes = [], ears = [];
+        const headHeight = cat ? 1.455 : 1.539;
+        const sides = [-1, 1];
+        const body = sculpt(pet, [
+            [-.05,0,0,-.17],[-.016,.31,.36,-.17],[.13,.425,.485,-.16],
+            [.35,.46,.54,-.14],[.62,.414,.48,-.076],[.83,.394,.407,.013],
+            [1.01,.333,.33,.063],[1.22,.303,.30,.109],[1.36,0,0,.137]
+        ], fur, (p, shade, u, v) => {
+            const wave = Math.sin(17*p.y + 3*v + 2*Math.sin(5*v));
+            if (cat) shade.lerp(dark, .83*clamp((wave-.1)*2)*clamp(1-v));
+            else shade.lerp(dark, clamp(-v)*.37);
+            const bib = .90 - .13*falloff((p.y-.71)/.27) + .038*Math.sin(19*u + wave);
+            shade.lerp(cream, clamp((v-bib+.23)*6) * clamp(6*(p.y-.13)));
+            shade.multiplyScalar(.95 - .37*falloff((p.y-.94)/.158) - .31*falloff((p.y-.13)/.13));
+        }, 54, 4);
+        body.scale.x = cat ? .85 : 1;
+        coat(body, .024);
+        for (const side of sides) {
+            const leg = group(pet, side*(cat ? .155 : .213), 0, .314);
+            leg.scale.x = cat ? .78 : 1;
+            const thigh = sculpt(pet, [
+                [-.047,0,0,-.132],[-.023,.155,.235,-.114],[.082,.238,.322,-.106],
+                [.25,.252,.32,-.082],[.433,.205,.25,-.073],[.56,.102,.136,-.087],[.59,0,0,-.09]
+            ], fur, (p, shade, u, v) => {
+                if (cat) shade.lerp(dark, .68*clamp(Math.sin(p.y*27+v*1.6)*2));
+                else shade.lerp(light, .36*clamp(v));
+                shade.multiplyScalar(.84-.29*clamp(-u*side)+.17*clamp(p.y*3));
+            });
+            thigh.position.x = side * (cat ? .283 : .36);
+            if (cat) thigh.scale.x = .86;
+            coat(thigh, .018);
+            const shin = sculpt(leg, [
+                [.028,0,0],[.09,.135,.137,.005],[.246,.123,.123],
+                [.51,.14,.164,-.031],[.74,.17,.185,-.092],[.896,.115,.119,-.145],[.925,0,0,-.15]
+            ], fur, (p, shade, u, v) => {
+                if (cat) shade.lerp(dark, .64*clamp(1.7*Math.sin(p.y*35 + v)));
+                shade.lerp(cream, clamp((.38-p.y+.035*u)*7) * (cat ? 1 : .63));
+                p.x += side*(p.y-.3)*.06;
+                shade.multiplyScalar(1-.55*clamp((p.y-.68)*5)-.18*clamp(-v));
+            }, 24, 4);
+            coat(shin, .018);
+            for (const front of [true,false]) {
+                const foot = sculpt(leg, [
+                    [-.05,0,0,.117],[-.04,.151,.185,.127],[.028,.187,.213,.113],
+                    [.105,.158,.17,.09],[.15,.12,.128,.043],[.168,0,0,.028]
+                ], cat ? 0xfff5e6 : 0xf6c887, (p, shade, u, v) => {
+                    const toes = falloff((Math.abs(u)-.32)/.069)*clamp(v);
+                    p.z -= .023*toes;
+                    p.y -= .012*toes;
+                    shade.multiplyScalar(.94-.32*toes+.09*v);
+                }, 40);
+                if (!front) {
+                    foot.position.set(side*(cat ? .33 : .234), 0, -.201);
+                    foot.scale.set(.92,.94,.87);
+                    foot.rotation.y = side*.22;
+                }
+            }
+        }
+
+        // The band sits around the narrower base of the neck.
+        const band = group(pet, 0, .974, .061);
+        band.scale.x = cat ? .85 : 1;
+        const collarColor = cat ? 0xb34231 : 0x135e55;
+        sculpt(band,[[-.058,.362,.364],[-.047,.375,.374],[.037,.36,.359],[.047,.343,.337]],collarColor);
+        const tag = group(band, 0, -.135, .382);
+        tag.rotation.x = -.108;
+        ball(tag, 0xd79532, 0, 0, 0, .084, .088, .023);
+        ball(tag, 0xffce65, 0, 0, .015, .07, .074, .015);
+        mesh(tag, new T.TorusGeometry(.026,.008,8,18), 0xb77925, 0, .085, -.009);
+        const head = group(pet, 0, headHeight, .171);
+        head.scale.setScalar(puppy ? 1.15 : cat ? 1.086 : 1.064);
+        const eyeX = cat ? .207 : .215;
+        const skull = sculpt(head, cat ? [
+            [-.394,0,0,.11],[-.356,.209,.204,.095],[-.249,.407,.362,.033],
+            [-.126,.511,.425,0],[.044,.49,.439,-.012],[.237,.419,.377,-.039],
+            [.373,.263,.26,-.054],[.428,.127,.123,-.058],[.442,0,0,-.057]
+        ] : [
+            [-.422,0,0,.041],[-.361,.215,.247,.043],[-.239,.361,.365,.037],
+            [-.104,.458,.439,.018],[.053,.476,.455,0],[.188,.455,.442,-.022],
+            [.336,.392,.381,-.045],[.445,.259,.256,-.064],[.495,.125,.129,-.061],[.51,0,0,-.059]
+        ], fur, (p, shade, u, v) => {
+            const x = Math.abs(p.x), y = p.y;
+            const socket = falloff((x-eyeX)/.116)*falloff((y-.042)/.105)*clamp(v*2);
+            const brow = falloff((x-eyeX)/.137)*falloff((y-.164+.042*u*u)/.062)*clamp(v*2);
+            p.z += .035*brow - .015*socket;
+            if (cat) {
+                const stripe = Math.cos(16*u+3.1*u*Math.sin(13*y)+.49*Math.sin(21*y));
+                const crown = clamp((y-.157)*13 + .65*Math.cos(20*u))*clamp(1.13-1.42*Math.abs(u));
+                const cheeks = clamp((x-.27)*9) * clamp(6*(.14-y)) * clamp(1+v);
+                const bars = Math.cos(46*y + 7*Math.abs(u));
+                shade.lerp(dark, .98*Math.max(clamp((stripe-.14)*2.1)*crown, clamp(bars*1.65)*cheeks));
+                shade.lerp(cream, clamp(v*2)*clamp(1.25-4.9*x - 3.2*y));
+                shade.lerp(light, .88*brow);
+            } else {
+                shade.lerp(light, .65*brow+.73*falloff(x/.092)*clamp(2*v)*clamp(.65-y*2.1));
+                shade.lerp(cream, clamp((-y-.028)*3.9)*clamp(v*1.8));
+            }
+            shade.lerp(dark, .89*socket);
+            shade.multiplyScalar(1 - .41*clamp((-y-.235)*6) - .24*clamp((x-.32)*8));
+        }, 80, 5);
+        coat(skull, cat ? .021 : .016, 1.4);
+
+        const innerEar = new T.Color(0xd98881);
+        for (const side of sides) {
+            const eye = group(head, side*eyeX, cat ? .031 : .059, cat ? .348 : .363);
+
+            eye.rotation.y = side*.385;
+            eye.rotation.z = side*(cat ? .155 : .034);
+            if (!cat) eye.scale.setScalar(.85);
+            const liner = 0x21181a;
+            ball(eye, liner, 0, .002, 0, .112, .104, .055);
+            ball(eye, cat ? 0x59866b : 0x764421, 0, -.006, .014, .099, .093, .05);
+            ball(eye, cat ? 0xb9cc73 : 0xc07d3b, 0, -.024, .023, .087, .069, .042);
+            const pupil = group(eye, 0, .006, .034);
+            eyes.push({eye, pupil});
+            ball(pupil, 0x100d0e, 0, 0, 0, cat ? .059 : .076, .081, .045);
+            const gleam = ball(pupil, 0xffffff, -.026, .035, .043, .020, .022, .007);
+            gleam.castShadow = gleam.receiveShadow = false;
+            ball(pupil, 0xfff9df, .033, -.031, .042, .008);
+            const ear = group(head, side*(cat ? .308 : .386), cat ? .205 : .247, -.059);
+            ears.push({ear, side});
+            const shape = cat ? [
+                [-.104,0,0],[-.045,.203,.15],[.054,.211,.157,.003],
+                [.193,.148,.098,.005,.056],[.342,.078,.054,.013,.124],
+                [.414,.031,.023,.004,.157],[.427,0,0,.001,.169]
+            ] : [
+                [-.61,0,0,.025,.136],[-.575,.073,.117,.037,.141],
+                [-.49,.112,.188,.052,.164],[-.342,.122,.221,.042,.192],
+                [-.097,.140,.211,.018,.172],[.065,.139,.166,-.007,.106],
+                [.119,.089,.118,-.012,.024],[.137,0,0,-.013,.002]
+            ];
+            const flap = sculpt(ear, shape, cat ? 0x71665e : 0xb76227, (p, shade, u, v) => {
+                if (cat) {
+                    const cup = clamp((v-.32)*2.5)*clamp((.386-p.y)*9)*clamp(8*p.y+.45);
+                    p.z -= .127*cup*v;
+                    shade.lerp(light, .79*clamp(v*1.3));
+                    shade.lerp(innerEar, clamp(cup*1.44));
+                    shade.lerp(dark, clamp((p.y-.318)*8));
+                } else {
+                    p.x -= .042*falloff((v-.45)/.29)*clamp(u*3);
+                    shade.lerp(dark, .39*clamp(.24-p.y) + .47*clamp(-u));
+                    shade.lerp(light, .23*clamp((p.y+.22)*3));
+                }
+            }, 36, 4);
+            flap.scale.x = side;
+            coat(flap,.016);
+        }
+
+        const snout = group(head, 0, 0, 0);
+        const jaw = group(head, 0, -.17, .211);
+        if (cat) {
+            ball(jaw, 0xf8ebd9, 0, -.093, .196, .172, .093, .104);
+            ball(jaw, 0x462928, 0, -.04, .274, .085, .029, .028);
+            sculpt(snout, [
+                [-.256,0,0,.433],[-.224,.156,.086,.438],[-.168,.238,.115,.427],
+                [-.098,.213,.115,.411],[-.017,.11,.073,.386],[.127,0,0,.335]
+            ], 0xfff7e9, (p, shade, u, v) => {
+                p.z -= .022*falloff(u/.2)*clamp(v);
+                shade.lerp(light, clamp((p.y+.139)*6));
+            }, 48);
+            for (const side of sides) {
+                curve(snout, 0x775039, [[0,-.122,.527],[0,-.188,.532],[side*.068,-.217,.528],[side*.126,-.202,.511]],.007);
+                for (let i = -1; i <= 1; i++) {
+                    const h = -.162 + .033*i;
+                    curve(snout, 0xf5ebd6, [[side*(.139+.016*i),h,.498],[side*.33,h+.025*i,.543],[side*.537,h+.052*i-.01,.505],[side*.688,h+.08*i-.06,.444]],.0042).castShadow = false;
+                }
+            }
+        } else {
+            // The smile recedes into the cheeks. The jaw pivots at the rear
+            // of the muzzle and supports the tongue at its point of emergence.
+            sculpt(jaw,[
+                [-.267,0,0,.217],[-.245,.138,.152,.19],[-.192,.197,.191,.192],
+                [-.159,.17,.19,.175],[-.116,.151,.164,.149],[-.09,0,0,.17]
+            ], 0xffdeb0, (p, shade, u) => {
+                p.y += .042*u*u;
+                p.z -= .028*u*u;
+                shade.multiplyScalar(.77);
+            });
+            sculpt(jaw,[
+                [-.192,0,0,.201],[-.167,.148,.176,.242],[-.124,.172,.181,.235],
+                [-.038,.208,.213,.228],[.014,.236,.127,.186],[.046,0,0,.158]
+            ], 0x401920, (p, shade, u, v) => {
+                p.y += .059*u*u;
+                p.z -= .036*u*u;
+                shade.multiplyScalar(.62+clamp(-6*p.y)*.65);
+            });
+            sculpt(snout, [
+                [-.262,0,0,.523],[-.239,.153,.127,.526],[-.202,.239,.181,.506],
+                [-.127,.263,.211,.482],[-.054,.211,.219,.463],[.022,.135,.173,.421],
+                [.102,.108,.103,.38],[.17,0,0,.339]
+            ], 0xf5c180, (p, shade, u, v) => {
+                p.z -= .015*falloff(u/.17)*clamp(v);
+                p.y += .03*falloff(u/.22)*clamp(-p.y*6);
+                p.y += .042*u*u*clamp(-p.y*7);
+                p.z -= .026*Math.pow(u,4);
+                shade.lerp(light, clamp((p.y+.144)*6.5));
+                shade.lerp(dark, .42*clamp((-p.y-.199)*24)*clamp(1.1-v));
+            }, 56, 4);
+            curve(snout, 0x573025, [[0,-.113,.678],[0,-.171,.674],[0,-.21,.646],[0,-.236,.586]],.009);
+            for (const side of sides) {
+                curve(snout, 0x452224, [[side*.11,-.236,.596],[side*.182,-.211,.573],[side*.235,-.173,.55],[side*.254,-.162,.491]],.011);
+                for (const [x,y,z] of [[.105,-.161,.669],[.157,-.139,.648],[.15,-.178,.631]]) {
+                    ball(snout,0xb67945,side*x,y,z,.009);
+                }
+            }
+        }
+        const nose = group(snout, 0, cat ? -.095 : -.066, cat ? .526 : .688);
+        if (cat) nose.scale.set(.52,.49,.5);
+        sculpt(nose, [
+            [-.077,0,0,.014],[-.059,.052,.05,.016],[-.016,.106,.073,.013],
+            [.03,.12,.074],[.065,.089,.055,-.005],[.076,0,0,-.013]
+        ], cat ? 0xc76c68 : 0x241d1c, (p, shade, u, v) => {
+            const nostril = falloff((Math.abs(u)-.63)/.21)*falloff(p.y/.027)*clamp(v*3);
+            p.z -= .024*nostril;
+            shade.multiplyScalar(1-.94*nostril+clamp(p.y*18)*.37);
+        }, 40, 4, .39);
+        for (const side of sides) {
+            const pit = ball(nose, cat ? 0x863934 : 0x100b0b, side*.066, -.006, .059, .027, .019, .011);
+            pit.rotation.z = side*.41;
+            pit.rotation.y = side*.55;
+        }
+        const tongue = makeTongue(head, cat);
+
+        const path = new T.CatmullRomCurve3((cat ? [
+            [0,0,0],[.31,-.038,-.18],[.556,.154,-.148],[.671,.547,.031],[.62,.782,.088],[.48,.813,.137]
+        ] : [
+            [0,0,0],[.284,.029,-.215],[.56,.183,-.205],[.745,.458,-.079],[.782,.702,.068]
+        ]).map(p => new T.Vector3(...p)));
+        tail = tailJoint(pet, .142, .258, -.399);
+        const steps = 52, radial = 14;
+        const tube = new T.TubeGeometry(path, steps, 1, radial);
+        const coords = tube.attributes.position;
+        const tint = new T.Float32BufferAttribute(new Float32Array(coords.count*3), 3);
+        tube.setAttribute('color',tint);
+        const color = new T.Color();
+        for (let i = 0; i <= steps; i++) {
+            const t = i/steps, center = path.getPointAt(t);
+            const radius = (cat ? .105-.032*t : .104+.035*Math.sin(t*Math.PI)-.062*t) *
+                Math.sqrt(1-clamp((t-.916)/.084)**2);
+            color.set(fur);
+            if (cat) color.lerp(dark, Math.max(clamp((t-.886)*33),clamp(2*Math.cos(t*38))*.91));
+            else color.lerp(cream, clamp((t-.37)*1.6));
+            for (let j = 0; j <= radial; j++) {
+                const n = i*(radial+1)+j;
+                coords.setXYZ(n, center.x+(coords.getX(n)-center.x)*radius,
+                    center.y+(coords.getY(n)-center.y)*radius, center.z+(coords.getZ(n)-center.z)*radius);
+                tint.setXYZ(n,color.r,color.g,color.b);
+            }
+        }
+        tube.computeVertexNormals();
+        coat(painted(tail, tube), cat ? .017 : .029, .17);
+
+        // Independent, overlapping gestures keep breathing, looking around and
+        // blinking on different rhythms. No geometry is allocated while moving.
+        const pulse = (t, start, duration) => Math.sin(Math.PI*clamp((t-start)/duration))**2;
+        companion = time => {
+            const t = time/1000;
+            const breath = Math.sin(t*(cat ? 2.24 : 2.71));
+            const phase = t*9.1 + .83*Math.sin(t*1.85);
+            const pant = Math.sin(phase);
+            const lick = cat ? pulse(t%8.6, 2.1, .77) : 0;
+            const listen = cat ? pulse(t%10.5, 1, 2.41) - .67*pulse(t%10.5, 5.2, 2.3)
+                : pulse(t%10.5, 3.2, 2.81) - .61*pulse(t%10.5, 7.31, 2.75);
+            const blink = Math.max(pulse(t%8.6, cat ? 2.23 : 1.62, cat ? .46 : .22),
+                pulse(t%8.6, 6.35, cat ? .38 : .24), .73*pulse(t%8.6, 6.72, .19));
+            body.scale.y = 1+.013*breath;
+            body.scale.z = 1+.019*breath;
+            head.position.y = headHeight + .014*breath + (cat ? 0 : .005*pant);
+            head.rotation.set(-.101+.02*breath-.058*listen-.084*lick,
+                .251+.095*Math.sin(t*.92)+.14*listen, (cat ? .042 : -.042)+.036*Math.sin(t*1.28)-.153*listen);
+            for (const {eye, pupil} of eyes) {
+                eye.scale.y = (cat ? 1 : .85)*(1-.96*blink);
+                eye.position.y = (cat ? .031 : .059) - blink*.015;
+                pupil.position.x = .006*Math.sin(t*1.86) + .008*listen;
+                pupil.visible = blink < .82;
+            }
+            for (const {ear, side} of ears) {
+                const twitch = pulse(t%5.9, side > 0 ? 1.2 : 4.7, .39);
+                ear.rotation.z = side*(cat ? -.059-.191*twitch : .04+.093*twitch+.022*pant);
+                ear.rotation.y = side*(cat ? .33+.26*twitch : -.038+.04*breath);
+                ear.rotation.x = cat ? .09*twitch : .039*Math.sin(phase-.65)+.037*listen;
+            }
+            jaw.rotation.x = cat ? .076*lick : .053 - .048*pant;
+            tongue(t, phase, lick);
+            tail.rotation.y = cat ? .23*Math.sin(t*1.42) : .42*Math.sin(t*6.92+.86*breath);
+            tail.rotation.z = cat ? .042*Math.sin(t*2.35) : .083*Math.sin(t*6.92-.43);
+        };
+    }
+
 
     function buildAnimal(kind) {
         if (pet) {
@@ -234,16 +561,16 @@ async function createEngine() {
         }
         pet = new T.Group();
         modelRoot.add(pet);
-        tail = earGroup = companion = null;
-        camera.zoom = kind==='dog'||kind==='cat' ? 1.13 : 1.05;
+        tail = companion = null;
+        const domestic = ['dog','puppy','cat'].includes(kind);
+        camera.zoom = domestic ? 1.10 : 1.05;
         camera.updateProjectionMatrix();
         const cream = 0xffe6bd, pink = 0xe9a39d;
-        if (kind==='dog'||kind==='cat') {
+        if (domestic) {
             buildCompanion(kind);
-        } else if (['puppy', 'rabbit', 'hamster'].includes(kind)) {
-            const cat = kind === 'cat', rabbit = kind === 'rabbit', hamster = kind === 'hamster', puppy = kind === 'puppy';
-            const fur = cat ? 0xdb9370 : rabbit ? 0xf4ece0 : hamster ? 0xdca262 : 0xe7b171;
-            const dark = cat ? 0xab6950 : 0x9a6445;
+        } else if (['rabbit','hamster'].includes(kind)) {
+            const rabbit = kind === 'rabbit', hamster = kind === 'hamster';
+            const fur = rabbit ? 0xf4ece0 : 0xdca262;
             const head = new T.Group();
             head.position.set(0, hamster ? 1.1 : 1.48, 0.08);
             head.rotation.z = -0.07;
@@ -256,17 +583,10 @@ async function createEngine() {
                 for (let toe = -1; toe <= 1; toe++) ball(pet, cream, side * 0.23 + toe * 0.055, 0.08, 0.445, 0.035, 0.034, 0.043);
             }
             ball(head, fur, 0, 0, 0, hamster ? 0.61 : 0.59, hamster ? 0.48 : 0.53, 0.51);
-            if (puppy) head.scale.setScalar(1.12);
             for (const side of [-1, 1]) {
-                eye(head, side * 0.22, 0.04, 0.465, puppy ? 1.12 : 1);
+                eye(head, side * 0.22, 0.04, 0.465);
                 ball(head, pink, side * 0.36, -0.14, 0.407, 0.075, 0.04, 0.025);
-                if (cat) {
-                    const outer = cone(head, fur, side * 0.4, 0.49, -0.015, 0.25, 0.53, 0.65);
-                    outer.rotation.z = side * -0.22;
-                    const inner = cone(head, pink, side * 0.4, 0.51, 0.09, 0.16, 0.31, 0.24);
-                    inner.rotation.z = side * -0.22;
-                    for (const y of [-0.11, -0.20]) curve(head, 0x8f614a, [[side * 0.28, y, 0.52], [side * 0.5, y - 0.02, 0.51], [side * 0.68, y + 0.03, 0.47]], 0.009);
-                } else if (rabbit) {
+                if (rabbit) {
                     const ear = new T.Group(); ear.position.set(side * 0.26, 0.53, -0.06); ear.rotation.z = side * -0.18; head.add(ear);
                     ball(ear, fur, 0, 0.30, 0, 0.16, 0.48, 0.12);
                     ball(ear, pink, 0, 0.31, 0.095, 0.085, 0.34, 0.04);
@@ -274,28 +594,14 @@ async function createEngine() {
                     ball(head, fur, side * 0.43, 0.35, -0.06, 0.19, 0.21, 0.12);
                     ball(head, pink, side * 0.43, 0.36, 0.04, 0.115, 0.13, 0.04);
                     ball(head, cream, side * 0.31, -0.17, 0.34, 0.23, 0.18, 0.18);
-                } else {
-                    const ear = ball(head, dark, side * 0.52, -0.055, -0.055, 0.19, puppy ? 0.39 : 0.43, 0.24);
-                    ear.rotation.z = side * 0.23;
-                    ball(head, fur, side * 0.22, 0.22, 0.45, 0.11, 0.04, 0.03);
                 }
             }
-            muzzle(head, cream, cat || rabbit || hamster ? 0xbb7f76 : 0x392f2c, hamster ? 0.9 : 1);
-            if (kind === 'dog' || puppy) ball(head, 0xdc8b91, 0.07, -0.27, 0.57, 0.075, 0.09, 0.045);
-            if (cat) {
-                for (let i = -1; i <= 1; i++) { const stripe = ball(head, dark, i * 0.13, 0.32, 0.381, 0.035, 0.12, 0.022); stripe.rotation.z = i * -0.25; }
-                tail = roundedTail(pet, fur, [[-0.18, 0.38, -0.25], [-0.64, 0.34, -0.33], [-0.83, 0.78, -0.26], [-0.74, 1.10, -0.20]], 0.11);
-                collar(pet, 1.04, 0.31, 0x899cb4);
-            } else if (rabbit || hamster) {
-                ball(pet, cream, 0.23, 0.39, -0.34, 0.19);
-                if (hamster) {
-                    ball(pet, fur, -0.21, 0.6, 0.43, 0.13, 0.16, 0.12);
-                    ball(pet, fur, 0.21, 0.6, 0.43, 0.13, 0.16, 0.12);
-                    ball(pet, 0xb68b51, 0, 0.57, 0.51, 0.15, 0.18, 0.1);
-                }
-            } else {
-                tail = roundedTail(pet, fur, [[-0.16, 0.44, -0.25], [-0.56, 0.61, -0.42], [-0.69, 0.94, -0.35]], 0.12);
-                collar(pet, 1.01);
+            muzzle(head, cream, 0xbb7f76, hamster ? 0.9 : 1);
+            ball(pet, cream, 0.23, 0.39, -0.34, 0.19);
+            if (hamster) {
+                ball(pet, fur, -0.21, 0.6, 0.43, 0.13, 0.16, 0.12);
+                ball(pet, fur, 0.21, 0.6, 0.43, 0.13, 0.16, 0.12);
+                ball(pet, 0xb68b51, 0, 0.57, 0.51, 0.15, 0.18, 0.1);
             }
             if (rabbit) pet.scale.setScalar(0.87);
             if (hamster) pet.scale.setScalar(1.10);
@@ -367,20 +673,10 @@ async function createEngine() {
     function draw(time = 0, snap = false) {
         const gentle = reducedMotion.matches;
         modelRoot.rotation.y += ((rotation + tilt - 0.1) - modelRoot.rotation.y) * (snap ? 1 : 0.10);
-        if (pet) pet.rotation.z = gentle ? 0 : Math.sin(time * 0.0008) * 0.014;
-        if (tail) tail.rotation.y = gentle ? 0 : Math.sin(time * 0.0022) * 0.14;
-        if(companion) {
-            const {cat,head,body,eyes,ears}=companion;
-            const seconds=gentle?0:time/1000;
-            head.rotation.z=cat?.035:0;
-            head.rotation.z+=gentle?0:Math.sin(seconds*(cat?.72:1.25))*(cat?.045:.055);
-            head.rotation.y=gentle?0:Math.sin(seconds*.62)*.055;
-            head.rotation.x=gentle?0:Math.sin(seconds*1.2)*.025;
-            body.scale.y=1+(gentle?0:Math.sin(seconds*2.3)*.007);
-            const phase=seconds%(cat?5.2:4.3),blink=!gentle&&phase>3.6&&phase<3.85?Math.sin((phase-3.6)/.25*Math.PI):0;
-            eyes.forEach(eye=>{eye.scale.y=1-blink*.94;});
-            ears.forEach(({joint,rest,side})=>{joint.rotation.z=rest+(gentle?0:Math.sin(seconds*(cat?1.2:2.2)+side*.8)*(cat?.018:.045));});
-            tail.rotation.y=gentle?0:Math.sin(seconds*(cat?1.4:7.2))*(cat?.17:.38);
+        if (companion) companion(gentle ? 0 : time);
+        else {
+            if (pet) pet.rotation.z = gentle ? 0 : Math.sin(time * 0.0008) * 0.014;
+            if (tail) tail.rotation.y = gentle ? 0 : Math.sin(time * 0.0022) * 0.14;
         }
         renderer.render(scene, camera);
     }
