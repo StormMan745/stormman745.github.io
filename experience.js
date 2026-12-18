@@ -89,23 +89,227 @@
     }
     const welcome = document.querySelector('.studio-welcome');
     const greetings = { morning: 'Доброе утро!', day: 'Добрый день!', dusk: 'Добрый вечер!', night: 'Доброй ночи!' };
+    const covers = new Map([
+        ['auto','Авто'], ['morning','Утро'], ['day','День'], ['dusk','Закат'],
+        ['night','Ночь'], ['peaks','Горы'], ['sea','Море'], ['photo','Своё фото']
+    ]);
+    const coverDialog = document.getElementById('coverDialog');
+    const preview = coverDialog.querySelector('.cover-preview');
+    const scenery = welcome.querySelector('.pet-landscape').cloneNode(true);
+    preview.prepend(scenery.cloneNode(true));
+    const choices = document.getElementById('coverChoices');
+    const file = document.getElementById('coverFile');
+    const model = document.getElementById('coverModel');
+    const focus = document.getElementById('coverFocus');
+    const hint = document.getElementById('coverHint');
+    const save = document.getElementById('coverSave');
+    let activeCover = { scene: 'auto' }, draft, hasPet = false, timeOfDay;
+
+    function readCover(value) {
+        if (!covers.has(value?.scene)) return {scene:'auto'};
+        if (value.scene !== 'photo') return {scene:value.scene, model:value.model !== false};
+        const photo = value.photo;
+        if (typeof photo !== 'string' || photo.length > 524288 || !photo.startsWith('data:image/jpeg;base64,')) return {scene:'auto'};
+        return {scene:'photo', photo, model:value.model === true,
+            focus:Number.isFinite(value.focus) ? Math.min(100, Math.max(0, value.focus)) : 50};
+    }
+
+    function showBackground(container, cover) {
+        const custom = cover.scene === 'photo';
+        container.dataset.sky = cover.scene === 'auto' ? (hasPet ? timeOfDay : 'friends') : cover.scene;
+        const image = container.querySelector('.cover-photo');
+        image.hidden = !custom;
+        if (custom) {
+            if (image.getAttribute('src') !== cover.photo) image.src = cover.photo;
+            image.style.objectPosition = cover.focus + '% ' + cover.focus + '%';
+        } else image.removeAttribute('src');
+    }
+
+    function showCover(cover) {
+        activeCover = readCover(cover);
+        showBackground(welcome, activeCover);
+        welcome.querySelector('.hero-pet-scene').hidden = !hasPet || activeCover.model === false;
+    }
+
     let skyTimer;
     function updateSky() {
         clearTimeout(skyTimer);
         if (document.hidden || !welcome) return;
         const now = new Date();
         const hour = now.getHours();
-        welcome.dataset.sky = hour < 5 || hour >= 21 ? 'night' : hour < 10 ? 'morning' : hour < 17 ? 'day' : 'dusk';
-        document.getElementById('homeGreeting').textContent = greetings[welcome.dataset.sky];
+        timeOfDay = hour < 5 || hour >= 21 ? 'night' : hour < 10 ? 'morning' : hour < 17 ? 'day' : 'dusk';
+        document.getElementById('homeGreeting').textContent = greetings[timeOfDay];
+        if (activeCover.scene === 'auto') showBackground(welcome, activeCover);
+        if (draft && coverDialog.open) previewCover();
         const nextHour = new Date(now);
         nextHour.setHours(hour + 1, 0, 0, 0);
         skyTimer = setTimeout(updateSky, nextHour - now);
     }
     updateSky();
     document.addEventListener('visibilitychange', updateSky);
+
+    function coverHint(text, error = false) {
+        hint.classList.toggle('cover-error', error);
+        hint.textContent = text;
+    }
+    function previewCover() {
+        const photo = draft.scene === 'photo';
+        showBackground(preview, draft);
+        preview.querySelector('.pet-scene').hidden = !hasPet || !model.checked;
+        coverDialog.querySelector('.cover-photo-tools').hidden = !photo;
+        for (const option of choices.children) {
+            const scene = option.dataset.cover;
+            option.setAttribute('aria-pressed', String(scene === draft.scene));
+            if (scene === 'photo') {
+                option.classList.toggle('has-image', !!draft.photo);
+                showBackground(option, draft.photo ? {...draft, scene} : {scene:'day'});
+            }
+        }
+        if (!save.disabled) coverHint(photo ? 'Фото сохранится в аккаунте, пока выбрано заставкой.'
+            : draft.scene === 'auto' ? 'Фон меняется в течение дня.' : 'Одна заставка для всех ваших питомцев.');
+    }
+
+    function chooseCover(scene) {
+        if (scene === 'photo' && !draft.photo) return file.click();
+        // Keep the user's switch position when comparing photos with landscapes.
+        if (scene !== draft.scene && (scene === 'photo' || draft.scene === 'photo')) {
+            if (scene === 'photo') {
+                draft.landscapeModel = model.checked;
+                model.checked = draft.photoModel ?? false;
+            } else {
+                draft.photoModel = model.checked;
+                model.checked = draft.landscapeModel ?? true;
+            }
+        }
+        draft.scene = scene;
+        previewCover();
+    }
+
+    function buildChoices() {
+        for (const [scene, name] of covers) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.dataset.cover = scene;
+            option.dataset.sky = scene === 'auto' ? 'morning' : scene;
+            const thumb = document.createElement('span');
+            thumb.className = 'cover-thumb';
+            thumb.append(scenery.cloneNode(true));
+            if (scene === 'auto') {
+                const night = document.createElement('span');
+                night.dataset.sky = 'night';
+                night.append(scenery.cloneNode(true));
+                thumb.append(night);
+            }
+            if (scene === 'photo') thumb.append(icon('photos'));
+            option.append(thumb, name, icon('check'));
+            option.addEventListener('click', () => chooseCover(scene));
+            choices.append(option);
+        }
+    }
+
+    function openCover() {
+        if (!activeUserId || coverDialog.open) return;
+        if (!choices.children.length) buildChoices();
+        draft = {...activeCover, uid:activeUserId, petId:getActivePetKey()};
+        model.checked = activeCover.model !== false;
+        model.parentElement.hidden = !hasPet;
+        focus.value = draft.focus ?? 50;
+        document.getElementById('coverPetName').textContent = document.getElementById('homePetName').textContent;
+        setScene(preview.querySelector('.pet-scene'), appData.pet);
+        coverDialog.showModal();
+        previewCover();
+        coverDialog.scrollTop = 0;
+    }
+    function currentDraft(edit) {
+        return edit && edit === draft && coverDialog.open && edit.uid === activeUserId && edit.petId === getActivePetKey();
+    }
+    function coverBusy(busy, saving = false) {
+        save.disabled = busy;
+        save.textContent = saving ? 'Сохранение…' : 'Сохранить';
+        choices.inert = busy;
+        document.getElementById('coverReplace').disabled = busy;
+        model.disabled = focus.disabled = busy;
+        document.getElementById('coverCancel').disabled = saving;
+        coverDialog.querySelector('.cover-close').disabled = saving;
+    }
+    document.getElementById('coverOpen').addEventListener('click', openCover);
+    document.getElementById('coverReplace').addEventListener('click', () => file.click());
+    model.addEventListener('change', previewCover);
+    focus.addEventListener('input', () => {
+        draft.focus = focus.valueAsNumber;
+        previewCover();
+    });
+    file.addEventListener('change', async () => {
+        const image = file.files[0], edit = draft;
+        file.value = '';
+        if (!image || !currentDraft(edit)) return;
+        if (!/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(image.type) || image.size > 10 * 1024 * 1024) {
+            return coverHint('Выберите фотографию до 10 МБ в формате JPG, PNG, WebP, HEIC или AVIF.', true);
+        }
+        coverBusy(true);
+        coverHint('Подготавливаем фото…');
+        try {
+            let photo = await compressPetPhoto(image, 1200, .8);
+            if (photo.length > 524288) photo = await compressPetPhoto(image, 850, .7);
+            if (!currentDraft(edit)) return;
+            if (readCover({scene:'photo', photo}).scene !== 'photo') throw new Error('invalid_cover');
+            Object.assign(edit, {photo, focus:50});
+            focus.value = 50;
+            coverBusy(false);
+            chooseCover('photo');
+        } catch {
+            if (!currentDraft(edit)) return;
+            coverBusy(false);
+            coverHint('Не удалось открыть фотографию. Попробуйте JPG или PNG.', true);
+        }
+    });
+    save.addEventListener('click', async () => {
+        const edit = draft;
+        if (!currentDraft(edit) || save.disabled) return;
+        const previous = appData.preferences?.homeCover;
+        const selected = readCover({...edit, model:model.checked});
+        coverBusy(true, true);
+        appData.preferences = {...appData.preferences, homeCover:selected};
+        try {
+            // Offline saves are queued locally and can return false without failing.
+            await saveData();
+            if (!currentDraft(edit)) return;
+            showCover(appData.preferences?.homeCover);
+            coverDialog.close();
+        } catch {
+            if (activeUserId === edit.uid && appData.preferences?.homeCover === selected) {
+                appData.preferences.homeCover = previous;
+            }
+            if (!currentDraft(edit)) return;
+            coverBusy(false);
+            coverHint('Не удалось сохранить заставку. Проверьте свободное место и повторите попытку.', true);
+        }
+    });
+    coverDialog.addEventListener('cancel', event => {
+        if (document.getElementById('coverCancel').disabled) event.preventDefault();
+    });
+    for (const button of coverDialog.querySelectorAll('#coverCancel,.cover-close')) {
+        button.addEventListener('click', () => coverDialog.close());
+    }
+    coverDialog.addEventListener('close', () => {
+        if (coverDialog.open) return;
+        draft = null;
+        coverBusy(false);
+        preview.querySelector('.pet-scene').hidden = true;
+        preview.querySelector('strong').textContent = '';
+        coverDialog.querySelectorAll('.cover-photo').forEach(image => image.removeAttribute('src'));
+    });
+    window.addEventListener('petcare:account-reset', () => {
+        coverDialog.close();
+        hasPet = false;
+        showCover(null);
+    });
+
     function updatePet(pet) {
-        const hasPet = pet && !pet.isPlaceholder;
-        document.querySelectorAll('[data-pet-scene="profile"]').forEach(element => { element.hidden = !hasPet; setScene(element, pet); });
+        hasPet = !!pet && !pet.isPlaceholder;
+        if (coverDialog.open && !currentDraft(draft)) coverDialog.close();
+        setScene(welcome.querySelector('.hero-pet-scene'), pet);
+        showCover(appData.preferences?.homeCover);
         const title = document.getElementById('welcomeTitle');
         title.textContent = hasPet ? 'Мой питомец' : 'Знакомство с PetCare';
         document.getElementById('homePetPhoto').hidden = !hasPet || !pet.photoData;

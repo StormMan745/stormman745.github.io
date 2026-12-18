@@ -95,6 +95,78 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--covers')){
+    page.setDefaultTimeout(7500);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const home=page.locator('.studio-welcome'),modal=page.locator('#coverDialog');
+    const open=()=>page.locator('#coverOpen').click();
+    const choose=name=>modal.locator('[data-cover="'+name+'"]').click();
+    const save=async()=>{await modal.locator('#coverSave').click();await modal.waitFor({state:'hidden'});};
+    const original=await home.getAttribute('data-sky'),greeting=await page.locator('#homeGreeting').textContent();
+    await open();
+    assert.equal(await modal.locator('[data-cover]').count(),8);
+    await modal.locator('[data-pet-scene=cover] canvas').waitFor();
+    for (const scene of ['morning','day','dusk','night','sea','peaks']) {
+      await choose(scene);
+      assert.equal(await modal.locator('.cover-preview').getAttribute('data-sky'),scene);
+      assert.equal(await home.getAttribute('data-sky'),original);
+    }
+    await page.keyboard.press('Escape');
+    await home.locator('canvas').waitFor();
+    assert.equal(await home.getAttribute('data-sky'),original);
+    await page.locator('#homePage [data-kind=features]').click();
+    await page.locator('#extrasFeatureQuery').fill('заставка');
+    await page.locator('.extras-result').filter({hasText:'Заставка на главной'}).click();
+    await choose('peaks');
+    await modal.locator('#coverModel').uncheck();
+    await page.evaluate(()=>{
+      const save=PetCareSync.save;
+      PetCareSync.save=async()=>{PetCareSync.save=save;throw new Error('test_storage_failure')};
+    });
+    await modal.locator('#coverSave').click();
+    await modal.locator('#coverHint.cover-error').waitFor();
+    assert.equal(await home.getAttribute('data-sky'),original);
+    assert.equal(await page.evaluate(()=>appData.preferences.homeCover),undefined);
+    await save();
+    assert.equal(profiles.get(uid).data.preferences.homeCover.scene,'peaks');
+    assert(profiles.get(uid).data.preferences.onboardingDismissed);
+    await page.reload();await home.waitFor();
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await home.getAttribute('data-sky'),'peaks');
+    assert.equal(await page.locator('#homeGreeting').textContent(),greeting);
+    assert(await home.locator('.hero-pet-scene').isHidden());
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    available=false;await context.setOffline(true);
+    await open();
+    const file=modal.locator('#coverFile');
+    await file.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('bad image')});
+    await modal.locator('#coverHint.cover-error').waitFor();
+    await file.setInputFiles(path.join(root,'assets','petcare-friends.webp'));
+    await modal.locator('#coverFocus').fill('75');
+    await choose('day');
+    assert(!await modal.locator('#coverModel').isChecked());
+    await choose('photo');
+    for(const width of [320,390,1440]){
+      await page.setViewportSize({width,height:width===320?640:844});
+      assert(await modal.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    }
+    await save();
+    await page.reload();await home.waitFor();
+    assert(await home.locator('.cover-photo').evaluate(async img=>{await img.decode();return img.src.startsWith('data:image/jpeg;base64,')&&img.style.objectPosition==='75% 75%'}));
+    available=true;await context.setOffline(false);
+    await page.evaluate(()=>PetCareSync.flush());
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    assert.equal(profiles.get(uid).data.preferences.homeCover.scene,'photo');
+    await open();
+    await page.evaluate(auth=>supabaseClient.auth.setSession({access_token:auth.access_token,refresh_token:auth.refresh_token}),session(other));
+    await page.waitForFunction(id=>activeUserId===id && appData.pet.id==='pet-other',other);
+    await modal.waitFor({state:'hidden'});
+    assert.equal(await page.locator('.cover-photo[src]').count(),0);
+    assert.equal(profiles.get(other).data.preferences.homeCover,undefined);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: cover choices, cancel, search, 3D visibility, fixed scene, invalid image, offline photo, framing, sync and account isolation (mocked accounts).');
+    return;
+  }
   if(process.argv.includes('--motion')){
     await page.emulateMedia({reducedMotion:'no-preference'});
     for (const width of [320,390,768,1024,1440]) {

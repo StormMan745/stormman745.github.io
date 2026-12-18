@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=bd743f2bc410">
+    <link rel="stylesheet" href="app.bundle.css?v=c27c7657690f">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -30,8 +30,67 @@
             <path fill="#fff" d="M26.5 39.5S19 35 19 31.3C19 27.1 24.7 26.4 26.5 30C28.4 26.4 34 27.1 34 31.3C34 35 26.5 39.5 26.5 39.5Z"/>
         </g>
     </symbol>
+    <defs>
+        <g id="orchardTree">
+            <path d="M-23 23C-24-9 18-11 20 18C47 45 12 71-12 61C-32 58-43 35-23 23Z"/>
+            <path d="M0 86Q-4 60 0 24M-1 48Q9 45 14 34M-1 40Q-11 36-14 29" fill="none" stroke="#573e2e" stroke-opacity=".44" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <path id="twinkle" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8Z"/>
+        <path id="coverPine" d="M0 0 -18 37 -9 34 -26 61 -14 58 -33 90 33 90 14 58 26 61 9 34 18 37Z"/>
+        <g id="coverPeaks">
+            <path fill="#9eb9c3" d="M0 176 98 105 170 130 225 86 264 104 349 30 396 73 410 67 481 139 550 86 590 116 640 65V260H0Z"/>
+            <path fill="#688ba3" d="M349 30 330 96 358 83 399 162 481 139 410 67 396 73Z"/>
+            <path fill="#f3f6f1" d="M289 82 349 30 396 73 410 67 446 104 409 87 397 96 358 65 344 79 333 68Z"/>
+            <path fill="#679093" d="M0 112 146 170 249 127 284 140 320 117 443 165 640 108V260H0Z"/>
+            <path fill="#8cc7c8" d="M0 158H640V260H0Z"/>
+            <path stroke="#e1f4ee" stroke-width="3" stroke-linecap="round" d="M277 167h53m-23 8h74m-49 10h26m43-16h30m-175 21h41"/>
+            <g fill="#335f60">
+                <use href="#coverPine" transform="translate(618 59) scale(1.42)"/>
+                <use href="#coverPine" transform="translate(576 110) scale(.96)"/>
+                <use href="#coverPine" transform="translate(213 119) scale(.81)"/>
+                <path d="M0 175Q136 161 310 213Q490 165 640 185V260H0Z"/>
+            </g>
+            <path fill="#8ab29e" d="M0 194Q255 245 410 211T640 205V260H0Z"/>
+        </g>
+        <g id="coverSea">
+            <path fill="#6ba6b7" d="M0 132H640V260H0Z"/>
+            <path fill="#4a8f9f" d="M0 143Q96 173 250 155T527 159T640 148V260H0Z"/>
+            <path fill="none" stroke="#ffe8be" stroke-width="4" stroke-linecap="round" d="M324 142h61m-74 10h52m-26 12h74m-110 8h38m48 9h20"/>
+            <path fill="none" stroke="#5b6268" stroke-width="3" stroke-linecap="round" d="M233 50q12-3 19 6 3-10 15-12m129 18q10-2 16 6 5-9 16-10m-9-18q8-1 12 4 2-6 10-7"/>
+            <path fill="#fef5e4" d="M278 85 246 141H278ZM283 100V141H305Z"/>
+            <path fill="#a55340" d="M240 145H310L298 154H251Z"/>
+            <path fill="#415e65" d="M500 147 565 114 596 119 640 93V151Z"/>
+            <path fill="#f9edda" d="M563 120 570 67H588L594 120ZM571 64V51H586V64Z"/>
+            <path fill="#aa5140" d="M561 68V63H596V68ZM566 51 579 39 592 51ZM568 81H590L591 94H566Z"/>
+            <path fill="#f6eee0" d="M0 196Q127 183 273 204T480 189T640 192V260H0Z"/>
+            <path fill="#edc799" d="M0 202Q127 189 273 210T480 195T640 198V260H0Z"/>
+        </g>
+    </defs>
 </svg>
 <div class="app">
+
+    <dialog id="coverDialog" aria-labelledby="coverTitle">
+        <header class="cover-heading">
+            <h2 id="coverTitle">Заставка на главной</h2>
+            <button type="button" class="cover-close" aria-label="Закрыть без сохранения">×</button>
+        </header>
+        <div class="cover-preview" aria-hidden="true">
+            <strong id="coverPetName"></strong>
+            <div class="pet-scene" data-pet-scene="cover" hidden><span class="pet-scene-fallback"></span></div>
+        </div>
+        <div id="coverChoices" role="group" aria-label="Выберите фон"></div>
+        <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden>
+        <div class="cover-photo-tools" hidden>
+            <button id="coverReplace" type="button">Заменить фото</button>
+            <label>Кадр<input type="range" id="coverFocus" min="0" max="100" step="1" value="50" aria-label="Положение фотографии"></label>
+        </div>
+        <label class="cover-model"><span>Показывать питомца в 3D</span><input type="checkbox" id="coverModel" role="switch" checked></label>
+        <p id="coverHint" aria-live="polite"></p>
+        <footer class="cover-footer">
+            <button type="button" class="secondary-button" id="coverCancel">Отмена</button>
+            <button type="button" class="primary-button" id="coverSave">Сохранить</button>
+        </footer>
+    </dialog>
 
     <!-- ГЛАВНАЯ -->
     <main id="homePage" class="page" style="display: none;">
@@ -46,15 +105,12 @@
 
         <section class="welcome studio-welcome" aria-labelledby="welcomeTitle">
             <div class="pet-landscape" aria-hidden="true">
+                <img class="cover-photo" alt="" hidden>
                 <span class="sky-light"></span>
                 <svg viewBox="0 0 640 260" preserveAspectRatio="none">
-                    <defs>
-                        <g id="orchardTree">
-                            <path d="M-23 23C-24-9 18-11 20 18C47 45 12 71-12 61C-32 58-43 35-23 23Z"/>
-                            <path d="M0 86Q-4 60 0 24M-1 48Q9 45 14 34M-1 40Q-11 36-14 29" fill="none" stroke="#573e2e" stroke-opacity=".44" stroke-width="4" stroke-linecap="round"/>
-                        </g>
-                        <path id="twinkle" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8Z"/>
-                    </defs>
+                    <use class="cover-peaks" href="#coverPeaks"/>
+                    <use class="cover-sea" href="#coverSea"/>
+                    <g class="cover-park">
                     <g class="sky-stars" fill="#fff">
                         <use href="#twinkle" x="350" y="78"/><use href="#twinkle" x="507" y="29"/>
                         <use href="#twinkle" x="614" y="100"/><use href="#twinkle" x="265" y="34"/>
@@ -75,9 +131,11 @@
                         <path d="M0 225Q128 242 263 194T461 190Q560 201 640 155V260H0Z"/>
                     </g>
                     <path fill="var(--meadow)" d="M0 231Q110 207 232 234Q304 252 411 213Q515 177 640 212V260H0Z"/>
+                    </g>
                 </svg>
             </div>
             <div class="welcome-copy">
+                <button type="button" id="coverOpen" aria-haspopup="dialog" aria-controls="coverDialog"><span data-icon="palette"></span>Заставка</button>
                 <div class="pet-photo" id="homePetPhoto" hidden></div>
                 <div class="pet-identity">
                     <span class="welcome-tag" id="welcomeTitle">Мой питомец</span>
@@ -923,6 +981,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=e14766576dbb"></script>
+<script src="app.bundle.js?v=972ed733adec"></script>
 </body>
 </html>

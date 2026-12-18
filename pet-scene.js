@@ -15,6 +15,7 @@ function loadRenderer() {
 }
 // A single canvas is shared by the visible pet card.
 const slots = [...document.querySelectorAll('[data-pet-scene]')];
+const coverDialog = document.getElementById('coverDialog');
 let enginePromise;
 let activeSlot;
 let currentAnimal;
@@ -566,7 +567,10 @@ async function createEngine() {
     }
 
 
+    let builtKind;
     function buildAnimal(kind) {
+        // Opening the wallpaper picker moves the same animal to a different slot.
+        if (builtKind === kind) return;
         if (pet) {
             pet.traverse(item => { if (item.isMesh && item.geometry !== geometry) item.geometry.dispose(); });
             modelRoot.remove(pet);
@@ -661,6 +665,7 @@ async function createEngine() {
             for (const [x, y, z, r] of [[0.7,1.65,0,0.07],[-0.55,1.8,0,0.10],[0.8,1.9,-0.2,0.045]]) ball(pet, 0xb7d8d5, x,y,z,r);
         }
         modelRoot.rotation.y = -0.1;
+        builtKind = kind;
     }
 
     function resize() {
@@ -675,7 +680,7 @@ async function createEngine() {
     const resizeObserver = new ResizeObserver(resize);
     function attach(slot) {
         resizeObserver.disconnect();
-        pedestal.visible = rimBase.visible = slot.dataset.petScene !== 'profile';
+        pedestal.visible = rimBase.visible = !['profile', 'cover'].includes(slot.dataset.petScene);
         floor.position.y = pedestal.visible ? -.275 : -.05;
         // Leave space for the base in the preview without shifting the home card.
         camera.lookAt(0, pedestal.visible ? .90 : 1.08, 0);
@@ -720,8 +725,9 @@ function resume() {
 }
 
 async function chooseSlot() {
-    const slot = slots.find(item => !item.hidden && item.getClientRects().length && item.closest('.page')?.style.display !== 'none');
-    if (!slot) { visible = false; cancelAnimationFrame(animationId); return; }
+    const slot = slots.find(item => !item.hidden && (!coverDialog?.open || item.dataset.petScene === 'cover')
+        && item.getClientRects().length && item.closest('.page')?.style.display !== 'none');
+    if (!slot) { activeSlot = null; visible = false; cancelAnimationFrame(animationId); return; }
     const animal = kinds[slot.dataset.animal] || 'dog';
     const sameModel = activeSlot === slot && currentAnimal === animal;
     activeSlot = slot;
@@ -736,7 +742,7 @@ async function chooseSlot() {
     rotation = tilt = 0;
     engine.attach(slot);
     engine.buildAnimal(animal);
-    engine.draw();
+    engine.draw(0, true);
     resume();
 }
 
@@ -748,6 +754,7 @@ const visibilityObserver = new IntersectionObserver(entries => {
     }
 });
 const mutationObserver = new MutationObserver(chooseSlot);
+if (coverDialog) mutationObserver.observe(coverDialog, { attributes: true, attributeFilter: ['open'] });
 slots.forEach(slot => {
     visibilityObserver.observe(slot);
     mutationObserver.observe(slot, { attributes: true, attributeFilter: ['data-animal', 'hidden'] });
