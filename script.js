@@ -135,6 +135,8 @@ function normalizeAppData() {
 
     const pets = [...petsById.values()];
     pets.forEach(pet => {
+        // Older profiles stored puppies as a separate animal type.
+        if (pet.animal === "🐕") pet.animal = "🐶";
         if (!Array.isArray(pet.weightHistory)) {
             pet.weightHistory = Number(pet.weight) > 0
                 ? [{ id: `initial-${getPetKey(pet)}`, date: getLocalDateInputValue(), value: Number(pet.weight) }]
@@ -921,7 +923,7 @@ async function savePet() {
         breed,
         weight: weight ? Number(weight) : null,
         animal,
-        dogModel: ["🐶", "🐕"].includes(animal) ? document.getElementById("dogModelInput").value : "",
+        dogModel: animal === "🐶" ? document.getElementById("dogModelInput").value : "",
         birthDate: birthDateInput?.value || "",
         sex: sexInput?.value || "",
         color: colorInput?.value.trim() || "",

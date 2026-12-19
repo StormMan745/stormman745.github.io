@@ -10,6 +10,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
  const root=path.resolve(__dirname,'..'),profiles=new Map([[uid,{data:initial(),revision:1}],[other,{data:{...initial(),pets:[{id:'pet-other',name:'Other private'}],pet:{id:'pet-other',name:'Other private'},activePetId:'pet-other'},revision:1}]]),documents=[],objects=new Map(),reports=[],events=[];
  let available=true,consent=false,deleted=false,holdSync=false,releaseSync=null,recoveryRequests=0,holdDocument=false,releaseDocument=null,revoked=false;
  const sharedMembers=[{owner_id:other,member_id:uid,pet_id:'pet-other'}],collars=[],invitations=[];
+ if(process.argv.includes('--dogs')){
+  const data=profiles.get(uid).data;
+  data.pets.push({id:'older-dog',name:'Рэй',animal:'🐕',breed:'Корги',dogModel:'corgi',birthDate:'2025-03-10'});
+  data.healthRecords.push({id:'visit',petId:'older-dog',name:'Осмотр',date:'2025-10-10'});
+ }
  if(process.argv.includes('--clinic-connections')){
   profiles.get(uid).data.healthRecords.push({id:'previous-clinic-visit',petId:'pet-one',type:'Ветеринар',
    date:'2026-11-12',name:'Ранее полученный приём',clinic:'Тестовая клиника',source:{kind:'clinic-connection'}});
@@ -174,6 +179,8 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.locator('#coverCancel').click();await canvas('dog:classic');
     await page.evaluate(()=>openPetForm(false));
     const breed=page.locator('#breedInput'),petType=page.locator('#animalInput'),model=page.locator('#dogModelInput');
+    assert.deepEqual(await petType.locator('option').evaluateAll(options=>options.map(o=>o.value)),
+      ['🐶','🐱','🐰','🐹','🐦','🦜','🐢','🐠']);
     for(const [text,id] of [['Вельш-корги пемброк','corgi'],['Siberian Husky','husky'],['Шиба ину','shiba'],
       ['Немецкая овчарка','shepherd'],['Далматинец','dalmatian'],['Щенок бордер-колли','border'],
       ['корги кардиган','cardigan'],['АЛАБАЙ','alabai'],['Йорк','yorkie'],['Той пудель','toy-poodle'],
@@ -190,13 +197,27 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(profiles.get(uid).data.pets[0].dogModel,'husky');
     await page.evaluate(()=>openPetForm(true));
     assert.equal(await model.inputValue(),'');
+    assert.equal(await petType.inputValue(),'🐶');
     await page.locator('#nameInput').fill('Луна');
     await petType.selectOption('🐱');assert(await model.isHidden());await canvas('cat','preview');
-    await petType.selectOption('🐕');await breed.fill('Мальтипу');await canvas('puppy:maltipoo','preview');
-    await breed.fill('Такса');await canvas('puppy:dachshund','preview');
+    await petType.selectOption('🐶');await breed.fill('Мальтипу');await canvas('dog:maltipoo','preview');
+    await breed.fill('Такса');await canvas('dog:dachshund','preview');
     await page.locator('#savePetButton').click();await page.locator('#petPage').waitFor();
-    const puppy=await page.evaluate(()=>getActivePetKey());
-    await page.evaluate(()=>showHome());await canvas('puppy:dachshund');
+    const newDog=await page.evaluate(()=>getActivePetKey());
+    await page.evaluate(()=>showHome());await canvas('dog:dachshund');
+    await page.evaluate(()=>switchPet('older-dog'));await canvas('dog:corgi');
+    await page.evaluate(()=>openPetForm(false));
+    assert.equal(await petType.inputValue(),'🐶');
+    assert.equal(await breed.inputValue(),'Корги');
+    assert.equal(await model.inputValue(),'corgi');
+    await page.locator('#savePetButton').click();await page.locator('#petPage').waitFor();
+    const saved=profiles.get(uid).data;
+    assert.equal(saved.pet.id,'older-dog');
+    assert.equal(saved.pet.animal,'🐶');
+    assert.equal(saved.pet.birthDate,'2025-03-10');
+    assert.equal(saved.pet.dogModel,'corgi');
+    assert.equal(saved.healthRecords.find(r=>r.id==='visit').petId,'older-dog');
+    await page.evaluate(()=>showHome());
     await page.evaluate(()=>switchPet('pet-one'));await canvas('dog:husky');
     await open();await selectDog('');await save();await canvas('dog:labrador');
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
@@ -213,14 +234,15 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     available=true;await context.setOffline(false);await page.evaluate(()=>PetCareSync.flush());
     await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
     assert.equal(profiles.get(uid).data.pet.dogModel,'yorkie');
-    await page.evaluate(id=>switchPet(id),puppy);await canvas('puppy:dachshund');
+    await page.evaluate(()=>switchPet('older-dog'));await canvas('dog:corgi');
+    await page.evaluate(id=>switchPet(id),newDog);await canvas('dog:dachshund');
     await open();await selectDog('corgi');
     await page.evaluate(auth=>supabaseClient.auth.setSession({access_token:auth.access_token,refresh_token:auth.refresh_token}),session(other));
     await page.waitForFunction(id=>activeUserId===id && appData.pet.id==='pet-other',other);
     await page.locator('#coverDialog').waitFor({state:'hidden'});
     await canvas('dog:classic');
     assert.deepEqual(errors,[]);
-    console.log('PASS:',ids.length,'dog models, search, automatic and manual previews, puppy, non-dog, cancellation, offline sync, pet and account isolation.');
+    console.log('PASS:',ids.length,'dog models, single dog option, legacy puppy profiles, non-dog, search, automatic and manual previews, cancellation, offline sync, pet and account isolation.');
     return;
   }
   if(process.argv.includes('--vethelp')){
