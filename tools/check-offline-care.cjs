@@ -115,6 +115,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--phone')){
+    await require('./check-phone.cjs')({page,context,profiles,uid,other,session,setAvailable:value=>{available=value;}});
+    assert.deepEqual(errors,[]);
+    return;
+  }
   if(process.argv.includes('--dogs')){
     page.setDefaultTimeout(10000);
     await page.emulateMedia({reducedMotion:'reduce'});

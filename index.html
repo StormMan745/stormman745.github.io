@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=82e7ec9c6a8d">
+    <link rel="stylesheet" href="app.bundle.css?v=3052ca866461">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -529,7 +529,7 @@
             <div class="pet-big-photo" id="petPhoto">🐶</div>
             <h2 id="petName">Барни</h2>
             <p id="petBreed">Золотистый ретривер</p>
-            <button type="button" class="pet-photo-edit" data-pc-click="pet-edit">Выбрать / изменить фото</button>
+            <button type="button" class="pet-photo-edit" data-pc-click="pet-edit" aria-label="Выбрать или изменить фото питомца"><span data-icon="camera"></span><span class="photo-edit-text">Выбрать / изменить фото</span></button>
         </div>
 
         <div class="pet-data">
@@ -676,6 +676,12 @@
         </div>
 
         <button class="primary-button" data-pc-click="health-add">＋ Добавить запись</button>
+        <div class="phone-tools" role="group" aria-label="Быстрые действия со здоровьем">
+            <button type="button" data-phone-open="documents"><span data-icon="folder"></span>Документы</button>
+            <button type="button" data-phone-jump="weightSection"><span data-icon="scale"></span>Вес</button>
+            <button type="button" data-care="medications"><span data-icon="pill"></span>Лекарства</button>
+            <button type="button" data-phone-jump="appointmentsSection"><span data-icon="stethoscope"></span>Приёмы</button>
+        </div>
         <button type="button" class="clinic-entry" data-pc-click="nav-vethelp">
             <span class="clinic-entry-icon" data-icon="stethoscope"></span>
             <span><strong>Ветпомощь</strong><small>Ветеринар онлайн и сервисы Petstory</small></span>
@@ -706,7 +712,7 @@
             </div>
         </section>
 
-        <section class="weight-section">
+        <section class="weight-section" id="weightSection" tabindex="-1">
             <div class="section-heading"><h3>Вес в динамике</h3><span id="weightLatest"></span></div>
             <div id="weightChart" class="weight-chart" aria-label="График изменения веса"></div>
             <button type="button" class="weight-history-link" data-pc-click="history-open" data-history-type="weight">↺ История взвешиваний <span aria-hidden="true">↗</span></button>
@@ -726,7 +732,7 @@
         </section>
 
         <button type="button" class="clinic-entry" data-pc-click="clinics-open"><span class="clinic-entry-icon" data-icon="pin"></span><span><strong>Места для питомцев</strong><small>Клиники, стационары и другие полезные места рядом</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
-        <section class="appointment-section" aria-labelledby="appointmentTitle">
+        <section class="appointment-section" id="appointmentsSection" aria-labelledby="appointmentTitle" tabindex="-1">
             <div class="section-heading"><h3 id="appointmentTitle">Предстоящие приёмы</h3><button type="button" class="home-reminders-link" data-pc-click="appointment-add">Добавить</button></div>
             <p class="appointment-hint">После записи у врача укажите дату здесь — PetCare напомнит о визите. Запись на mos.ru не переносится автоматически.</p>
             <div id="appointmentList" class="appointment-list" aria-live="polite"></div>
@@ -799,6 +805,10 @@
             <h2>Новая запись</h2>
         </div>
 
+        <div class="entry-pet">
+            <label for="recordPet"><span data-icon="pet"></span>Питомец</label>
+            <select id="recordPet" class="pet-switcher-select" data-pc-change="pet-switch"></select>
+        </div>
         <label for="recordType">Тип записи</label>
         <select id="recordType">
             <option value="Прививка">Прививка 💉</option>
@@ -810,10 +820,10 @@
         </select>
 
         <label for="recordName">Название</label>
-        <input type="text" id="recordName" placeholder="Например, прививка">
+        <input type="text" id="recordName" placeholder="Например, прививка" enterkeyhint="next" aria-required="true">
 
         <label for="recordDate">Дата</label>
-        <input type="date" id="recordDate">
+        <input type="date" id="recordDate" aria-required="true">
 
         <label for="recordNextDate">Дата следующего визита или процедуры (необязательно)</label>
         <input type="date" id="recordNextDate">
@@ -874,12 +884,17 @@
         </div>
 
         <button class="primary-button" data-pc-click="reminder-add">＋ Добавить напоминание</button>
+        <div class="phone-tools" role="group" aria-label="Быстрые действия с напоминаниями">
+            <button type="button" data-phone-jump="calendarSection"><span data-icon="calendar"></span>Календарь</button>
+            <button type="button" data-care="medications"><span data-icon="pill"></span>Лекарства</button>
+            <button type="button" data-phone-jump="pushSettingsCard"><span data-icon="reminders"></span>Уведомления</button>
+        </div>
         <section class="reminders-active">
             <h3 class="section-title"><svg class="stat-illustration" viewBox="0 0 72 64" aria-hidden="true"><use href="#artBell"/></svg>Активные напоминания</h3>
             <div id="remindersList"></div>
         </section>
 
-        <section class="calendar-card" aria-label="Календарь ухода">
+        <section class="calendar-card" id="calendarSection" aria-label="Календарь ухода" tabindex="-1">
             <div class="calendar-heading">
                 <button type="button" data-pc-click="calendar-previous" aria-label="Предыдущий месяц">‹</button>
                 <h3 id="calendarMonthLabel"></h3>
@@ -890,7 +905,7 @@
             <div id="calendarDayEvents" class="calendar-day-events" aria-live="polite"></div>
         </section>
 
-        <section class="push-settings-card" id="pushSettingsCard" aria-labelledby="pushSettingsTitle">
+        <section class="push-settings-card" id="pushSettingsCard" aria-labelledby="pushSettingsTitle" tabindex="-1">
             <div class="push-settings-copy">
                 <span class="push-settings-icon" data-icon="reminders"></span>
                 <div>
@@ -922,8 +937,18 @@
             <h2>Новое напоминание</h2>
         </div>
 
+        <div class="entry-pet">
+            <label for="reminderPet"><span data-icon="pet"></span>Питомец</label>
+            <select id="reminderPet" class="pet-switcher-select" data-pc-change="pet-switch"></select>
+        </div>
         <label for="reminderType">Тип напоминания</label>
-        <input type="text" id="reminderType" list="reminderTypeOptions" placeholder="Выберите или введите свой" maxlength="80" autocomplete="off">
+        <div class="entry-presets" id="reminderPresets" role="group" aria-label="Быстро заполнить напоминание">
+            <button type="button" data-type="Прогулка"><span data-icon="walk"></span>Прогулка</button>
+            <button type="button" data-type="Кормление"><span data-icon="bowl"></span>Кормление</button>
+            <button type="button" data-type="Лекарство"><span data-icon="pill"></span>Лекарство</button>
+            <button type="button" id="customReminder" aria-label="Ввести другой тип напоминания" aria-controls="reminderType"><span data-icon="pencil"></span>Свой</button>
+        </div>
+        <input type="text" id="reminderType" list="reminderTypeOptions" placeholder="Выберите или введите свой" maxlength="80" autocomplete="off" enterkeyhint="next" aria-required="true">
         <datalist id="reminderTypeOptions">
             <option value="Прививки"></option>
             <option value="Ветеринар"></option>
@@ -934,11 +959,16 @@
         </datalist>
 
         <label for="reminderName">Текст напоминания</label>
-        <input type="text" id="reminderName" placeholder="Например, вечерняя прогулка">
+        <input type="text" id="reminderName" placeholder="Например, вечерняя прогулка" enterkeyhint="done" aria-required="true">
         <small class="field-hint reminder-text-hint">Этот текст появится в уведомлении.</small>
         <div class="date-time-fields">
             <div><label for="reminderDate">Дата</label><input type="date" id="reminderDate"></div>
             <div><label for="reminderTime">Время</label><input type="time" id="reminderTime"></div>
+        </div>
+        <div class="entry-presets" id="reminderTimes" role="group" aria-label="Быстро выбрать дату и время">
+            <button type="button" data-minutes="30">Через 30 мин</button>
+            <button type="button" data-minutes="60">Через час</button>
+            <button type="button" data-tomorrow>Завтра в 9:00</button>
         </div>
 
         <label for="reminderRepeat">Повторять</label>
@@ -1278,6 +1308,7 @@
         <input
             type="text"
             id="assistantQuestion"
+            enterkeyhint="send"
             maxlength="1200"
             autocomplete="off"
             aria-label="Ваш вопрос"
@@ -1438,6 +1469,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=0b81f2f46d69"></script>
+<script src="app.bundle.js?v=256e85ee37bf"></script>
 </body>
 </html>

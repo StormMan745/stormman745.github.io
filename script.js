@@ -1328,6 +1328,8 @@ function openHealthForm() {
     const healthForm = document.getElementById("healthForm");
 
     if (healthForm) {
+        renderPetSwitcher();
+        window.PetCareExperience.prepareEntry(healthForm);
         healthForm.style.display = "block";
     }
 }
@@ -1354,8 +1356,27 @@ function updateHealthRecordFields() {
 // СОХРАНЕНИЕ ЗАПИСИ ЗДОРОВЬЯ
 // ==============================
 
-async function saveHealthRecord() {
-    await waitForPhotoSelection("health");
+// A second tap or a late photo from an earlier form must not create another
+// entry or attach the photo to a different pet.
+async function submitPetEntry(button, section, save) {
+    if (!activeUserId || button.disabled) return;
+    const form = button.closest('.page');
+    const picker = form.querySelector('.entry-pet select');
+    const user = activeUserId, pet = getActivePetKey(), token = photoSelectionTokens[section];
+    const current = () => activeUserId === user && getActivePetKey() === pet &&
+        photoSelectionTokens[section] === token && form.style.display === 'block';
+    button.disabled = picker.disabled = true;
+    button.setAttribute('aria-busy','true');
+    try {
+        await waitForPhotoSelection(section);
+        if (current()) await save(current);
+    } finally {
+        button.disabled = picker.disabled = false;
+        button.removeAttribute('aria-busy');
+    }
+}
+
+async function saveHealthRecord(current) {
 
     const type = document.getElementById("recordType").value;
     const name = document.getElementById("recordName").value.trim();
@@ -1364,18 +1385,10 @@ async function saveHealthRecord() {
     const note = document.getElementById("recordNote").value.trim();
     const fieldValue = id => document.getElementById(id)?.value.trim() || "";
 
-    if (name === "") {
-        alert("Введите название записи!");
-        return;
-    }
-    if (!date) {
-        alert("Укажите дату записи.");
-        return;
-    }
+    if (!name) return PetCareExperience.entryError('recordName','Введите название записи.');
+    if (!date) return PetCareExperience.entryError('recordDate','Укажите дату записи.');
     if (type === "Анализы" && !fieldValue("recordLabResult")) {
-        alert("Укажите результат исследования.");
-        document.getElementById("recordLabResult")?.focus();
-        return;
+        return PetCareExperience.entryError('recordLabResult','Укажите результат исследования.');
     }
 
     const record = {
@@ -1418,6 +1431,7 @@ async function saveHealthRecord() {
     }
 
     await saveData();
+    if (!current()) return;
     renderHealthRecords();
     renderReminders();
     renderHomeReminders();
@@ -2082,6 +2096,8 @@ function openReminderForm() {
     if (repeatInput) repeatInput.value = "once";
 
     if (reminderForm) {
+        renderPetSwitcher();
+        window.PetCareExperience.prepareEntry(reminderForm);
         reminderForm.style.display = "block";
     }
 }
@@ -2095,9 +2111,7 @@ function closeReminderForm() {
 // СОХРАНЕНИЕ НАПОМИНАНИЯ
 // ==============================
 
-async function saveReminder() {
-    await waitForPhotoSelection("reminder");
-
+async function saveReminder(current) {
     const typeInput = document.getElementById("reminderType");
     const type = typeInput.value.trim();
     const name = document.getElementById("reminderName").value.trim();
@@ -2105,16 +2119,8 @@ async function saveReminder() {
     const time = document.getElementById("reminderTime").value;
     const repeat = document.getElementById("reminderRepeat").value;
 
-    if (type === "") {
-        alert("Выберите или введите тип напоминания!");
-        typeInput.focus();
-        return;
-    }
-
-    if (name === "") {
-        alert("Введите название напоминания!");
-        return;
-    }
+    if (!type) return PetCareExperience.entryError('reminderType','Выберите или введите тип напоминания.');
+    if (!name) return PetCareExperience.entryError('reminderName','Введите текст напоминания.');
 
     const reminder = {
         id: Date.now(),
@@ -2130,6 +2136,7 @@ async function saveReminder() {
     appData.reminders.push(reminder);
 
     const synced = await saveData();
+    if (!current()) return;
     window.PetCareCare?.recordEvent("reminder_created");
     renderReminders();
     renderHomeReminders();
@@ -4684,7 +4691,7 @@ const petCareClickActions = {
     "health-export-clear": element => setHealthExportGroup(element.dataset.exportGroup, false),
     "pet-weight-save": () => savePetWeight(),
     "health-add": () => openHealthForm(),
-    "health-save": () => saveHealthRecord(),
+    "health-save": button => submitPetEntry(button, "health", saveHealthRecord),
     "appointment-add": () => openAppointmentForm(),
     "appointment-edit": element => openAppointmentForm(element.dataset.entryId),
     "appointment-close": () => closeAppointmentForm(),
@@ -4700,7 +4707,7 @@ const petCareClickActions = {
     "calendar-next": () => changeCalendarMonth(1),
     "reminder-add": () => openReminderForm(),
     "reminder-close": () => closeReminderForm(),
-    "reminder-save": () => saveReminder(),
+    "reminder-save": button => submitPetEntry(button, "reminder", saveReminder),
     "reminder-delete": element => deleteReminder(element.dataset.entryId, element.dataset.petId),
     "logout": () => logoutUser(),
     "nav-home": () => showHome(),

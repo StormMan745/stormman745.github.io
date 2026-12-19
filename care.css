@@ -107,7 +107,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline:3px solid #
 }
 @media(max-width:759px) {
  .bottom-menu { gap:3px;justify-content:space-between;padding:8px!important; }
- .bottom-menu>a:is([data-pc-click="nav-vethelp"],[data-pc-click="nav-stories"],[data-pc-click="nav-profile"],[data-pc-click="nav-assistant"]) { display:none; }
+ .bottom-menu>a[data-in-more] { display:none; }
  .bottom-menu>a,.bottom-menu .care-nav-more { flex:1 1 0;min-width:0;min-height:58px!important;border:0;padding:7px 2px!important;margin:0;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-family:inherit;color:#516846;background:transparent;box-shadow:none;line-height:1.2; }
  .bottom-menu .care-nav-label { font-size:0; }
  .bottom-menu .care-nav-label::after { content:attr(data-short);font-size:10px;font-weight:650; }

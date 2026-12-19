@@ -43,6 +43,8 @@
         play: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM7 5q0 12 12 12M5 7q12 0 12 12',
         download: 'M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
         check: 'm4 12 5 5L20 6',
+        camera: 'M4 6h3l1.5-2h7L17 6h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Zm12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+        calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2',
         send: 'M21 3 3 10l8 3 3 8ZM11 13 21 3'
     };
     function icon(name) {
@@ -500,10 +502,188 @@
     }));
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const bottomNav = matchMedia('(max-width: 899px)');
+    const phone = matchMedia('(max-width: 759px)');
+    for (const button of document.querySelectorAll('[data-phone-jump]')) {
+        button.addEventListener('click', () => {
+            const section = document.getElementById(button.dataset.phoneJump);
+            section.focus({preventScroll:true});
+            section.scrollIntoView({block:'start',behavior:reducedMotion.matches ? 'instant' : 'smooth'});
+        });
+    }
+    document.querySelector('[data-phone-open="documents"]').addEventListener('click', () => window.PetCareDocuments?.open(''));
+
+    // Presets are shortcuts into the ordinary editable fields. Keep custom notification text intact.
+    const reminderKind = document.getElementById('reminderType');
+    const reminderText = document.getElementById('reminderName');
+    const reminderDay = document.getElementById('reminderDate');
+    const reminderClock = document.getElementById('reminderTime');
+    const presets = document.getElementById('reminderPresets');
+    const customReminder = document.getElementById('customReminder');
+    const presetButtons = presets.querySelectorAll('[data-type]');
+    let suggestedText = '';
+    function updatePresets() {
+        const preset = presets.hasAttribute('data-preset');
+        customReminder.setAttribute('aria-expanded',String(!preset));
+        for (const button of presetButtons) {
+            button.setAttribute('aria-pressed',String(preset && button.dataset.type === reminderKind.value));
+        }
+    }
+    function fillField(input,value) {
+        input.value = value;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    customReminder.addEventListener('click',()=>{
+        presets.removeAttribute('data-preset');
+        updatePresets();
+        reminderKind.focus();
+        reminderKind.select();
+    });
+    reminderKind.addEventListener('input',()=>{
+        presets.removeAttribute('data-preset');
+        updatePresets();
+    });
+    reminderText.addEventListener('input',()=>{ suggestedText = ''; });
+    for (const button of presetButtons) {
+        button.addEventListener('click', () => {
+            const kind = button.dataset.type;
+            fillField(reminderKind,kind);
+            presets.setAttribute('data-preset','');
+            updatePresets();
+            if (!reminderText.value.trim() || reminderText.value === suggestedText) {
+                fillField(reminderText,kind);
+                suggestedText = kind;
+            }
+        });
+    }
+    for (const button of document.querySelectorAll('#reminderTimes button')) {
+        button.addEventListener('click', () => {
+            const date = new Date();
+            if (button.hasAttribute('data-tomorrow')) {
+                date.setDate(date.getDate()+1);
+                date.setHours(9,0,0,0);
+            } else date.setTime(date.getTime()+Number(button.dataset.minutes)*60000);
+            fillField(reminderDay,getLocalDateInputValue(date));
+            fillField(reminderClock,date.toTimeString().slice(0,5));
+        });
+    }
+    function prepareEntry(form) {
+        if (form.id === 'reminderForm') {
+            suggestedText = '';
+            presets.removeAttribute('data-preset');
+            updatePresets();
+        }
+        form.querySelectorAll('[aria-invalid=true]').forEach(clearEntryError);
+    }
+    function clearEntryError(input) {
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-errormessage');
+        document.getElementById(input.id+'Error')?.remove();
+    }
+    function entryError(id,text) {
+        const input = document.getElementById(id);
+        const message = document.createElement('small');
+        clearEntryError(input);
+        message.id = id+'Error';
+        message.className = 'entry-error';
+        message.setAttribute('role','alert');
+        message.textContent = text;
+        input.after(message);
+        input.setAttribute('aria-invalid','true');
+        input.setAttribute('aria-errormessage',message.id);
+        input.focus({preventScroll:true});
+        input.scrollIntoView({block:'center',behavior:'instant'});
+    }
+    for (const form of document.querySelectorAll('#reminderForm,#healthForm')) {
+        form.addEventListener('input',event=>{
+            if (event.target.getAttribute('aria-invalid') === 'true') clearEntryError(event.target);
+        });
+    }
+
     const ease = 'cubic-bezier(.18,.8,.24,1)';
     const root = document.documentElement;
     let activeSlide;
     let turn;
+
+    // Some mobile keyboards shrink the layout, others only shrink the visual viewport.
+    // Leave room for the keyboard once and keep the composer in the visible area.
+    function connectPhoneKeyboard() {
+        const viewport = window.visualViewport;
+        const chat = document.getElementById('assistantMessages');
+        let frame = 0, normalHeight = innerHeight, keyboard = false, revealField = false;
+        function keepFieldVisible(input,height) {
+            if (input.closest('#assistantPage')) return;
+            const rect = input.getBoundingClientRect();
+            const dialog = input.closest('dialog');
+            const top = viewport?.offsetTop || 0;
+            const footer = input.closest('.page')?.querySelector('.form-commit') || dialog?.querySelector('.routine-form-actions');
+            const bottom = Math.min(top+height,footer?.getBoundingClientRect().top ?? Infinity);
+            if (rect.top>=top+12 && rect.bottom<=bottom-12) return;
+            if (dialog) input.scrollIntoView({block:'center',behavior:'instant'});
+            else window.scrollBy({top:rect.top-top-Math.max(12,(bottom-top-rect.height)/2),behavior:'instant'});
+        }
+        function fit() {
+            frame = 0;
+            const typing = phone.matches && document.activeElement?.matches(
+                'textarea,input:not([type]),input:is([type=text],[type=search],[type=email],[type=password],[type=tel],[type=number],[type=url])'
+            );
+            const height = viewport?.height || innerHeight;
+            if (!typing && !keyboard) normalHeight = innerHeight;
+            const covered = innerHeight-height;
+            const open = typing && (!viewport || viewport.scale<=1.05) &&
+                (covered>105 || normalHeight-innerHeight>105 || innerHeight<=540);
+            if (!open && !keyboard) return;
+            const atEnd = chat.clientHeight && chat.scrollHeight-chat.scrollTop-chat.clientHeight<24;
+            keyboard = open;
+            root.classList.toggle('phone-keyboard',open);
+            if (open) {
+                const top = viewport?.offsetTop || 0;
+                root.style.setProperty('--phone-height',Math.round(height)+'px');
+                root.style.setProperty('--phone-inset',Math.max(0,Math.round(covered-top))+'px');
+                root.style.setProperty('--phone-top',Math.round(top)+'px');
+            } else {
+                for (const prop of ['--phone-height','--phone-inset','--phone-top']) root.style.removeProperty(prop);
+            }
+            if (atEnd) scrollAssistantToBottom(true);
+            if (open && revealField) keepFieldVisible(document.activeElement,height);
+            revealField = false;
+        }
+        const schedule = event => {
+            if (event?.type==='focusin' || event?.type==='resize') revealField = true;
+            frame ||= requestAnimationFrame(fit);
+        };
+        document.addEventListener('focusin',schedule);
+        document.addEventListener('focusout',schedule);
+        window.addEventListener('resize',schedule);
+        viewport?.addEventListener('resize',schedule);
+        viewport?.addEventListener('scroll',()=>{ if (keyboard) schedule(); });
+    }
+
+    // Only keep positions for top-level pages. Forms, search results and other
+    // pets never inherit a scroll offset from the previously active tab.
+    const tabPositions = new Map();
+    window.addEventListener('petcare:account-reset',()=>tabPositions.clear());
+    phone.addEventListener?.('change',()=>tabPositions.clear());
+    function phoneNavigate(event,render) {
+        const tab = event?.target.closest('.bottom-menu a, #careMoreMenu button[data-target^="nav-"]');
+        const back = event?.target.closest('.page-header > button:first-child');
+        const current = () => document.querySelector('.app > .page[style*="display: block"]');
+        const from = current();
+        const key = getActivePetKey();
+        if (from && document.querySelector('.bottom-menu a[aria-current="page"]')?.dataset.pcClick ===
+            'nav-'+from.id.replace(/Page$/,'')) {
+            if (tab?.getAttribute('aria-current') === 'page') {
+                window.scrollTo({top:0,behavior:reducedMotion.matches?'instant':'smooth'});
+                return;
+            }
+            tabPositions.set(from.id,{key,y:scrollY});
+        }
+        const result = render();
+        if (tab || back) {
+            const saved = tabPositions.get(current()?.id);
+            if (saved?.key === getActivePetKey() && saved.y>0) window.scrollTo({top:saved.y,behavior:'instant'});
+        }
+        return result;
+    }
 
     function stopTurn() {
         turn?.transition.skipTransition();
@@ -520,6 +700,7 @@
         }
         // On phones show the destination immediately. connectMotion animates that
         // one live page, without capturing the whole screen and the WebGL canvas.
+        if (phone.matches && event) return phoneNavigate(event,render);
         if (bottomNav.matches || !event?.isTrusted || !document.startViewTransition ||
             reducedMotion.matches || document.hidden || event.target.closest('.bottom-menu [aria-current=page]')) return render();
         activeSlide?.cancel();
@@ -656,12 +837,13 @@
         const resize = new ResizeObserver(schedule);
         resize.observe(nav);
         nav.querySelectorAll('a,.care-nav-more').forEach(item => resize.observe(item));
-        new MutationObserver(schedule).observe(nav, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+        new MutationObserver(schedule).observe(nav, { subtree: true, attributes: true, attributeFilter: ['aria-current','data-in-more'] });
         schedule();
     }
 
     // Observe only screen visibility. Data refreshes within the same screen stay still.
     function connectMotion() {
+        connectPhoneKeyboard();
         const pages = Array.from(document.querySelectorAll('.app > .page'));
         const nav = document.querySelector('.bottom-menu');
         connectMenu(nav);
@@ -706,5 +888,5 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', connectMotion, { once: true });
     else queueMicrotask(connectMotion);
-    window.PetCareExperience = { updatePet, previewPet, updateSummary, hidePasswords, icon, slide, navigate };
+    window.PetCareExperience = { updatePet, previewPet, updateSummary, hidePasswords, icon, slide, navigate, prepareEntry, entryError };
 })();

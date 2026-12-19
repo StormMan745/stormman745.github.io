@@ -30,7 +30,18 @@
     function dialog(markup){$('careDialogContent').innerHTML=markup;if(!$('careDialog').open)$('careDialog').showModal();}
     const closeDialog=()=>$('careDialog').close();
     const navigation=document.querySelector('.bottom-menu');
-    for(const link of navigation.querySelectorAll('a[data-pc-click]')){const text=[...link.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('').trim();link.setAttribute('aria-label',text);for(const node of [...link.childNodes])if(node.nodeType===Node.TEXT_NODE)node.remove();const label=E('b',text,'care-nav-label');label.dataset.short=link.dataset.pcClick==='nav-reminders'?'Задачи':text;link.append(label);}
+    const defaultTabs=['nav-pet','nav-health','nav-reminders','nav-shops'];
+    const compactLabels={'nav-reminders':'Задачи','nav-vethelp':'Врач','nav-stories':'Фото','nav-assistant':'Чат'};
+    const tabs=[];
+    for (const link of navigation.querySelectorAll('a[data-pc-click]')) {
+        const target=link.dataset.pcClick, title=link.textContent.trim();
+        const mark=link.querySelector('[data-icon]');
+        link.setAttribute('aria-label',title);
+        const label=E('b',title,'care-nav-label');
+        label.dataset.short=compactLabels[target] || title;
+        link.replaceChildren(mark,label);
+        if (target!=='nav-home') tabs.push({target,title,icon:mark.dataset.icon,link});
+    }
     const more=button('','navigation-more');
     more.className='care-nav-more';
     more.setAttribute('aria-haspopup','dialog');
@@ -38,6 +49,72 @@
     more.setAttribute('aria-label','Ещё разделы и быстрые действия');
     more.append(window.PetCareExperience.icon('menu'),E('b','Ещё'));
     navigation.append(more);
+
+    // Keep one set of real navigation links. The desktop rail always shows them all.
+    function phoneTabs() {
+        const saved=appData.preferences?.mobileTabs;
+        return Array.isArray(saved) && saved.length<=defaultTabs.length &&
+            saved.every(id=>tabs.some(tab=>tab.target===id)) ? saved : defaultTabs;
+    }
+    function applyPhoneTabs(ids=phoneTabs()) {
+        for (const {link,target} of tabs) link.toggleAttribute('data-in-more',!ids.includes(target));
+    }
+    applyPhoneTabs(defaultTabs);
+    for (const event of ['petcare:account-ready','petcare:data-changed']) {
+        window.addEventListener(event,()=>applyPhoneTabs());
+    }
+    window.addEventListener('petcare:account-reset',()=>applyPhoneTabs(defaultTabs));
+
+    function editPhoneTabs() {
+        const uid=activeUserId;
+        dialog(`<h2>Нижнее меню</h2>
+            <p class="tab-guide">Выберите до четырёх разделов. «Главная» и «Ещё» всегда под рукой.</p>
+            <div id="tabOptions" role="group" aria-label="Разделы в нижнем меню"></div>
+            <p id="tabHint" role="status"></p>
+            <div class="tab-actions"><button type="button" id="resetTabs">По умолчанию</button>
+                <button type="button" id="saveTabs">Сохранить</button></div>`);
+        const options=$('tabOptions'),save=$('saveTabs'),hint=$('tabHint');
+        let selected=new Set(phoneTabs());
+        function refresh(){
+            for(const tile of options.children) tile.setAttribute('aria-pressed',String(selected.has(tile.dataset.target)));
+            hint.textContent=selected.size===defaultTabs.length ? 'Снимите отметку, чтобы выбрать другой раздел.' :
+                'Выбрано '+selected.size+' из '+defaultTabs.length+'. Остальные будут в «Ещё».';
+        }
+        for(const {title,icon,target} of tabs){
+            const tile=E('button');
+            tile.type='button';
+            tile.dataset.target=target;
+            tile.append(window.PetCareExperience.icon(icon),E('span',title),window.PetCareExperience.icon('check'));
+            tile.addEventListener('click',()=>{
+                if (selected.has(target)) selected.delete(target);
+                else if (selected.size<defaultTabs.length) selected.add(target);
+                else {hint.textContent='Уже выбрано четыре. Сначала снимите одну отметку.';return;}
+                refresh();
+            });
+            options.append(tile);
+        }
+        refresh();
+        $('resetTabs').onclick=()=>{selected=new Set(defaultTabs);refresh();};
+        save.onclick=async()=>{
+            if (!uid || uid!==activeUserId || save.disabled) return;
+            save.disabled=true;
+            const previous=appData.preferences?.mobileTabs;
+            const next=tabs.map(t=>t.target).filter(id=>selected.has(id));
+            appData.preferences={...appData.preferences,mobileTabs:next};
+            applyPhoneTabs(next);
+            closeDialog();
+            try { await saveData(); }
+            catch {
+                if (activeUserId!==uid || appData.preferences?.mobileTabs!==next) return;
+                if (previous===undefined) delete appData.preferences.mobileTabs;
+                else appData.preferences.mobileTabs=previous;
+                applyPhoneTabs();
+                sync.status('error',1);
+            }
+        };
+        $('careDialog').scrollTop=0;
+        options.firstElementChild.focus({preventScroll:true});
+    }
     function ensurePet(){if(!activeUserId||!appData.pet||appData.pet.isPlaceholder){alert('Сначала добавьте питомца.');return false;}return true;}
     const contextData=()=>medShared&&shared?shared.data:appData;
     const contextPet=()=>medShared&&shared?shared.data.pet:appData.pet;
@@ -127,8 +204,16 @@
     const saveBlob=async(blob,name)=>{if(window.PetCareNative?.shareFile)return PetCareNative.shareFile(blob,name);const link=E('a');const url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
     const saveJSON=(value,name)=>saveBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),name);
     const actions={home:()=>showHome(),medications:()=>openMedications(), 'course-add':()=>editCourse(), 'course-edit':c=>editCourse(c.dataset.id),dose:markDose,
+        'navigation-edit':editPhoneTabs,
         'navigation-more':()=>{
-            dialog('<h2>Добавить</h2><div id="careQuickAdd" role="group" aria-label="Быстрые действия"></div><h3>Другие разделы</h3><div class="care-more-menu" id="careMoreMenu"></div>');
+            dialog(`<h2>Добавить</h2>
+                <div id="careQuickAdd" role="group" aria-label="Быстрые действия"></div>
+                <div class="more-heading"><h3>Разделы</h3>
+                    <button type="button" data-care="navigation-edit">Настроить меню</button>
+                </div>
+                <div class="care-more-menu" id="careMoreMenu"></div>`);
+            $('careDialog').scrollTop=0;
+            $('careDialogContent').querySelector('[data-care="navigation-edit"]').prepend(window.PetCareExperience.icon('pencil'));
             const shortcuts=appData.pet?.isPlaceholder
                 ? [['Добавить питомца','new-pet','pet']]
                 : [['Дело','new-task','check'],['Запись','new-health','health'],['Напоминание','new-reminder','reminders']];
@@ -142,20 +227,21 @@
                 }
                 $('careQuickAdd').append(control);
             }
-            for(const [label,target,hint,icon] of [
-                ['Ветпомощь','nav-vethelp','Сервисы Petstory','stethoscope'],
-                ['Воспоминания','nav-stories','Фото, видео и музыка','photos'],
-                ['Профиль','nav-profile','Семейный уход, данные и настройки','profile'],
-                ['PetCare ассистент','nav-assistant','Вопросы об уходе за питомцем','assistant']
+            for(const {title,target,icon} of [
+                ...tabs.filter(t=>t.link.hasAttribute('data-in-more')),
+                {title:'Карта мест',target:'places',icon:'pin'},
+                {title:'Документы',target:'documents',icon:'folder'}
             ]){
                 const control=button('','navigation-open',{target});
-                control.append(window.PetCareExperience.icon(icon),E('strong',label),E('small',hint));
+                control.append(window.PetCareExperience.icon(icon),E('strong',target==='nav-stories'?'Фото и видео':title));
                 $('careMoreMenu').append(control);
             }
         },
         'navigation-open':(control,event)=>{
             const target=control.dataset.target;
             const open={'nav-vethelp':showVetHelp,'nav-stories':showStories,'nav-profile':showProfile,'nav-assistant':showAssistant,
+                'nav-pet':showPet,'nav-health':showHealth,'nav-reminders':showReminders,'nav-shops':showShops,
+                places:()=>showClinics(),documents:()=>window.PetCareDocuments?.open(''),
                 'new-health':openHealthForm,'new-reminder':openReminderForm}[target];
             closeDialog();
             if(!activeUserId)return;
