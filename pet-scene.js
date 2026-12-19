@@ -206,11 +206,12 @@ async function createEngine() {
 
     // The tongue is a flexible volume. A section's upper surface follows
     // the curve normal, so the central groove also bends over the lower lip.
-    function makeTongue(parent, cat) {
+    function makeTongue(parent, cat, tipColor) {
         const rows = 24, sides = 24;
         const surface = rings(rows, sides, true);
         const {position, color} = surface.attributes;
-        const root = new T.Color(0x792738), tip = new T.Color(cat ? 0xe59493 : 0xd86f78);
+        const root = new T.Color(tipColor ? 0x39263d : 0x792738);
+        const tip = new T.Color(tipColor ?? (cat ? 0xe59493 : 0xd86f78));
         const tongue = painted(parent, surface, .34);
         const cross = Array.from({length:sides}, (_, j) => {
             const angle = j * 2*Math.PI/sides;
@@ -260,43 +261,45 @@ async function createEngine() {
         };
     }
 
-    // Proportions are relative to the sitting pose. The head and torso meet at
-    // the collar, so changing leg length doesn't open a seam at the neck.
-    const breeds = {
-        labrador: {fur:0xe4b572, ear:0xb9793a, light:0xf7dba4, cream:0xf5d8a4, dark:0x875332,
-            collar:0x126e68, chest:1.08, width:1.04, muzzle:1.12, flap:.81, tail:.9, speed:.9},
-        golden: {fur:0xd98b30, ear:0xbc6421, light:0xf6c776, cream:0xffe4ad, dark:0x883a19,
-            collar:0x266385, wavy:true, fluff:2.5, width:1.02, muzzle:1.13, tail:1.44, speed:.87},
-        corgi: {fur:0xd77a26, ear:0xc46622, light:0xf4af56, cream:0xfff5e7, dark:0x833a17,
-            collar:0x256e60, ears:'round', height:.68, chest:1.09, width:1.13, blaze:true, fluff:1.5, speed:1.19},
-        husky: {fur:0x535f70, ear:0x354250, light:0x9ba8b5, cream:0xf4f8fc, dark:0x18202d,
-            collar:0xb43d2d, ears:'point', eyes:0x64cafa, fluff:1.9, curl:true, tail:1.38, muzzle:1.09, speed:.82},
-        shiba: {fur:0xd47022, ear:0xb44e1d, light:0xffb965, cream:0xffedd5, dark:0x873416,
-            collar:0xb33134, ears:'small', height:.87, width:1.13, curl:true, tail:1.42, fluff:1.7, speed:.92},
-        shepherd: {fur:0xad622a, ear:0x503428, light:0xe49d51, cream:0xd9934b, dark:0x221f23,
-            collar:0x366a68, ears:'tall', height:1.06, width:.96, muzzle:1.23, tail:1.17, speed:.73},
-        beagle: {fur:0xad5520, ear:0x86391b, light:0xe1934b, cream:0xfff5e9, dark:0x292123,
-            collar:0x26689b, height:.87, flap:1.19, blaze:true, tail:.79, speed:1.09},
-        dachshund: {fur:0x302529, ear:0x271f23, light:0xcc672a, cream:0xb65729, dark:0x120f14,
-            collar:0x267d78, height:.64, chest:.88, width:.89, muzzle:1.41, flap:1.16, tail:.56, speed:1.12},
-        dalmatian: {fur:0xf7f5ef, ear:0x252229, light:0xffffff, cream:0xfffdf5, dark:0x1e1c23,
-            collar:0xbb362b, height:1.04, chest:.94, width:.93, muzzle:1.15, flap:.87, tail:.65, speed:1.02},
-        frenchie: {fur:0xc79568, ear:0x553735, light:0xf0cd99, cream:0xfff3e5, dark:0x352829,
-            collar:0x35548b, ears:'bat', height:.74, chest:1.15, width:1.17, muzzle:.57, speed:1.06}
+    const earProfiles = {
+        // Height, width, distance from crown to tip
+        point:[.45,.184,.105], tall:[.57,.168,.069], small:[.337,.175,.124],
+        round:[.50,.217,.219], bat:[.485,.171,.118], fan:[.49,.237,.309], tip:[.36,.184,.114]
     };
 
-    function buildCompanion(kind, breed) {
+    // Carve locks into the existing surfaces, without adding meshes for each curl.
+    function curls(p, shade) {
+        const wave = Math.sin(p.x*45 + Math.sin(p.z*31))*Math.sin(p.y*44 + p.z*12)
+            + .56*Math.cos(p.y*38+p.x*9)*Math.cos(p.z*42);
+        p.x *= 1 + .058*wave;
+        p.z *= 1 + .064*wave;
+        p.y += .011*wave;
+        shade.multiplyScalar(.94 + .12*wave);
+    }
+
+    function markings(style, p, shade, dark, light) {
+        const {x,y,z} = p;
+        if (style.merle) {
+            const field = Math.sin(24*x + 7*z + Math.cos(y*33)) + Math.cos(20*y + Math.sin(z*30) + x*9);
+            shade.lerp(dark,clamp((field-.67)*3));
+            shade.lerp(light,clamp((-field-1.04)*2)*.38);
+        }
+        if (style.brindle) shade.lerp(dark,.64*clamp(Math.sin(55*x + 21*z + 12*y + 2*Math.sin(y*17))*1.6));
+        if (style.ticks) shade.lerp(dark,clamp((Math.cos(73*x+z*28)+Math.sin(76*y+x*17)-1.29)*1.9));
+    }
+
+    // The head and torso meet at the collar for all leg lengths.
+
+    function buildCompanion(kind, style) {
         const cat = kind === 'cat', puppy = kind === 'puppy';
-        const style = breeds[breed] || {};
         const fur = style.fur ?? (cat ? 0x788494 : puppy ? 0xd8aa7a : 0xc18a60);
         const cream = new T.Color(style.cream ?? (cat ? 0xfaf5ef : 0xffebd0));
         const dark = new T.Color(style.dark ?? (cat ? 0x353d50 : 0x643a2d));
         const light = new T.Color(style.light ?? (cat ? 0xb9c6cd : 0xefbd8a));
-        const fluff = style.fluff || 1, spotted = breed === 'dalmatian';
-        const short = breed === 'frenchie', tan = breed === 'dachshund', mask = breed === 'shepherd';
+        const {fluff = 1, spots:spotted, flat:short, points:tan, mask, ruff = 0} = style;
         const height = (style.height || 1) * (puppy ? .88 : 1);
         const torso = group(pet, 0, (height-1)*.05, 0);
-        torso.scale.set(style.chest || 1, height, tan ? 1.24 : 1);
+        torso.scale.set(style.chest || 1, height, style.length || 1);
         // Spots are defined on each curved surface, not floating decals.
         function spots(p, shade, centers) {
             for (const [x,y,z,r] of centers) {
@@ -323,8 +326,15 @@ async function createEngine() {
             else shade.lerp(dark, clamp(-v)*.37);
             const bib = .90 - .13*falloff((p.y-.71)/.27) + .038*Math.sin(19*u + wave);
             shade.lerp(cream, clamp((v-bib+.23)*6) * clamp(6*(p.y-.13)));
-            if (mask || breed === 'beagle') shade.lerp(dark, clamp((.34-v+.13*wave)*5));
+            if (style.saddle) shade.lerp(dark, clamp((.34-v+.13*wave)*5));
             if (spotted) spots(p,shade,saddleSpots);
+            markings(style,p,shade,dark,light);
+            if (ruff) {
+                const mane = ruff*falloff((p.y-.715)/.206);
+                p.x *= 1+(.29+.059*wave)*mane;
+                p.z += .06*mane*v;
+            }
+            if (style.curls) curls(p,shade);
             if (style.wavy) p.z += .021*wave*clamp(v)*clamp(p.y*2);
             shade.multiplyScalar(.95 - .37*falloff((p.y-.94)/.158) - .31*falloff((p.y-.13)/.13));
         }, spotted ? 84 : 54, spotted ? 9 : 4);
@@ -341,6 +351,7 @@ async function createEngine() {
                 if (cat) shade.lerp(dark, .68*clamp(Math.sin(p.y*27+v*1.6)*2));
                 else shade.lerp(light, .36*clamp(v));
                 if (spotted) shade.lerp(dark,clamp((Math.cos(p.y*24 + side)+Math.sin(u*11+v*3)-1.38)*4));
+                markings(style,p,shade,dark,light);
                 shade.multiplyScalar(.84-.29*clamp(-u*side)+.17*clamp(p.y*3));
             });
             thigh.position.x = side * (cat ? .283 : .36);
@@ -353,6 +364,7 @@ async function createEngine() {
                 if (cat) shade.lerp(dark, .64*clamp(1.7*Math.sin(p.y*35 + v)));
                 shade.lerp(cream, clamp((.38-p.y+.035*u)*7) * (cat ? 1 : .82));
                 if (spotted) spots(p,shade,legSpots);
+                markings(style,p,shade,dark,light);
                 p.x += side*(p.y-.3)*.06;
                 shade.multiplyScalar(1-.55*clamp((p.y-.68)*5)-.18*clamp(-v));
             }, spotted ? 36 : 24, spotted ? 8 : 4);
@@ -424,17 +436,17 @@ async function createEngine() {
             } else if (spotted) {
                 spots(p, shade, faceSpots);
             } else if (mask || short || tan) {
+                markings(style,p,shade,dark,light);
                 if (mask) shade.lerp(dark, clamp((.19-y+.11*Math.cos(u*6))*8)*clamp(v*2)+
                     .7*clamp((y-.34)*7)*clamp(.65-v));
                 if (short) {
                     shade.lerp(dark,clamp((.26-y-.38*x)*8)*clamp(v*2));
-                    shade.lerp(cream,clamp((.055+.04*Math.sin(y*12)-x)*22)*clamp(v*2));
                     p.z += .01*Math.cos(88*y)*falloff((y-.2)/.08)*clamp(v);
                 }
                 shade.lerp(light,clamp(brow*(tan ? 2 : 1.15)));
                 if (tan) shade.lerp(light,clamp(1.7*falloff((y+.15)/.09)*falloff((x-.312)/.08))*clamp(v*2));
-            } else if (breed === 'husky' || breed === 'shiba') {
-                const husky = breed === 'husky';
+            } else if (style.nordic || style.cheeks) {
+                const husky = style.nordic;
                 const browLine = .14 + .07*falloff((x-.215)/.113) - .17*falloff(x/.087);
                 const cheeks = clamp((browLine-y)*28)*clamp((v-.12)*3);
                 shade.lerp(cream,husky ? Math.max(cheeks,falloff(x/.047)*clamp(v*2)*clamp((.35-y)*10))
@@ -442,26 +454,66 @@ async function createEngine() {
                 if (husky) shade.lerp(dark,clamp((x-.23)*6)*falloff((y-.062)/.048)*clamp(v*4));
                 else shade.lerp(cream,brow);
                 p.x *= 1+.115*falloff((y+.132)/.125);
-            } else if (breed === 'labrador' || breed === 'golden') {
+            } else if (style.fur && !style.blaze) {
+                markings(style,p,shade,dark,light);
                 shade.lerp(light,.66*brow+.44*clamp(.11-y));
                 if (style.wavy) p.y += .011*Math.cos(u*17)*clamp((y-.32)*8);
             } else {
-                const blaze = falloff((p.x-.015*Math.sin(y*12))/(.066+.038*falloff((y-.24)/.09)));
                 shade.lerp(light, .7*brow);
-                shade.lerp(cream, (style.blaze ? clamp(2.5*blaze) : .92*blaze)*clamp(2*v)*clamp((.36-y)*6));
                 shade.lerp(cream, clamp((-y-.023)*4.8)*clamp(v*1.8));
+            }
+            if (!cat && (style.blaze || !style.fur)) {
+                const blaze = falloff((p.x-.015*Math.sin(y*12))/(.066+.038*falloff((y-.24)/.09)));
+                shade.lerp(cream, (style.blaze ? clamp(2.5*blaze) : .92*blaze)*clamp(2*v)*clamp((.36-y)*6));
+            }
+            if (style.patch) shade.lerp(dark,clamp((.23-Math.hypot(p.x+.275,y-.118+.026*Math.sin(26*u)))*26)*clamp(3*v));
+            if (style.wrinkles) {
+                const fold = Math.cos(69*y+23*x*x)*falloff((y-.266)/.113)*clamp(2*v);
+                p.z += .017*fold;
+                shade.multiplyScalar(.96+.12*fold);
+            }
+            if (style.bridge) p.z += .078*falloff(x/.159)*falloff((y-.14)/.24)*clamp(2*v);
+            if (style.curls && y>.19) {
+                const volume = clamp((y-.19)*7);
+                p.x *= 1+.21*volume;
+                p.z *= 1+.19*volume;
+                p.y += .127*volume*clamp((y-.24)*4);
+                if (y>.23) curls(p,shade);
+            }
+            if (ruff) {
+                const volume = ruff*falloff((y+.095)/.287)*clamp((.86-v)*3);
+                p.x *= 1+volume*(.216+.04*Math.cos(37*y+v*4));
+                p.y -= .04*volume;
+                p.z *= 1+.17*volume;
             }
             shade.lerp(dark, .89*socket);
             shade.multiplyScalar(1 - .41*clamp((-y-.235)*6) - .24*clamp((x-.32)*8));
         }, 80, 5);
         coat(skull, cat ? .021 : .016*fluff, 1.4);
 
+        if (style.crest) {
+            const crown = sculpt(head, [
+                [.225,0,0],[.284,.33,.32],[.36,.452,.396],[.473,.413,.363],
+                [.573,.284,.265],[.61,.12,.124],[.626,0,0]
+            ], style.cream, (p, shade, u, v) => {
+                p.x *= .86+.093*Math.sin(v*22+u*7);
+                p.y -= .065*Math.sin(u*19)*clamp(v)*clamp((.44-p.y)*6);
+                shade.multiplyScalar(.84+.19*clamp((p.y-.27)*4));
+            }, 52, 5);
+            coat(crown,.041,1.9);
+        }
+        if (style.topknot) {
+            ball(head,style.light,0,.487,0,.133,.154,.13);
+            for (const sign of sides) {
+                const loop = ball(head,0xc3364b,sign*.074,.47,.167,.083,.05,.043);
+                loop.rotation.z = sign*.3;
+            }
+            ball(head,0xffac76,0,.47,.19,.042);
+        }
         const innerEar = new T.Color(mask || short ? 0x844743 : 0xe59a88);
-        const eyeSize = short ? .985 : breed === 'shiba' ? .74 : .85;
+        const eyeSize = style.eyeSize || (short ? .985 : .85);
         const upright = !!style.ears;
-        const earHeight = {point:.45,tall:.57,small:.337,round:.5,bat:.485}[style.ears];
-        const earWidth = {point:.184,tall:.168,small:.175,round:.217,bat:.171}[style.ears];
-        const earLean = {point:.105,tall:.069,small:.124,round:.219,bat:.118}[style.ears];
+        const [earHeight,earWidth,earLean] = earProfiles[style.ears] || [];
         for (const side of sides) {
             const eye = group(head, side*eyeX, cat ? .031 : .059, cat ? .348 : .363);
 
@@ -490,6 +542,10 @@ async function createEngine() {
                 [.74*earHeight,earWidth*(short ? .89 : .54),.069,-.018,earLean*.85],
                 [.93*earHeight,earWidth*(short ? .55 : .255),.042,-.011,earLean],
                 [earHeight,0,0,0,earLean]
+            ] : style.fold ? [
+                [-.55,0,0,.356,.025],[-.47,.051,.056,.337,.044],
+                [-.26,.105,.094,.279,.075],[-.04,.137,.133,.188,.088],
+                [.096,.14,.151,.093,.063],[.162,.097,.118,.049,.015],[.187,0,0,.026,-.013]
             ] : [
                 [-.635,0,0,.044,.123],[-.594,.083,.125,.061,.14],
                 [-.49,.13,.205,.07,.159],[-.342,.127,.221,.042,.192],
@@ -504,6 +560,16 @@ async function createEngine() {
                     shade.lerp(cream,clamp((v-.26)*5)*clamp(1-h)*.75);
                     shade.lerp(innerEar,cup*.86);
                     shade.lerp(dark,clamp((h-.7)*2));
+                    if (style.ears === 'tip') {
+                        const tip = clamp((h-.56)*2.3);
+                        p.z += tip*.18;
+                        p.y -= tip*tip*.24;
+                    }
+                    if (style.fringe) {
+                        const wisps = clamp(u*3)*(.5+.5*Math.cos(p.y*64+v*3));
+                        p.x += wisps*.07;
+                        p.y -= wisps*.086;
+                    }
                 } else if (cat) {
                     const cup = clamp((v-.32)*2.5)*clamp((.386-p.y)*9)*clamp(8*p.y+.45);
                     p.z -= .127*cup*v;
@@ -511,8 +577,13 @@ async function createEngine() {
                     shade.lerp(innerEar, clamp(cup*1.44));
                     shade.lerp(dark, clamp((p.y-.318)*8));
                 } else {
-                    p.x -= .051*falloff((v-.45)/.29)*clamp(u*3);
+                    if (!style.fold) p.x -= .051*falloff((v-.45)/.29)*clamp(u*3);
                     if (style.wavy) p.x += .031*Math.sin(p.y*29+v*5)*clamp(-p.y*4);
+                    if (style.curls) {
+                        p.x += .04*u;
+                        p.z *= 1.21;
+                        curls(p,shade);
+                    }
                     if (spotted && side===1) shade.lerp(cream,clamp(2*Math.sin(16*p.y+u*4)));
                     shade.lerp(dark, .39*clamp(.24-p.y) + .47*clamp(-u));
                     shade.lerp(light, .23*clamp((p.y+.22)*3));
@@ -521,12 +592,22 @@ async function createEngine() {
             flap.scale.x = side;
             flap.scale.y = style.flap || 1;
             coat(flap,.016*fluff);
+            if (style.brows) {
+                const tuft = sculpt(head, [
+                    [-.04,0,0],[-.021,.114,.048],[.016,.138,.064],[.053,.091,.042],[.069,0,0]
+                ], style.light, (p,shade,u) => {
+                    p.y -= .061*u*u+.011*Math.sin(u*14);
+                    p.z -= .058*side*u;
+                }, 24, 3);
+                tuft.position.set(side*.226,.219,.348);
+                coat(tuft,.035);
+            }
         }
 
         // Move nose, lips, jaw pivot and animated tongue as a unit.
         const face = group(head, 0, 0, .35*(1-(style.muzzle || 1)));
         face.scale.z = style.muzzle || 1;
-        face.scale.x = tan ? .815 : short ? 1.12 : 1;
+        face.scale.x = style.narrow ? .815 : short || style.wrinkles ? 1.12 : 1;
         const snout = group(face, 0, 0, 0);
         const jaw = group(face, 0, -.17, .211);
         if (cat) {
@@ -581,6 +662,20 @@ async function createEngine() {
             }, 56, 4);
             curve(snout, 0x573025, [[0,-.113,.678],[0,-.171,.674],[0,-.21,.646],[0,-.236,.586]],.009);
             for (const side of sides) {
+                if (style.beard) {
+                    const whiskers = sculpt(snout, [
+                        [-.35,0,0,.463,.278],[-.306,.083,.072,.46,.257],
+                        [-.203,.132,.093,.48,.225],[-.095,.133,.086,.467,.19],
+                        [-.03,.095,.073,.424,.163],[.013,0,0,.405,.148]
+                    ],style.cream,(p,shade,u,v) => {
+                        p.y *= style.beard;
+                        p.y += .041*Math.sin(u*14)*clamp(-p.y*4);
+                        p.z -= .065*u;
+                        shade.multiplyScalar(.94+.09*v+.09*Math.sin(u*18));
+                    },32,4);
+                    whiskers.scale.x = side;
+                    coat(whiskers,.035);
+                }
                 curve(snout, 0x452224, [[side*.11,-.236,.596],[side*.182,-.211,.573],[side*.235,-.173,.55],[side*.254,-.162,.491]],.011);
                 for (const [x,y,z] of [[.105,-.161,.669],[.157,-.139,.648],[.15,-.178,.631]]) {
                     ball(snout,0xb67945,side*x,y,z,.009);
@@ -602,7 +697,7 @@ async function createEngine() {
             pit.rotation.z = side*.41;
             pit.rotation.y = side*.55;
         }
-        const tongue = makeTongue(face, cat);
+        const tongue = makeTongue(face, cat, style.tongue);
 
         const path = new T.CatmullRomCurve3((cat ? [
             [0,0,0],[.31,-.038,-.18],[.556,.154,-.148],[.671,.547,.031],[.62,.782,.088],[.48,.813,.137]
@@ -693,11 +788,14 @@ async function createEngine() {
         modelRoot.add(pet);
         tail = companion = null;
         const domestic = ['dog','puppy','cat'].includes(kind);
-        camera.zoom = ({shepherd:.97,husky:1.04,corgi:1.18,dachshund:1.23,frenchie:1.15,beagle:1.16})[breed] || (domestic ? 1.10 : 1.05);
+        const style = PetCareDogs.byId.get(breed)?.style || {};
+        const top = earProfiles[style.ears]?.[0] || (style.curls || style.crest || style.topknot ? .37 : .25);
+        const rise = (style.height || 1) - 1 + (top-.25)*1.12;
+        camera.zoom = domestic ? Math.max(.91, Math.min(1.22, 1.1-.48*rise)) : 1.05;
         camera.updateProjectionMatrix();
         const cream = 0xffe6bd, pink = 0xe9a39d;
         if (domestic) {
-            buildCompanion(kind, breed);
+            buildCompanion(kind, style);
         } else if (['rabbit','hamster'].includes(kind)) {
             const rabbit = kind === 'rabbit', hamster = kind === 'hamster';
             const fur = rabbit ? 0xf4ece0 : 0xdca262;

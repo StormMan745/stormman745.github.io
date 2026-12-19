@@ -133,12 +133,35 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     };
     await canvas('dog:classic');
     await open();
-    const ids=['classic','labrador','golden','corgi','husky','shiba','shepherd','beagle','dachshund','dalmatian','frenchie'];
+    const ids=await page.evaluate(()=>PetCareDogs.models.map(d=>d.id));
+    assert(ids.length>=132 && new Set(ids).size===ids.length);
+    assert.deepEqual(await page.evaluate(()=>PetCareDogs.models.flatMap(d=>d.words.filter(w=>
+      PetCareDogs.match(w)!==d || !PetCareDogs.search(w).includes(d)))),[]);
+    assert.equal(await page.locator('#dogBreeds option').count(),ids.length-1);
     assert.equal(await page.locator('#dogChoices button').count(),ids.length+1);
-    for (const id of ids) {
-      await selectDog(id);await canvas('dog:'+id,'cover');
-      assert.equal(await page.locator('#dogChoices [aria-pressed=true]').getAttribute('data-dog'),id);
-    }
+    await page.evaluate(async()=>{
+      const buttons=document.querySelectorAll('#dogChoices button[data-dog]');
+      for (const button of buttons) {
+        const id=button.dataset.dog;
+        if (!id) continue;
+        button.click();
+        const start=performance.now();
+        while (document.querySelector('[data-pet-scene="cover"] canvas')?.dataset.model!=='dog:'+id) {
+          if(performance.now()-start>5000)throw Error('Missing 3D model '+id);
+          await new Promise(requestAnimationFrame);
+        }
+        if (button.getAttribute('aria-pressed')!=='true'||document.querySelectorAll('.pet-scene canvas').length!==1)
+          throw Error('Invalid selection '+id);
+      }
+    });
+    const search=page.locator('#dogSearch');
+    await search.fill('pomeranian');await selectDog('pomeranian');await canvas('dog:pomeranian','cover');
+    await search.fill('неттакойпороды');
+    assert.equal(await page.locator('#dogChoices button').count(),0);
+    await canvas('dog:pomeranian','cover');
+    await search.fill('шпиц');assert(await page.locator('#dogChoices [data-dog="pomeranian"]').isVisible());
+    await search.fill('');
+    assert.equal(await page.locator('#dogChoices [aria-pressed=true]').getAttribute('data-dog'),'pomeranian');
     for (const [width,height] of [[320,568],[390,844],[1280,720]]) {
       await page.setViewportSize({width,height});
       assert(await page.locator('#dogChoices').evaluate(el=>el.clientWidth>=el.scrollWidth-1),'Grid at '+width);
@@ -147,7 +170,10 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.evaluate(()=>openPetForm(false));
     const breed=page.locator('#breedInput'),petType=page.locator('#animalInput'),model=page.locator('#dogModelInput');
     for(const [text,id] of [['Вельш-корги пемброк','corgi'],['Siberian Husky','husky'],['Шиба ину','shiba'],
-      ['Немецкая овчарка','shepherd'],['Далматинец','dalmatian'],['Метис','classic'],['Лабрадор-ретривер','labrador']]){
+      ['Немецкая овчарка','shepherd'],['Далматинец','dalmatian'],['Щенок бордер-колли','border'],
+      ['корги кардиган','cardigan'],['АЛАБАЙ','alabai'],['Йорк','yorkie'],['Той пудель','toy-poodle'],
+      ['Русская цветная болонка','bolonka'],['Хаски, метис','husky'],['Такса длинношёрстная','long-dachshund'],
+      ['Bichon Frisé','bichon'],['Джек-рассел-терьер','jack'],['Метис','classic'],['Лабрадор-ретривер','labrador']]){
       await breed.fill(text);await canvas('dog:'+id,'preview');
     }
     await page.locator('#dogSelector button').last().click();await canvas('dog:classic','preview');
@@ -161,7 +187,8 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await model.inputValue(),'');
     await page.locator('#nameInput').fill('Луна');
     await petType.selectOption('🐱');assert(await model.isHidden());await canvas('cat','preview');
-    await petType.selectOption('🐕');await breed.fill('Такса');await canvas('puppy:dachshund','preview');
+    await petType.selectOption('🐕');await breed.fill('Мальтипу');await canvas('puppy:maltipoo','preview');
+    await breed.fill('Такса');await canvas('puppy:dachshund','preview');
     await page.locator('#savePetButton').click();await page.locator('#petPage').waitFor();
     const puppy=await page.evaluate(()=>getActivePetKey());
     await page.evaluate(()=>showHome());await canvas('puppy:dachshund');
@@ -169,12 +196,18 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await open();await selectDog('');await save();await canvas('dog:labrador');
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
     available=false;await context.setOffline(true);
-    await open();await selectDog('beagle');await save();await canvas('dog:beagle');
-    await page.reload();await canvas('dog:beagle');
-    await page.evaluate(async()=>{const image=new Image();image.src='assets/dog-models.webp';await image.decode()});
+    await open();await search.fill('йорк');await selectDog('yorkie');await save();await canvas('dog:yorkie');
+    await page.reload();await canvas('dog:yorkie');
+    await page.evaluate(async()=>{
+      const image=new Image();
+      image.src=getComputedStyle(document.querySelector('.hero-pet-scene .dog-portrait')).backgroundImage.split('"')[1];
+      await image.decode();
+      if(image.width!==128*PetCareDogs.columns||image.height!==128*Math.ceil(PetCareDogs.models.length/PetCareDogs.columns))
+        throw Error('Stale dog portraits');
+    });
     available=true;await context.setOffline(false);await page.evaluate(()=>PetCareSync.flush());
     await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
-    assert.equal(profiles.get(uid).data.pet.dogModel,'beagle');
+    assert.equal(profiles.get(uid).data.pet.dogModel,'yorkie');
     await page.evaluate(id=>switchPet(id),puppy);await canvas('puppy:dachshund');
     await open();await selectDog('corgi');
     await page.evaluate(auth=>supabaseClient.auth.setSession({access_token:auth.access_token,refresh_token:auth.refresh_token}),session(other));
@@ -182,7 +215,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.locator('#coverDialog').waitFor({state:'hidden'});
     await canvas('dog:classic');
     assert.deepEqual(errors,[]);
-    console.log('PASS: 10 dog breeds, automatic and manual previews, puppy, non-dog, cancellation, offline sync, pet and account isolation.');
+    console.log('PASS:',ids.length,'dog models, search, automatic and manual previews, puppy, non-dog, cancellation, offline sync, pet and account isolation.');
     return;
   }
   if(process.argv.includes('--vethelp')){

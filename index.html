@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=4b884f54deb7">
+    <link rel="stylesheet" href="app.bundle.css?v=82e7ec9c6a8d">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -325,6 +325,11 @@
             <div class="pet-scene" data-pet-scene="cover" hidden><span class="pet-scene-fallback"></span></div>
         </div>
         <div id="coverChoices" role="group" aria-label="Выберите фон"></div>
+        <div class="dog-search" hidden>
+            <span data-icon="search" aria-hidden="true"></span>
+            <input id="dogSearch" type="search" placeholder="Поиск по породе" aria-label="Поиск по породе" aria-controls="dogChoices" autocomplete="off" spellcheck="false">
+            <span id="dogCount" role="status" aria-label="Найдено моделей"></span>
+        </div>
         <div id="dogChoices" role="group" aria-label="3D-модель собаки" hidden></div>
         <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden>
         <div class="cover-photo-tools" hidden>
@@ -1433,6 +1438,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=aadd7dc22508"></script>
+<script src="app.bundle.js?v=0b81f2f46d69"></script>
 </body>
 </html>
