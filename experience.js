@@ -1,5 +1,6 @@
 (() => {
     const paths = {
+        menu: 'M3 5q0-2 2-2h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2ZM14 5q0-2 2-2h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2ZM3 16q0-2 2-2h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2ZM14 17.5h7m-3.5-3.5v7',
         home: 'M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z',
         pet: 'M4 13c-2.8-.4-3-6-.1-5.8C6.5 7.5 7 13.4 4 13Zm16 0c2.8-.4 3-6 .1-5.8C17.5 7.5 17 13.4 20 13ZM9 8C6 8 5.2 2 8.3 2 11 2 12 8 9 8Zm6 0c3 0 3.8-6 .7-6C13 2 12 8 15 8Zm-3 3c-3.2 0-5.3 3.4-6.7 5.8-1.6 3.4 1.6 5.7 4.3 4.6a7 7 0 0 1 4.8 0c2.7 1.1 5.9-1.2 4.3-4.6C17.3 14.4 15.2 11 12 11Z',
         health: 'M20 13.5C23 10 22.8 4 17 4c-2 0-3.5.8-5 2.7C10.5 4.8 9 4 7 4 3.7 4 2 6.5 2 9M3 13h5l2-3 3 6 2-3h6L12 21l-5-4.5',
@@ -196,7 +197,9 @@
         const now = new Date();
         const hour = now.getHours();
         timeOfDay = hour < 5 || hour >= 21 ? 'night' : hour < 10 ? 'morning' : hour < 17 ? 'day' : 'dusk';
-        document.getElementById('homeGreeting').textContent = greetings[timeOfDay];
+        const greeting = document.getElementById('homeGreeting');
+        greeting.parentElement.dataset.period = timeOfDay;
+        greeting.textContent = greetings[timeOfDay];
         if (activeCover.scene === 'auto') showBackground(welcome, activeCover);
         if (draft && coverDialog.open) previewCover();
         const nextHour = new Date(now);
@@ -254,6 +257,12 @@
         }
         draft.scene = scene;
         previewCover();
+        if (!reducedMotion.matches) {
+            preview.querySelector('.pet-landscape')?.animate?.([
+                { opacity: .58, transform: 'scale(1.035)' },
+                { opacity: 1, transform: 'none' }
+            ], {duration: 310, easing: ease});
+        }
     }
 
     function buildChoices() {
@@ -471,6 +480,7 @@
         setScene(document.querySelector('[data-pet-scene="demo"]'), { animal: button.dataset.demoAnimal });
     }));
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const bottomNav = matchMedia('(max-width: 899px)');
     const ease = 'cubic-bezier(.18,.8,.24,1)';
     const root = document.documentElement;
     let activeSlide;
@@ -489,7 +499,10 @@
             stopTurn();
             return render();
         }
-        if (!event?.isTrusted || !document.startViewTransition || reducedMotion.matches || document.hidden) return render();
+        // On phones show the destination immediately. connectMotion animates that
+        // one live page, without capturing the whole screen and the WebGL canvas.
+        if (bottomNav.matches || !event?.isTrusted || !document.startViewTransition ||
+            reducedMotion.matches || document.hidden || event.target.closest('.bottom-menu [aria-current=page]')) return render();
         activeSlide?.cancel();
         const request = { back: !!event.target.closest('.page-header > button:first-child') };
         root.dataset.turn = 'forward';
@@ -515,12 +528,12 @@
     }
     window.addEventListener('petcare:account-reset', stopTurn);
     function slide(element, direction, distance = 28) {
-        if (reducedMotion.matches || !element?.animate) return;
-        const x = Math.min(innerWidth * .14, distance) * direction;
+        if (reducedMotion.matches || document.hidden || !element?.animate) return;
+        const x = Math.min(innerWidth * .075, distance) * direction;
         return element.animate([
-            { opacity: .18, transform: `translate3d(${x}px,0,0)` },
+            { opacity: .5, transform: `translate3d(${x}px,0,0)` },
             { opacity: 1, transform: 'translate3d(0,0,0)' }
-        ], { duration: distance > 30 ? 360 : 260, easing: ease });
+        ], { id: 'pc-slide', duration: distance > 30 ? 265 : 210, easing: ease });
     }
 
     // Animate whole cards, leaving forms, the map and the chat's own scroll area alone.
@@ -533,8 +546,6 @@
         '#storiesPage > .primary-button', '.stories-storage-note', '.story-card', '.profile-item',
         '.care-hub-heading', '.care-hub-link', '.care-card', '.extras-card', '.extras-record'
     ].join(',');
-    const bottomNav = matchMedia('(max-width: 899px)');
-
     function watchReveals(page) {
         if (!page || reducedMotion.matches || !window.IntersectionObserver || !page.animate ||
             page.matches('#authPage, #assistantPage, [id$="Form"]')) return;
@@ -545,6 +556,7 @@
         // waiting for an observer, so jumping, searching and printing stay safe.
         const viewport = new IntersectionObserver(entries => {
             let stagger = 0;
+            const mobile = bottomNav.matches;
             for (const {target, isIntersecting, boundingClientRect: rect, rootBounds} of entries) {
                 if (!rootBounds || !rect.height) continue;
                 if (!isIntersecting && rect.top >= rootBounds.bottom) {
@@ -557,13 +569,14 @@
                     !window.scrollY || document.hidden || target.matches(':focus-within') || !page.contains(target)) continue;
                 // A long swipe may already have carried the card well into view.
                 // Start partway through its motion so the text catches up immediately.
-                const advance = Math.min(160, Math.max(0, rootBounds.bottom - rect.top - 50) * .6);
-                const lift = Math.min(32, Math.max(18, rect.height * .18));
+                if (running.size >= 5 || (mobile && rect.top < rootBounds.height * .62)) continue;
+                const advance = Math.min(140, Math.max(0, rootBounds.bottom - rect.top - 50) * .6);
+                const lift = Math.min(mobile ? 16 : 24, Math.max(10, rect.height * .14));
                 const animation = target.animate([
-                    { opacity: .14, translate: '0 ' + lift + 'px', scale: '.985' },
-                    { opacity: 1, translate: '0 0', scale: '1' }
-                ], { id: 'pc-reveal', duration: 620, delay: stagger - advance, easing: 'cubic-bezier(.2,.76,.22,1)', fill: 'backwards' });
-                stagger = Math.min(stagger + 55, 110);
+                    { opacity: .5, translate: '0 ' + lift + 'px' },
+                    { opacity: 1, translate: '0 0' }
+                ], { id: 'pc-reveal', duration: mobile ? 325 : 420, delay: stagger - advance, easing: ease, fill: 'backwards' });
+                stagger = Math.min(stagger + 25, 50);
                 running.add(animation);
                 animation.onfinish = animation.oncancel = () => running.delete(animation);
             }
@@ -605,20 +618,27 @@
         indicator.className = 'nav-indicator';
         indicator.setAttribute('aria-hidden', 'true');
         nav.append(indicator);
+        let frame = 0;
         const move = () => {
+            frame = 0;
             const active = nav.querySelector('a[aria-current="page"]');
             const item = active && !active.offsetWidth ? nav.querySelector('.care-nav-more') : active;
-            nav.classList.toggle('has-indicator', !!item?.offsetWidth);
-            if (!item?.offsetWidth) return;
-            indicator.style.width = item.offsetWidth + 'px';
-            indicator.style.height = item.offsetHeight + 'px';
-            indicator.style.transform = `translate3d(${item.offsetLeft}px,${item.offsetTop}px,0)`;
+            if (!item?.offsetWidth) {
+                nav.classList.remove('has-indicator');
+                return;
+            }
+            const { offsetWidth, offsetHeight, offsetLeft, offsetTop } = item;
+            nav.classList.add('has-indicator');
+            indicator.style.width = offsetWidth + 'px';
+            indicator.style.height = offsetHeight + 'px';
+            indicator.style.transform = `translate3d(${offsetLeft}px,${offsetTop}px,0)`;
         };
-        const resize = new ResizeObserver(move);
+        const schedule = () => { frame ||= requestAnimationFrame(move); };
+        const resize = new ResizeObserver(schedule);
         resize.observe(nav);
         nav.querySelectorAll('a,.care-nav-more').forEach(item => resize.observe(item));
-        new MutationObserver(move).observe(nav, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
-        move();
+        new MutationObserver(schedule).observe(nav, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+        schedule();
     }
 
     // Observe only screen visibility. Data refreshes within the same screen stay still.
@@ -659,7 +679,7 @@
                 return;
             }
             if (turn) stopTurn();
-            activeSlide = slide(next, reverse ? -1 : 1, 84);
+            activeSlide = slide(next, reverse ? -1 : 1, bottomNav.matches ? 32 : 54);
         });
         for (const page of pages) observer.observe(page, { attributes: true, attributeFilter: ['style'] });
         reducedMotion.addEventListener?.('change', () => { activeSlide?.cancel(); stopTurn(); refreshReveals(); });

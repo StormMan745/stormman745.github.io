@@ -422,6 +422,48 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       }
       assert.deepEqual(await page.evaluate(()=>window.turnLog),['forward','back']);
     }
+    // Mobile gestures must render synchronously, with at most one live page slide.
+    await page.setViewportSize({width:390,height:844});
+    for (const view of ['health','reminders','pet','home']) {
+      await page.locator('.bottom-menu [data-pc-click="nav-'+view+'"]').click();
+      const state=await page.evaluate(()=>[
+        document.querySelector('.app > .page[style*="display: block"]')?.id,
+        document.documentElement.hasAttribute('data-turn'),
+        document.getAnimations().filter(a=>a.id==='pc-slide').length
+      ]);
+      assert.equal(state[0],view+'Page');
+      assert.equal(state[1],false);
+      assert.ok(state[2]<=1);
+    }
+    assert.equal(await page.locator('#homePetSwitcher').isVisible(),false);
+    await page.evaluate(()=>{appData.pets.push({id:'kitty',name:'Марсель',animal:'🐱'});renderPetSwitcher();});
+    await page.locator('#homePetSwitcher').selectOption('kitty');
+    assert.equal(await page.locator('#homePetName').textContent(),'Марсель');
+    await page.locator('#homePetSwitcher').selectOption('pet-one');
+    const quickAdd=async target=>{
+      await page.locator('.care-nav-more').click();
+      await page.locator('#careQuickAdd [data-target="new-'+target+'"]').click();
+    };
+    await quickAdd('task');
+    await page.locator('[data-count-step="1"]').click();
+    await page.locator('#routineTime2').fill('17:30');
+    await page.locator('[data-count-step="-1"]').click();
+    await page.locator('[data-count-step="1"]').click();
+    assert.equal(await page.locator('#routineTime2').inputValue(),'17:30');
+    await page.locator('#routineDialog .routine-cancel').click();
+    await page.setViewportSize({width:320,height:568});
+    for (const name of ['health','reminder']) {
+      await quickAdd(name);
+      const form=page.locator('#'+name+'Form');
+      assert.equal(await page.locator('.bottom-menu').isVisible(),false);
+      await form.locator('.form-commit button').evaluate(async button=>{
+        await Promise.all(button.closest('.page').getAnimations().map(a=>a.finished));
+      });
+      const rect=await form.locator('.form-commit button').boundingBox();
+      assert.ok(rect && rect.y>=0 && rect.y+rect.height<=568);
+      await form.locator('.page-header button').click();
+      assert.equal(await page.locator('.bottom-menu').isVisible(),true);
+    }
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.locator('.bottom-menu [data-pc-click="nav-pet"]').click();
     assert.equal(await page.locator('#petPage').evaluate(p=>p.getAnimations({subtree:true}).length),0);

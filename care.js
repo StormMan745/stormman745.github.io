@@ -31,7 +31,13 @@
     const closeDialog=()=>$('careDialog').close();
     const navigation=document.querySelector('.bottom-menu');
     for(const link of navigation.querySelectorAll('a[data-pc-click]')){const text=[...link.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('').trim();link.setAttribute('aria-label',text);for(const node of [...link.childNodes])if(node.nodeType===Node.TEXT_NODE)node.remove();const label=E('b',text,'care-nav-label');label.dataset.short=link.dataset.pcClick==='nav-reminders'?'Задачи':text;link.append(label);}
-    const more=button('','navigation-more');more.className='care-nav-more';more.setAttribute('aria-haspopup','dialog');more.append(E('span','•••'),E('b','Ещё'));navigation.append(more);
+    const more=button('','navigation-more');
+    more.className='care-nav-more';
+    more.setAttribute('aria-haspopup','dialog');
+    more.setAttribute('aria-controls','careDialog');
+    more.setAttribute('aria-label','Ещё разделы и быстрые действия');
+    more.append(window.PetCareExperience.icon('menu'),E('b','Ещё'));
+    navigation.append(more);
     function ensurePet(){if(!activeUserId||!appData.pet||appData.pet.isPlaceholder){alert('Сначала добавьте питомца.');return false;}return true;}
     const contextData=()=>medShared&&shared?shared.data:appData;
     const contextPet=()=>medShared&&shared?shared.data.pet:appData.pet;
@@ -122,9 +128,22 @@
     const saveJSON=(value,name)=>saveBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),name);
     const actions={home:()=>showHome(),medications:()=>openMedications(), 'course-add':()=>editCourse(), 'course-edit':c=>editCourse(c.dataset.id),dose:markDose,
         'navigation-more':()=>{
-            dialog('<h2>Другие разделы</h2><div class="care-more-menu" id="careMoreMenu"></div>');
+            dialog('<h2>Добавить</h2><div id="careQuickAdd" role="group" aria-label="Быстрые действия"></div><h3>Другие разделы</h3><div class="care-more-menu" id="careMoreMenu"></div>');
+            const shortcuts=appData.pet?.isPlaceholder
+                ? [['Добавить питомца','new-pet','pet']]
+                : [['Дело','new-task','check'],['Запись','new-health','health'],['Напоминание','new-reminder','reminders']];
+            for(const [label,target,icon] of shortcuts){
+                const control=button('','navigation-open',{target});
+                control.append(window.PetCareExperience.icon(icon),E('span',label));
+                control.setAttribute('aria-label',target==='new-pet'?label:'Добавить '+(target==='new-health'?'запись о здоровье':label.toLowerCase()));
+                if(target==='new-task' && window.PetCareRoutine.items().length>=20){
+                    control.disabled=true;
+                    control.lastElementChild.textContent='Уже 20 дел';
+                }
+                $('careQuickAdd').append(control);
+            }
             for(const [label,target,hint,icon] of [
-                ['Ветпомощь','nav-vethelp','Ветеринар онлайн и другие сервисы Petstory','stethoscope'],
+                ['Ветпомощь','nav-vethelp','Сервисы Petstory','stethoscope'],
                 ['Воспоминания','nav-stories','Фото, видео и музыка','photos'],
                 ['Профиль','nav-profile','Семейный уход, данные и настройки','profile'],
                 ['PetCare ассистент','nav-assistant','Вопросы об уходе за питомцем','assistant']
@@ -135,8 +154,13 @@
             }
         },
         'navigation-open':(control,event)=>{
-            const open={'nav-vethelp':showVetHelp,'nav-stories':showStories,'nav-profile':showProfile,'nav-assistant':showAssistant}[control.dataset.target];
+            const target=control.dataset.target;
+            const open={'nav-vethelp':showVetHelp,'nav-stories':showStories,'nav-profile':showProfile,'nav-assistant':showAssistant,
+                'new-health':openHealthForm,'new-reminder':openReminderForm}[target];
             closeDialog();
+            if(!activeUserId)return;
+            if(target.startsWith('new-') && (target==='new-pet'||appData.pet?.isPlaceholder))return openPetForm(true);
+            if(target==='new-task')return window.PetCareRoutine.open();
             if(open) return window.PetCareExperience.navigate(event,open);
         },
         'course-stop':async c=>{const data=contextData(),course=data.medicationCourses.find(x=>x.id===c.dataset.id);if(!course)return;course.stopped=!course.stopped;courseReminders(data,course);await saveContext();renderCourses()},

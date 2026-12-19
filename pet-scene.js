@@ -20,6 +20,8 @@ let enginePromise;
 let activeSlot;
 let currentAnimal;
 let visible = false;
+let obscured = false;
+let contextLost = false;
 let animationId = 0;
 let animationGeneration = 0;
 let rotation = 0;
@@ -31,7 +33,7 @@ const kinds = { '🐶': 'dog', '🐕': 'puppy', '🐱': 'cat', '🐰': 'rabbit',
 async function createEngine() {
     const T = await loadRenderer();
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.7));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 1.7));
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -781,25 +783,33 @@ async function createEngine() {
         renderer.domElement.dataset.model = key;
     }
 
+    let viewWidth, viewHeight;
     function resize() {
-        if (!activeSlot) return;
+        if (!activeSlot || contextLost) return false;
         const width = activeSlot.clientWidth, height = activeSlot.clientHeight;
-        if (!width || !height) return;
+        if (!width || !height || (viewWidth === width && viewHeight === height)) return false;
+        viewWidth = width;
+        viewHeight = height;
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        renderer.render(scene, camera);
+        return true;
     }
-    const resizeObserver = new ResizeObserver(resize);
+    // attach already draws once. The initial resize notification must not
+    // allocate another buffer or draw the previous animal in the new slot.
+    const resizeObserver = new ResizeObserver(() => {
+        if (resize() && visible && !obscured && !document.hidden) renderer.render(scene, camera);
+    });
     function attach(slot) {
-        resizeObserver.disconnect();
-        pedestal.visible = rimBase.visible = !['profile', 'cover'].includes(slot.dataset.petScene);
-        floor.position.y = pedestal.visible ? -.275 : -.05;
-        // Leave space for the base in the preview without shifting the home card.
-        camera.lookAt(0, pedestal.visible ? .90 : 1.08, 0);
-        slot.prepend(renderer.domElement);
-        resizeObserver.observe(slot);
-        slots.forEach(item => item.classList.toggle('has-model', item === slot));
+        if (renderer.domElement.parentElement !== slot) {
+            resizeObserver.disconnect();
+            pedestal.visible = rimBase.visible = !['profile', 'cover'].includes(slot.dataset.petScene);
+            floor.position.y = pedestal.visible ? -.275 : -.05;
+            camera.lookAt(0, pedestal.visible ? .90 : 1.08, 0);
+            slot.prepend(renderer.domElement);
+            resizeObserver.observe(slot);
+            slots.forEach(item => item.classList.toggle('has-model', item === slot));
+        }
         resize();
     }
     function draw(time = 0, snap = false) {
@@ -814,22 +824,32 @@ async function createEngine() {
     }
     renderer.domElement.addEventListener('webglcontextlost', event => {
         event.preventDefault();
+        contextLost = true;
         cancelAnimationFrame(animationId);
         activeSlot?.classList.remove('has-model');
     });
-    renderer.domElement.addEventListener('webglcontextrestored', () => { activeSlot?.classList.add('has-model'); resize(); resume(); });
-    return { attach, buildAnimal, draw, resize };
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+        contextLost = false;
+        renderer.domElement.parentElement?.classList.add('has-model');
+        resize();
+        resume();
+    });
+    return { attach, buildAnimal, draw };
 }
 
-function resume() {
+function canDraw() {
+    return visible && !document.hidden && !obscured && !contextLost;
+}
+
+function resume(alreadyDrawn = false) {
     const generation = ++animationGeneration;
     cancelAnimationFrame(animationId);
-    if (!visible || document.hidden || !enginePromise) return;
+    if (!canDraw() || !enginePromise) return;
     enginePromise.then(engine => {
-        if (!engine || !visible || document.hidden || generation !== animationGeneration) return;
-        if (reducedMotion.matches) { engine.draw(); return; }
+        if (!engine || !canDraw() || generation !== animationGeneration) return;
+        if (reducedMotion.matches) { if (alreadyDrawn !== true) engine.draw(0, true); return; }
         const tick = time => {
-            if (!visible || document.hidden || generation !== animationGeneration) return;
+            if (!canDraw() || generation !== animationGeneration) return;
             if (time - lastFrame > 32) { engine.draw(time); lastFrame = time; }
             animationId = requestAnimationFrame(tick);
         };
@@ -840,7 +860,7 @@ function resume() {
 async function chooseSlot() {
     const slot = slots.find(item => !item.hidden && (!coverDialog?.open || item.dataset.petScene === 'cover')
         && item.getClientRects().length && item.closest('.page')?.style.display !== 'none');
-    if (!slot) { activeSlot = null; visible = false; cancelAnimationFrame(animationId); return; }
+    if (!slot) { activeSlot = null; visible = false; resume(); return; }
     const animal = (kinds[slot.dataset.animal] || 'dog') + (slot.dataset.dogModel ? ':' + slot.dataset.dogModel : '');
     const sameModel = activeSlot === slot && currentAnimal === animal;
     activeSlot = slot;
@@ -855,8 +875,8 @@ async function chooseSlot() {
     rotation = tilt = 0;
     engine.attach(slot);
     engine.buildAnimal(animal);
-    engine.draw(0, true);
-    resume();
+    if (canDraw()) engine.draw(performance.now(), true);
+    resume(true);
 }
 
 const visibilityObserver = new IntersectionObserver(entries => {
@@ -866,8 +886,12 @@ const visibilityObserver = new IntersectionObserver(entries => {
         else resume();
     }
 });
-const mutationObserver = new MutationObserver(chooseSlot);
-if (coverDialog) mutationObserver.observe(coverDialog, { attributes: true, attributeFilter: ['open'] });
+const mutationObserver = new MutationObserver(() => {
+    obscured = !!document.querySelector('dialog[open]:not(#coverDialog)');
+    if (obscured) resume();
+    else chooseSlot();
+});
+document.querySelectorAll('dialog').forEach(dialog => mutationObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] }));
 slots.forEach(slot => {
     visibilityObserver.observe(slot);
     mutationObserver.observe(slot, { attributes: true, attributeFilter: ['data-animal', 'data-dog-model', 'hidden'] });

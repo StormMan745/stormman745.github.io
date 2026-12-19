@@ -164,7 +164,9 @@
         $('routineFormStatus').textContent = '';
         $('routineStatus').textContent = '';
         busy = false; setBusy(false);
-        dialog.showModal(); $('routineName').focus();
+        dialog.showModal();
+        dialog.scrollTop = 0;
+        if (!task || !matchMedia('(pointer: coarse)').matches) $('routineName').focus({ preventScroll: true });
     }
     function rememberTimes() {
         if (!editing) return;
@@ -188,6 +190,7 @@
     function setBusy(value) {
         busy = value;
         for (const element of $('routineForm').elements) element.disabled = value;
+        updateStepper();
         $('routineSave').textContent = value ? 'Сохраняю…' : 'Сохранить';
         $('routineForm').setAttribute('aria-busy', String(value));
     }
@@ -297,7 +300,20 @@
         }
     }
     $('routineForm').addEventListener('submit', event => { event.preventDefault(); commit(); });
-    $('routineChecks').addEventListener('input', () => renderTimeInputs());
+    const countField = $('routineChecks');
+    const stepButtons = dialog.querySelectorAll('[data-count-step]');
+    function updateStepper() {
+        const n = countField.valueAsNumber;
+        for (const button of stepButtons) {
+            button.disabled = busy || (button.dataset.countStep === '-1' ? n <= +countField.min : n >= +countField.max);
+        }
+    }
+    for (const button of stepButtons) button.addEventListener('click', () => {
+        const count = countField.valueAsNumber || 0;
+        countField.value = Math.min(+countField.max, Math.max(+countField.min, Math.round(count) + Number(button.dataset.countStep)));
+        countField.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    countField.addEventListener('input', () => { updateStepper(); renderTimeInputs(); });
     $('routineTimesGrid').addEventListener('input', rememberTimes);
     async function savePushPreferences() {
         if (pushSave || !activeUserId || appData.pet?.isPlaceholder) return;
@@ -352,6 +368,6 @@
     window.addEventListener('petcare:account-ready', refreshDay);
     window.addEventListener('petcare:account-reset', () => { dialog.close(); renderedKey = ''; markedFocus = null; pushSave = null; pendingTasks.clear(); $('routineStatus').textContent = ''; });
     document.addEventListener('visibilitychange', refreshDay);
-    window.PetCareRoutine = { render, items, toggle, isCompleted, setMark, markId, completedIds };
+    window.PetCareRoutine = { render, items, open, toggle, isCompleted, setMark, markId, completedIds };
     render(); refreshDay();
 })();
