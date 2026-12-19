@@ -1,3 +1,8 @@
+/* Keep the source visible on existing health records. */
+.clinic-import-label {
+    display: inline-block; padding: 5px 11px; border-radius: 12px; font-size: 13px;
+    color: var(--accent-text); background: var(--accent-soft); font-weight: 650; margin: 0;
+}
 /* Shared typography and controls for the web and packaged clients. */
 @font-face {
     font-family: Onest;
