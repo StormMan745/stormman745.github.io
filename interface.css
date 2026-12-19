@@ -1032,11 +1032,10 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 #coverDialog #coverHint { font-size: 13px; font-weight: 450; color: var(--secondary); line-height: 1.4; }
 #coverDialog #coverHint.cover-error { color: #aa3227; }
 #coverDialog .cover-photo-tools label { display: flex; margin: 0; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
-.dog-portrait {
-    display: block; width: 1em; height: 1em;
-    background: url(assets/dog-models.webp?v=2) no-repeat;
-}
-.pet-scene-fallback .dog-portrait { width: auto; height: 77%; max-width: 100%; aspect-ratio: 1; }
+.dog-portrait, .cat-portrait { display: block; width: 1em; height: 1em; background-repeat: no-repeat; }
+.dog-portrait { background-image: url(assets/dog-models.webp?v=2); }
+.cat-portrait { background-image: url(assets/cat-models.webp?v=1); }
+.pet-scene-fallback :is(.dog-portrait,.cat-portrait) { width: auto; height: 77%; max-width: 100%; aspect-ratio: 1; }
 #coverModes {
     flex: 1; display: grid; grid-template-columns: 2fr 3fr; background: var(--canvas);
     border-radius: 14px; padding: 3px; gap: 3px;
@@ -1074,7 +1073,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; text-wrap: balance;
     box-shadow: 0 2px 3px #264a3610;
 }
-#dogChoices .dog-portrait, #dogChoices button > .pc-icon:first-child {
+#dogChoices :is(.dog-portrait,.cat-portrait), #dogChoices button > .pc-icon:first-child {
     width: clamp(42px,6.6dvh,62px); height: clamp(42px,6.6dvh,62px);
 }
 #dogChoices button > .pc-icon:first-child { padding: 9px; color: var(--accent); }

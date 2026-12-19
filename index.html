@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=f7cef46a8c64">
+    <link rel="stylesheet" href="app.bundle.css?v=05ffd00b4ffb">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -330,7 +330,7 @@
             <input id="dogSearch" type="search" placeholder="Поиск по породе" aria-label="Поиск по породе" aria-controls="dogChoices" autocomplete="off" spellcheck="false">
             <span id="dogCount" role="status" aria-label="Найдено моделей"></span>
         </div>
-        <div id="dogChoices" role="group" aria-label="3D-модель собаки" hidden></div>
+        <div id="dogChoices" role="group" aria-label="3D-модель питомца" hidden></div>
         <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden>
         <div class="cover-photo-tools" hidden>
             <button id="coverReplace" type="button">Заменить фото</button>
@@ -612,7 +612,7 @@
             </div>
             <div id="dogSelector" hidden>
                 <button type="button" data-icon="back" aria-label="Предыдущая модель"></button>
-                <select id="dogModelInput" aria-label="Выбор 3D-модели собаки" aria-describedby="petModelHint"></select>
+                <select id="dogModelInput" aria-label="Выбор 3D-модели питомца" aria-describedby="petModelHint"></select>
                 <button type="button" data-icon="forward" aria-label="Следующая модель"></button>
             </div>
         </div>
@@ -1469,6 +1469,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=a59b35ba09f9"></script>
+<script src="app.bundle.js?v=9c6986beaa20"></script>
 </body>
 </html>

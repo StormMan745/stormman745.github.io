@@ -90,31 +90,35 @@
 
     const labels = { '🐶': 'Собака', '🐕': 'Щенок', '🐱': 'Кошка', '🐰': 'Кролик', '🐹': 'Хомяк', '🐦': 'Птица', '🦜': 'Попугай', '🐢': 'Черепаха', '🐠': 'Рыбка' };
     // Keep the visual choice separate from the breed used in the pet's records.
-    const dogs = PetCareDogs;
-    const isDog = pet => pet?.animal === '🐶' || pet?.animal === '🐕';
-    const dogChoice = pet => dogs.byId.has(pet?.dogModel) ? pet.dogModel : '';
-    const dogFor = pet => dogs.byId.get(pet?.dogModel) || dogs.match(pet?.breed);
-    function portrait({index}) {
+    const dogs = {...PetCareDogs, kind:'dog', field:'dogModel', label:'собаки', example:'корги'};
+    const cats = {...PetCareCats, kind:'cat', field:'catModel', label:'кошки', example:'мейн-кун'};
+    const catalogFor = animal => animal === '🐱' ? cats : animal === '🐶' || animal === '🐕' ? dogs : null;
+    const manualModel = (pet, catalog) => catalog?.byId.has(pet[catalog.field]) ? pet[catalog.field] : '';
+    const modelFor = (pet, catalog) => catalog.byId.get(pet[catalog.field]) || catalog.match(pet.breed);
+    function portrait({index}, catalog) {
         const node = document.createElement('span');
-        node.className = 'dog-portrait';
+        node.className = catalog.kind+'-portrait';
         node.setAttribute('aria-hidden', 'true');
-        const cols = dogs.columns, rows = Math.ceil(dogs.models.length/cols);
+        const cols = catalog.columns, rows = Math.ceil(catalog.models.length/cols);
         node.style.backgroundSize = cols*100+'% '+rows*100+'%';
         node.style.backgroundPosition = index%cols*100/(cols-1)+'% '+Math.floor(index/cols)*100/(rows-1)+'%';
         return node;
     }
     function setScene(element, pet) {
         if (!element) return;
-        const dog = isDog(pet) ? dogFor(pet) : null;
         const animal = pet?.animal || '🐶';
+        const catalog = catalogFor(pet?.animal);
+        const selected = catalog && modelFor(pet,catalog);
         if (element.dataset.animal !== animal) element.dataset.animal = animal;
-        const id = dog?.id || '';
-        if (element.dataset.dogModel !== id) element.dataset.dogModel = id;
+        for (const type of [dogs,cats]) {
+            const id = type === catalog ? selected.id : '';
+            if (element.dataset[type.field] !== id) element.dataset[type.field] = id;
+        }
         element.dataset.petName = pet?.name || labels[pet?.animal] || 'Питомец';
-        element.setAttribute('aria-label', `Объёмная модель: ${labels[pet?.animal] || 'питомец'}`);
+        const caption = [labels[pet?.animal] || 'питомец',selected?.name].filter(Boolean).join(' · ');
+        element.setAttribute('aria-label', 'Объёмная модель · '+caption);
         const fallback = element.querySelector('.pet-scene-fallback');
-        if (fallback) fallback.replaceChildren(dog ? portrait(dog) : pet?.animal || '🐾');
-        if (dog) element.setAttribute('aria-label', 'Объёмная модель · ' + labels[animal] + ' · ' + dog.name);
+        if (fallback) fallback.replaceChildren(selected ? portrait(selected,catalog) : pet?.animal || '🐾');
     }
     const welcome = document.querySelector('.studio-welcome');
     const greetings = { morning: 'Доброе утро!', day: 'Добрый день!', dusk: 'Добрый вечер!', night: 'Доброй ночи!' };
@@ -129,9 +133,9 @@
     const scenery = welcome.querySelector('.pet-landscape').cloneNode(true);
     preview.prepend(scenery.cloneNode(true));
     const choices = document.getElementById('coverChoices');
-    const dogChoices = document.getElementById('dogChoices');
-    const dogSearch = document.getElementById('dogSearch');
-    const dogCount = document.getElementById('dogCount');
+    const modelChoices = document.getElementById('dogChoices');
+    const modelSearch = document.getElementById('dogSearch');
+    const modelCount = document.getElementById('dogCount');
     const modes = document.getElementById('coverModes');
     const file = document.getElementById('coverFile');
     const model = document.getElementById('coverModel');
@@ -202,12 +206,12 @@
     }
     function previewCover() {
         const photo = draft.scene === 'photo';
-        const choosingDog = !dogChoices.hidden;
+        const choosingModel = !modelChoices.hidden;
         showBackground(preview, draft);
-        const pet = {...appData.pet, dogModel:draft.dogModel};
+        const pet = draft.catalog ? {...appData.pet, [draft.catalog.field]:draft.choice} : appData.pet;
         setScene(preview.querySelector('.pet-scene'), pet);
         preview.querySelector('.pet-scene').hidden = !hasPet || !model.checked;
-        coverDialog.querySelector('.cover-photo-tools').hidden = !photo || choosingDog;
+        coverDialog.querySelector('.cover-photo-tools').hidden = !photo || choosingModel;
         for (const option of choices.children) {
             const scene = option.dataset.cover;
             option.setAttribute('aria-pressed', String(scene === draft.scene));
@@ -217,10 +221,10 @@
             }
         }
         if (save.disabled) return;
-        if (choosingDog) {
-            const name = dogFor(pet).name;
+        if (choosingModel) {
+            const name = modelFor(pet,draft.catalog).name;
             coverHint(!model.checked ? 'Выберите модель, чтобы показать её на главной.'
-                : draft.dogModel ? name + ' · Выбрано вручную' : 'По породе · ' + name);
+                : draft.choice ? name + ' · Выбрано вручную' : 'По породе · ' + name);
             return;
         }
         coverHint(photo ? 'Фото сохранится в аккаунте, пока выбрано заставкой.'
@@ -271,18 +275,18 @@
         }
     }
 
-    function switchPanel(showDogs) {
-        choices.hidden = showDogs;
-        dogChoices.hidden = !showDogs;
-        dogSearch.parentElement.hidden = !showDogs;
-        if (showDogs) {
-            dogSearch.value = '';
-            buildDogChoices();
+    function switchPanel(showModels) {
+        choices.hidden = showModels;
+        modelChoices.hidden = !showModels;
+        modelSearch.parentElement.hidden = !showModels;
+        if (showModels) {
+            modelSearch.value = '';
+            buildModelChoices();
         }
-        modes.firstElementChild.setAttribute('aria-pressed',String(!showDogs));
-        modes.lastElementChild.setAttribute('aria-pressed',String(showDogs));
+        modes.firstElementChild.setAttribute('aria-pressed',String(!showModels));
+        modes.lastElementChild.setAttribute('aria-pressed',String(showModels));
         previewCover();
-        if (!showDogs) centerChoice(choices);
+        if (!showModels) centerChoice(choices);
         coverDialog.scrollTop = 0;
     }
     function centerChoice(panel) {
@@ -291,60 +295,70 @@
     }
     modes.firstElementChild.addEventListener('click', () => switchPanel(false));
     modes.lastElementChild.addEventListener('click', () => switchPanel(true));
-    const dogButtons = new Map();
-    function dogButton(dog) {
-        const {id,name,label} = dog;
-        if (!dogButtons.has(id)) {
+    const modelButtons = new Map();
+    let buttonCatalog;
+    function modelButton(entry) {
+        const {id,name,label} = entry;
+        if (!modelButtons.has(id)) {
             const button = document.createElement('button');
             button.type = 'button';
-            button.dataset.dog = id;
+            button.dataset[draft.catalog.kind] = id;
+            button.value = id;
             button.setAttribute('aria-label',name);
             button.title = name;
-            button.append(id ? portrait(dog) : icon('pet'), label || name, icon('check'));
-            dogButtons.set(id,button);
+            button.append(id ? portrait(entry,draft.catalog) : icon('pet'), label || name, icon('check'));
+            modelButtons.set(id,button);
         }
-        const button = dogButtons.get(id);
-        button.setAttribute('aria-pressed',String(draft.dogModel === id));
+        const button = modelButtons.get(id);
+        button.setAttribute('aria-pressed',String(draft.choice === id));
         return button;
     }
-    function buildDogChoices() {
-        const query = dogSearch.value.trim();
-        const matches = dogs.search(query);
-        const buttons = matches.map(dogButton);
-        if (!query) buttons.unshift(dogButton({id:'',name:'По породе'}));
-        dogCount.textContent = query ? matches.length+' из '+dogs.models.length : String(dogs.models.length);
-        if (buttons.length) dogChoices.replaceChildren(...buttons);
+    function buildModelChoices() {
+        const query = modelSearch.value.trim();
+        const matches = draft.catalog.search(query);
+        const buttons = matches.map(modelButton);
+        if (!query) buttons.unshift(modelButton({id:'',name:'По породе'}));
+        modelCount.textContent = query ? matches.length+' из '+draft.catalog.models.length : String(draft.catalog.models.length);
+        if (buttons.length) modelChoices.replaceChildren(...buttons);
         else {
             const empty = document.createElement('p');
             empty.textContent = 'Такой модели пока нет. Попробуйте другое название или его часть.';
-            dogChoices.replaceChildren(empty);
+            modelChoices.replaceChildren(empty);
         }
-        if (query) dogChoices.scrollTop = 0;
-        else centerChoice(dogChoices);
+        if (query) modelChoices.scrollTop = 0;
+        else centerChoice(modelChoices);
     }
-    dogChoices.addEventListener('click', event => {
-        const button = event.target.closest('button[data-dog]');
+    modelChoices.addEventListener('click', event => {
+        const button = event.target.closest('button[value]');
         if (!button || !draft) return;
-        dogButtons.get(draft.dogModel)?.setAttribute('aria-pressed','false');
-        draft.dogModel = button.dataset.dog;
+        modelButtons.get(draft.choice)?.setAttribute('aria-pressed','false');
+        draft.choice = button.value;
         button.setAttribute('aria-pressed','true');
         model.checked = true;
         previewCover();
     });
-    dogSearch.addEventListener('input',buildDogChoices);
-    dogSearch.addEventListener('keydown', event => {
+    modelSearch.addEventListener('input',buildModelChoices);
+    modelSearch.addEventListener('keydown', event => {
         if (event.key === 'Enter') {
             event.preventDefault();
-            dogChoices.querySelector('button')?.focus();
+            modelChoices.querySelector('button')?.focus();
         }
     });
     function openCover() {
         if (!activeUserId || coverDialog.open) return;
         if (!choices.children.length) buildChoices();
-        const dog = hasPet && isDog(appData.pet);
-        modes.hidden = !dog;
-        document.getElementById('coverTitle').hidden = dog;
-        draft = {...activeCover, uid:activeUserId, petId:getActivePetKey(), dogModel:dogChoice(appData.pet)};
+        const catalog = hasPet ? catalogFor(appData.pet.animal) : null;
+        modes.hidden = !catalog;
+        document.getElementById('coverTitle').hidden = !!catalog;
+        if (catalog) modelChoices.setAttribute('aria-label','3D-модель '+catalog.label);
+        if (buttonCatalog !== catalog) {
+            buttonCatalog = catalog;
+            modelButtons.clear();
+            modelChoices.replaceChildren();
+            modelSearch.placeholder = catalog === cats ? 'Порода или окрас' : 'Поиск по породе';
+            modelSearch.setAttribute('aria-label',modelSearch.placeholder);
+        }
+        draft = {...activeCover, uid:activeUserId, petId:getActivePetKey(), catalog, choice:manualModel(appData.pet,catalog)};
         model.checked = activeCover.model !== false;
         model.parentElement.hidden = !hasPet;
         focus.value = draft.focus ?? 50;
@@ -353,13 +367,14 @@
         switchPanel(false);
     }
     function currentDraft(edit) {
-        return edit && edit === draft && coverDialog.open && edit.uid === activeUserId && edit.petId === getActivePetKey();
+        return edit && edit === draft && coverDialog.open && edit.uid === activeUserId && edit.petId === getActivePetKey()
+            && edit.catalog === (hasPet ? catalogFor(appData.pet.animal) : null);
     }
     function coverBusy(busy, saving = false) {
         save.disabled = busy;
         save.textContent = saving ? 'Сохранение…' : 'Сохранить';
         choices.inert = busy;
-        modes.inert = dogChoices.inert = dogSearch.disabled = busy;
+        modes.inert = modelChoices.inert = modelSearch.disabled = busy;
         document.getElementById('coverReplace').disabled = busy;
         model.disabled = focus.disabled = busy;
         document.getElementById('coverCancel').disabled = saving;
@@ -400,12 +415,13 @@
         const edit = draft;
         if (!currentDraft(edit) || save.disabled) return;
         const previous = appData.preferences?.homeCover;
-        const pet = appData.pet, previousModel = pet.dogModel;
-        const changed = isDog(pet) && dogChoice(pet) !== edit.dogModel;
+        const pet = appData.pet, field = edit.catalog?.field;
+        const previousModel = field && pet[field];
+        const changed = field && manualModel(pet,edit.catalog) !== edit.choice;
         const selected = readCover({...edit, model:model.checked});
         coverBusy(true, true);
         appData.preferences = {...appData.preferences, homeCover:selected};
-        if (changed) pet.dogModel = edit.dogModel;
+        if (changed) pet[field] = edit.choice;
         try {
             // Offline saves are queued locally and can return false without failing.
             await saveData();
@@ -413,7 +429,7 @@
             updatePet(appData.pet);
             coverDialog.close();
         } catch {
-            if (changed && pet.dogModel === edit.dogModel) pet.dogModel = previousModel;
+            if (changed && pet[field] === edit.choice) pet[field] = previousModel;
             if (activeUserId === edit.uid && appData.preferences?.homeCover === selected) {
                 appData.preferences.homeCover = previous;
             }
@@ -457,36 +473,55 @@
         document.querySelectorAll('[data-selected-pet-type]').forEach(element => element.textContent = labels[pet?.animal] || 'Питомец');
     }
     const breedInput = document.getElementById('breedInput');
-    const dogInput = document.getElementById('dogModelInput');
-    const dogSelector = document.getElementById('dogSelector');
-    dogInput.add(new Option('По породе', ''));
+    const modelInput = document.getElementById('dogModelInput');
+    const selector = document.getElementById('dogSelector');
     const breedList = document.getElementById('dogBreeds');
-    for (const {id,name,label} of dogs.alphabetic) {
-        dogInput.add(new Option(label,id));
-        if (id !== 'classic') breedList.append(new Option(name,name));
+    let formCatalog;
+    const selections = new Map();
+    function populateModels(catalog) {
+        formCatalog = catalog;
+        selector.hidden = !catalog;
+        breedInput.placeholder = catalog ? 'Например, '+catalog.example : 'Введите породу';
+        if (!catalog) {
+            breedInput.removeAttribute('list');
+            return;
+        }
+        modelInput.setAttribute('aria-label','Выбор 3D-модели '+catalog.label);
+        modelInput.replaceChildren(new Option('По породе', ''));
+        breedList.replaceChildren();
+        for (const entry of catalog.alphabetic) {
+            modelInput.add(new Option(entry.label,entry.id));
+            if (entry.index && !entry.style.coatOnly) breedList.append(new Option(entry.name,entry.name));
+        }
+        breedInput.setAttribute('list',breedList.id);
     }
+    populateModels(dogs);
     function previewPet(pet) {
-        if (pet) dogInput.value = dogChoice(pet);
-        const draft = {animal:document.getElementById('animalInput').value,breed:breedInput.value,dogModel:dogInput.value};
-        const dog = isDog(draft);
-        dogSelector.hidden = !dog;
-        if (dog) breedInput.setAttribute('list','dogBreeds');
-        else breedInput.removeAttribute('list');
-        breedInput.placeholder = dog ? 'Например, корги' : 'Введите породу';
+        const animal = document.getElementById('animalInput').value;
+        const catalog = catalogFor(animal);
+        if (pet) selections.clear();
+        if (catalog !== formCatalog) {
+            if (!pet && formCatalog) selections.set(formCatalog,modelInput.value);
+            populateModels(catalog);
+            modelInput.value = selections.get(catalog) || '';
+        }
+        if (pet) modelInput.value = manualModel(pet,catalog);
+        const draft = {animal,breed:breedInput.value};
+        if (catalog) draft[catalog.field] = modelInput.value;
         setScene(document.querySelector('[data-pet-scene="preview"]'), draft);
-        const selected = dog && dogFor(draft);
-        document.getElementById('petModelName').textContent = dog ? selected.name : labels[draft.animal];
-        document.getElementById('petModelHint').textContent = !dog ? 'Фото останется в профиле.'
-            : draft.dogModel ? 'Выбор модели не меняет породу в профиле.'
-            : selected !== dogs.models[0] ? 'Подобрали по породе. Можно выбрать другую модель.'
+        const selected = catalog && modelFor(draft,catalog);
+        document.getElementById('petModelName').textContent = selected ? selected.name : labels[animal];
+        document.getElementById('petModelHint').textContent = !catalog ? 'Фото останется в профиле.'
+            : modelInput.value ? 'Выбор модели не меняет породу в профиле.'
+            : selected !== catalog.models[0] ? 'Подобрали по породе. Можно выбрать другую модель.'
             : draft.breed.trim() ? 'Для этой породы пока нет модели. Выберите похожую.'
             : 'Укажите породу выше или выберите модель вручную.';
     }
     breedInput.addEventListener('input', () => previewPet());
-    dogInput.addEventListener('change', () => previewPet());
-    for (const [i,button] of [...dogSelector.querySelectorAll('button')].entries()) {
+    modelInput.addEventListener('change', () => previewPet());
+    for (const [i,button] of [...selector.querySelectorAll('button')].entries()) {
         button.addEventListener('click', () => {
-            dogInput.selectedIndex = (dogInput.selectedIndex + dogInput.length + (i ? 1 : -1)) % dogInput.length;
+            modelInput.selectedIndex = (modelInput.selectedIndex + modelInput.length + (i ? 1 : -1)) % modelInput.length;
             previewPet();
         });
     }

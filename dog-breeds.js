@@ -1,15 +1,40 @@
 // IDs are saved per pet. Atlas positions follow declaration order, never display order.
-const PetCareDogs = (() => {
+function createBreedCatalog(columns, populate) {
     const models = [], byId = new Map(), phrases = new Map();
     const normalize = value => String(value || '').toLowerCase().replace(/ё/g,'е')
         .replace(/[À-ž]/g,c=>c.normalize('NFD')).replace(/[\u0300-\u036f]/g,'').replace(/[^а-яa-z]+/g,' ').trim();
     function add(id, name, aliases, style, label = name) {
         const words = [...new Set([name, label, ...aliases.split('|')].map(normalize).filter(Boolean))];
-        const dog = {id, name, label, style, words, index:models.length};
-        models.push(dog);
-        byId.set(id,dog);
-        for (const word of words) phrases.set(word,dog);
+        const model = {id, name, label, style, words, index:models.length};
+        models.push(model);
+        byId.set(id,model);
+        for (const word of words) phrases.set(word,model);
     }
+    populate(add);
+    // Exact match first. In free text, prefer the longest whole phrase, e.g.
+    // "щенок бордер-колли" over the shorter name "колли".
+    const keys = [...phrases.keys()].filter(k=>phrases.get(k)!==models[0]).sort((a,b) => b.length-a.length);
+    function match(breed) {
+        const name = normalize(breed);
+        if (!name) return models[0];
+        if (phrases.has(name)) return phrases.get(name);
+        const text = ' '+name+' ';
+        const key = keys.find(k => text.includes(' '+k+' '));
+        return phrases.get(key) || models[0];
+    }
+    const collator = new Intl.Collator('ru');
+    const alphabetic = [models[0],...models.slice(1).sort((a,b) => collator.compare(a.label,b.label))];
+    function search(query) {
+        const name = normalize(query);
+        if (!name) return query.trim() ? [] : alphabetic;
+        const terms = name.split(' ');
+        return alphabetic.filter(model => model.words.some(word => terms.every(t => word.includes(t))))
+            .sort((a,b) => Number(b.words.includes(name))-Number(a.words.includes(name)));
+    }
+    return {models, alphabetic, byId, match, search, columns};
+}
+
+const PetCareDogs = createBreedCatalog(12, add => {
 
     // Shared coat palettes and body shapes, with individual markings and proportions.
     const palette = (fur,ear,light,cream,dark,collar) => ({fur,ear,light,cream,dark,collar});
@@ -200,25 +225,4 @@ const PetCareDogs = (() => {
     add('goldendoodle','Голдендудль','голдендудель|голден дудль|goldendoodle',{...honey,...poodle,beard:.84,fluff:2.33,ear:0xd38843,muzzle:1.09,height:1.05,width:1.07});
     add('pomsky','Помски','помски хаски|pomsky',{...blue,...spitz,...toy,cream:0xfff9ee,ear:0x464452,nordic:true,cheeks:false,eyes:0x78cff8,fluff:2.54,tail:1.36});
 
-    // Exact match first. In free text, prefer the longest whole phrase, e.g.
-    // "щенок бордер-колли" over the shorter name "колли".
-    const keys = [...phrases.keys()].filter(k=>phrases.get(k)!==models[0]).sort((a,b) => b.length-a.length);
-    function match(breed) {
-        const name = normalize(breed);
-        if (!name) return models[0];
-        if (phrases.has(name)) return phrases.get(name);
-        const text = ' '+name+' ';
-        const key = keys.find(k => text.includes(' '+k+' '));
-        return phrases.get(key) || models[0];
-    }
-    const collator = new Intl.Collator('ru');
-    const alphabetic = [models[0],...models.slice(1).sort((a,b) => collator.compare(a.label,b.label))];
-    function search(query) {
-        const name = normalize(query);
-        if (!name) return query.trim() ? [] : alphabetic;
-        const terms = name.split(' ');
-        return alphabetic.filter(dog => dog.words.some(word => terms.every(t => word.includes(t))))
-            .sort((a,b) => Number(b.words.includes(name))-Number(a.words.includes(name)));
-    }
-    return {models, alphabetic, byId, match, search, columns: 12};
-})();
+});

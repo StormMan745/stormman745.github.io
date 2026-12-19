@@ -924,6 +924,7 @@ async function savePet() {
         weight: weight ? Number(weight) : null,
         animal,
         dogModel: animal === "🐶" ? document.getElementById("dogModelInput").value : "",
+        catModel: animal === "🐱" ? document.getElementById("dogModelInput").value : "",
         birthDate: birthDateInput?.value || "",
         sex: sexInput?.value || "",
         color: colorInput?.value.trim() || "",

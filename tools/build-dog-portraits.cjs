@@ -4,6 +4,7 @@ const fs = require('node:fs'), path = require('node:path');
 const {chromium} = require('../.tools/preview/node_modules/playwright');
 const root = path.join(__dirname,'..');
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const cats = process.argv.includes('--cats');
 
 (async () => {
     const browser = await chromium.launch({executablePath:fs.existsSync(chrome) ? chrome : undefined,
@@ -12,7 +13,8 @@ const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
         const page = await browser.newPage({reducedMotion:'reduce'});
         page.on('pageerror',error=>console.error(error));
         await page.setContent('<div data-pet-scene="profile" data-animal="🐶" style="width:384px;height:384px"></div>');
-        for (const name of ['assets/vendor/three/three.runtime.min.js','dog-breeds.js']) {
+        await page.locator('[data-pet-scene]').evaluate((slot,cats)=>slot.dataset.animal=cats?'🐱':'🐶',cats);
+        for (const name of ['assets/vendor/three/three.runtime.min.js','dog-breeds.js','cat-breeds.js']) {
             await page.addScriptTag({path:path.join(root,name)});
         }
         // Capture the head only, without modifying the production renderer.
@@ -21,8 +23,9 @@ const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
             .replace('alpha: true','preserveDrawingBuffer: true, alpha: true')
             .replace('const head = group(pet,','torso.visible = floor.visible = false; const head = group(pet,');
         await page.addScriptTag({content:scene});
-        const data = await page.evaluate(async () => {
-            const {models,columns} = PetCareDogs, size = 128;
+        const data = await page.evaluate(async cats => {
+            const {models,columns} = cats ? PetCareCats : PetCareDogs, size = 128;
+            const kind = cats ? 'cat' : 'dog';
             const slot = document.querySelector('[data-pet-scene]');
             const sheet = document.createElement('canvas'), sample = document.createElement('canvas');
             sheet.width = columns*size;
@@ -30,13 +33,13 @@ const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
             const ctx = sample.getContext('2d',{willReadFrequently:true});
             const frame = () => new Promise(requestAnimationFrame);
             for (const {id,index} of models) {
-                slot.dataset.dogModel = id;
+                slot.dataset[kind+'Model'] = id;
                 const start = performance.now();
                 let canvas;
                 do {
                     if (performance.now()-start>8000) throw Error('Missing model '+id);
                     await frame();
-                    canvas = slot.querySelector('canvas[data-model="dog:'+id+'"]');
+                    canvas = slot.querySelector('canvas[data-model="'+kind+':'+id+'"]');
                 } while (!canvas);
                 sample.width = canvas.width;
                 sample.height = canvas.height;
@@ -53,8 +56,8 @@ const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
                     index%columns*size,Math.floor(index/columns)*size,size,size);
             }
             return sheet.toDataURL('image/webp',.88);
-        });
+        },cats);
         if (!data.startsWith('data:image/webp;')) throw Error('WebP encoding unavailable');
-        fs.writeFileSync(path.join(root,'assets/dog-models.webp'),Buffer.from(data.split(',')[1],'base64'));
+        fs.writeFileSync(path.join(root,cats?'assets/cat-models.webp':'assets/dog-models.webp'),Buffer.from(data.split(',')[1],'base64'));
     } finally { await browser.close(); }
 })().catch(error => {console.error(error);process.exitCode=1;});

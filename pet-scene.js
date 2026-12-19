@@ -176,6 +176,7 @@ async function createEngine() {
 
     // Short, tapered guard hairs. All strands of a part share one draw call.
     function coat(item, length, spread = 1) {
+        if (!length) return;
         const {position, normal, color} = item.geometry.attributes;
         const points = [], normals = [], colors = [];
         let seed = 1341;
@@ -297,6 +298,10 @@ async function createEngine() {
         const dark = new T.Color(style.dark ?? (cat ? 0x353d50 : 0x643a2d));
         const light = new T.Color(style.light ?? (cat ? 0xb9c6cd : 0xefbd8a));
         const {fluff = 1, spots:spotted, flat:short, points:tan, mask, ruff = 0} = style;
+        const tabby = cat && (style.tabby || !style.fur);
+        const marmalade = style.calico || style.van ? new T.Color(0xe58432) : null;
+        const bibbed = style.whiteV || style.socks;
+        const white = bibbed ? new T.Color(0xfffaf1) : null;
         const height = (style.height || 1) * (puppy ? .88 : 1);
         const torso = group(pet, 0, (height-1)*.05, 0);
         torso.scale.set(style.chest || 1, height, style.length || 1);
@@ -314,7 +319,7 @@ async function createEngine() {
             [.45,-.04,.083,.073],[-.19,.44,-.15,.082],[-.387,.24,-.151,.066],
             [-.24,.16,-.39,.094],[.18,.27,-.38,.088],[.32,-.09,-.29,.066],[-.05,.01,-.454,.086]];
         const eyes = [], ears = [];
-        const headHeight = cat ? 1.455 : .974*height + .565 + (puppy ? .04 : 0);
+        const headHeight = cat ? 1.455 + .98*(height-1) : .974*height + .565 + (puppy ? .04 : 0);
         const sides = [-1, 1];
         const body = sculpt(torso, [
             [-.05,0,0,-.17],[-.016,.31,.36,-.17],[.13,.425,.485,-.16],
@@ -322,14 +327,28 @@ async function createEngine() {
             [1.01,.333,.33,.063],[1.22,.303,.30,.109],[1.36,0,0,.137]
         ], fur, (p, shade, u, v) => {
             const wave = Math.sin(17*p.y + 3*v + 2*Math.sin(5*v));
-            if (cat) shade.lerp(dark, .71*clamp((wave-.1)*1.6)*clamp(1-v));
+            if (style.rosettes) {
+                const angle = Math.atan2(u,v);
+                const dx = Math.sin(angle*7+.7*wave);
+                const dy = Math.sin(17*p.y + Math.cos(5*angle));
+                const ring = Math.hypot(dx,dy);
+                shade.lerp(dark, .88*falloff((ring-.62)/.28)+.28*falloff(ring/.36));
+            } else if (style.calico) {
+                shade.lerp(marmalade,clamp((.59-Math.hypot(p.x-.34,p.y-.58))*13));
+                shade.lerp(dark,clamp((.42-Math.hypot(p.x+.21,p.y-.32))*16));
+            } else if (tabby) shade.lerp(dark, .71*clamp((wave-.1)*1.6)*clamp(1-v));
             else shade.lerp(dark, clamp(-v)*.37);
             const bib = .90 - .13*falloff((p.y-.71)/.27) + .038*Math.sin(19*u + wave);
-            shade.lerp(cream, clamp((v-bib+.23)*6) * clamp(6*(p.y-.13)));
+            if (!style.point || style.whiteV) shade.lerp(cream, clamp((v-bib+.23)*6) * clamp(6*(p.y-.13)));
             if (style.saddle) shade.lerp(dark, clamp((.34-v+.13*wave)*5));
             if (spotted) spots(p,shade,saddleSpots);
             markings(style,p,shade,dark,light);
-            if (ruff) {
+            if (cat && ruff) {
+                const mane = ruff*falloff((p.y-.724)/.19);
+                p.x *= 1 + .21*mane;
+                p.z += .14*mane*v;
+                p.y -= .105*mane*clamp(v)*(.9+.1*Math.cos(21*u));
+            } else if (ruff) {
                 const mane = ruff*falloff((p.y-.715)/.206);
                 p.x *= 1+(.29+.059*wave)*mane;
                 p.z += .06*mane*v;
@@ -337,7 +356,7 @@ async function createEngine() {
             if (style.curls) curls(p,shade);
             if (style.wavy) p.z += .021*wave*clamp(v)*clamp(p.y*2);
             shade.multiplyScalar(.95 - .37*falloff((p.y-.94)/.158) - .31*falloff((p.y-.13)/.13));
-        }, spotted ? 84 : 54, spotted ? 9 : 4);
+        }, style.rosettes ? 108 : spotted ? 84 : 54, spotted || style.rosettes ? 9 : 4);
         body.scale.x = cat ? .85 : 1;
         coat(body, .024*fluff);
         for (const side of sides) {
@@ -348,7 +367,8 @@ async function createEngine() {
                 [-.047,0,0,-.132],[-.023,.155,.235,-.114],[.082,.238,.322,-.106],
                 [.25,.252,.32,-.082],[.433,.205,.25,-.073],[.56,.102,.136,-.087],[.59,0,0,-.09]
             ], fur, (p, shade, u, v) => {
-                if (cat) shade.lerp(dark, .68*clamp(Math.sin(p.y*27+v*1.6)*2));
+                if (tabby) shade.lerp(dark, .68*clamp(Math.sin(p.y*27+v*1.6)*2));
+                else if (style.calico) shade.lerp(side>0 ? marmalade : dark,clamp((p.y+.06*u-.12)*9));
                 else shade.lerp(light, .36*clamp(v));
                 if (spotted) shade.lerp(dark,clamp((Math.cos(p.y*24 + side)+Math.sin(u*11+v*3)-1.38)*4));
                 markings(style,p,shade,dark,light);
@@ -361,19 +381,20 @@ async function createEngine() {
                 [.028,0,0],[.09,.135,.137,.005],[.246,.123,.123],
                 [.51,.14,.164,-.031],[.74,.17,.185,-.092],[.896,.115,.119,-.145],[.925,0,0,-.15]
             ], fur, (p, shade, u, v) => {
-                if (cat) shade.lerp(dark, .64*clamp(1.7*Math.sin(p.y*35 + v)));
-                shade.lerp(cream, clamp((.38-p.y+.035*u)*7) * (cat ? 1 : .82));
+                if (tabby) shade.lerp(dark, .64*clamp(1.7*Math.sin(p.y*35 + v)));
+                if (style.point) shade.lerp(dark,clamp((.77-p.y+.06*u)*2.3));
+                if (!style.point || bibbed) shade.lerp(bibbed ? white : cream, clamp((.38-p.y+.035*u)*7) * (cat ? 1 : .82));
                 if (spotted) spots(p,shade,legSpots);
                 markings(style,p,shade,dark,light);
                 p.x += side*(p.y-.3)*.06;
                 shade.multiplyScalar(1-.55*clamp((p.y-.68)*5)-.18*clamp(-v));
             }, spotted ? 36 : 24, spotted ? 8 : 4);
-            coat(shin, .018);
+            coat(shin, cat ? .018*fluff : .018);
             for (const front of [true,false]) {
                 const foot = sculpt(leg, [
                     [-.05,0,0,.117],[-.04,.151,.185,.127],[.028,.187,.213,.113],
                     [.105,.158,.17,.09],[.15,.12,.128,.043],[.168,0,0,.028]
-                ], style.cream ?? (cat ? 0xfaf5ef : 0xf5d9b7), (p, shade, u, v) => {
+                ], bibbed ? 0xfffaf1 : style.point ? style.dark : style.cream ?? (cat ? 0xfaf5ef : 0xf5d9b7), (p, shade, u, v) => {
                     const toes = falloff((Math.abs(u)-.32)/.069)*clamp(v);
                     p.z -= .023*toes;
                     p.y -= .012*toes;
@@ -397,11 +418,12 @@ async function createEngine() {
         ], collarColor, (p, shade) => {
             shade.lerp(trim, .8*falloff((Math.abs(p.y+.005)-.042)/.006));
         }, 40, 6);
-        const tag = group(band, 0, -.135, .382);
-        tag.rotation.x = -.108;
+        const furDepth = cat ? .09*ruff : 0;
+        const tag = group(band, 0, -.135, .382 + furDepth);
+        tag.rotation.x = -.108 - 4.7*furDepth;
         ball(tag, 0xbb7941, 0, 0, 0, .089, .089, .023);
         ball(tag, 0xf3c680, 0, 0, .015, .078, .078, .015);
-        mesh(tag, new T.TorusGeometry(.026,.008,8,18), 0xc58b51, 0, .085, -.009);
+        mesh(tag, new T.TorusGeometry(.026,.008,8,18), 0xc58b51, 0, .085, -.009 - .25*furDepth);
         // A paw in the brass tag stays legible when the model turns.
         for (const [x,y,w,h] of [[0,-.021,.036,.027],[-.038,.017,.013,.017],[0,.036,.014,.018],[.038,.017,.013,.017]]) {
             const pad = ball(tag, 0x754429, x, y, .029, w, h, .005);
@@ -425,14 +447,30 @@ async function createEngine() {
             const socket = falloff((x-eyeX)/.116)*falloff((y-.042)/.105)*clamp(v*2);
             const brow = falloff((x-eyeX)/.137)*falloff((y-.164+.042*u*u)/.062)*clamp(v*2);
             p.z += .035*brow - .015*socket;
-            if (cat) {
+            if (cat && style.point) {
+                // A colourpoint mask wraps from the nose around both eyes.
+                const edge = .368 - Math.hypot(.87*x,y+.037) + .048*Math.cos(14*x);
+                shade.lerp(dark,clamp((edge+.085)*5.5)*clamp(v*2));
+            }
+            if (tabby) {
                 const stripe = Math.cos(16*u+3.1*u*Math.sin(13*y)+.49*Math.sin(21*y));
                 const crown = clamp((y-.157)*13 + .65*Math.cos(20*u))*clamp(1.13-1.42*Math.abs(u));
                 const cheeks = clamp((x-.27)*9) * clamp(6*(.14-y)) * clamp(1+v);
                 const bars = Math.cos(46*y + 7*Math.abs(u));
                 shade.lerp(dark, .81*Math.max(clamp((stripe-.14)*2.1)*crown, clamp(bars*1.65)*cheeks));
-                shade.lerp(cream, clamp(v*2)*clamp(1.17-4.6*x - 3.8*y));
-                shade.lerp(light, .88*brow);
+                if (!style.point) shade.lerp(cream, clamp(v*2)*clamp(1.17-4.6*x - 3.8*y));
+                shade.lerp(light, (style.point ? .33 : .88)*brow);
+            } else if (cat) {
+                if (style.calico || style.van) {
+                    // Offset the patches on the two sides of the face.
+                    const edge = .028+.072*Math.sin(y*11)-.54*y;
+                    shade.lerp(marmalade,clamp((p.x-edge)*21)*clamp((y+(style.van ? -.10 : .14))*16));
+                    shade.lerp(dark,clamp((-p.x-edge-.053)*19)*clamp((y+(style.van ? -.12 : .07))*17));
+                } else if (style.shaded) {
+                    shade.lerp(dark,.74*clamp((y-.06)*2+.27*Math.cos(7*u)));
+                    shade.lerp(cream,clamp((.14-y-.24*x)*9)*clamp(v*2));
+                }
+                shade.lerp(light, (style.point ? .2 : .58)*brow);
             } else if (spotted) {
                 spots(p, shade, faceSpots);
             } else if (mask || short || tan) {
@@ -462,6 +500,12 @@ async function createEngine() {
                 shade.lerp(light, .7*brow);
                 shade.lerp(cream, clamp((-y-.023)*4.8)*clamp(v*1.8));
             }
+            if (style.whiteV) {
+                const blaze = .112 - .72*y - x + .012*Math.cos(26*y);
+                shade.lerp(white,clamp(22*blaze)*clamp(2*v));
+            }
+            if (style.cheek) p.x *= 1 + style.cheek*falloff((y-.02)/.30)*clamp(1.8-2*v);
+            if (style.ripple) p.z += .011*Math.sin(y*73+u*5)*clamp(1-v);
             if (!cat && (style.blaze || !style.fur)) {
                 const blaze = falloff((p.x-.015*Math.sin(y*12))/(.066+.038*falloff((y-.24)/.09)));
                 shade.lerp(cream, (style.blaze ? clamp(2.5*blaze) : .92*blaze)*clamp(2*v)*clamp((.36-y)*6));
@@ -480,7 +524,13 @@ async function createEngine() {
                 p.y += .127*volume*clamp((y-.24)*4);
                 if (y>.23) curls(p,shade);
             }
-            if (ruff) {
+            if (cat && (ruff || style.cheek)) {
+                const volume = (ruff || .3)*clamp((.88-v)*3);
+                const curve = .12*falloff((y-.07)/.27)+.14*falloff((y+.27)/.125);
+                p.x *= 1 + volume*curve;
+                p.y -= volume*.06*falloff((y+.12)/.19);
+                p.z *= 1 + volume*.08;
+            } else if (ruff) {
                 const volume = ruff*falloff((y+.095)/.287)*clamp((.86-v)*3);
                 p.x *= 1+volume*(.216+.04*Math.cos(37*y+v*4));
                 p.y -= .04*volume;
@@ -489,7 +539,7 @@ async function createEngine() {
             shade.lerp(dark, .89*socket);
             shade.multiplyScalar(1 - .41*clamp((-y-.235)*6) - .24*clamp((x-.32)*8));
         }, 80, 5);
-        coat(skull, cat ? .021 : .016*fluff, 1.4);
+        coat(skull, (cat ? .021 : .016)*fluff, 1.4);
 
         if (style.crest) {
             const crown = sculpt(head, [
@@ -511,7 +561,7 @@ async function createEngine() {
             ball(head,0xffac76,0,.47,.19,.042);
         }
         const innerEar = new T.Color(mask || short ? 0x844743 : 0xe59a88);
-        const eyeSize = style.eyeSize || (short ? .985 : .85);
+        const eyeSize = style.eyeSize || (cat ? 1 : short ? .985 : .85);
         const upright = !!style.ears;
         const [earHeight,earWidth,earLean] = earProfiles[style.ears] || [];
         for (const side of sides) {
@@ -519,11 +569,13 @@ async function createEngine() {
 
             eye.rotation.y = side*.385;
             eye.rotation.z = side*(cat ? .155 : .034);
-            if (!cat) eye.scale.setScalar(eyeSize);
+            eye.scale.setScalar(eyeSize);
             const liner = 0x21181a;
             ball(eye, liner, 0, .002, 0, .112, .104, .055);
-            ball(eye, cat ? 0x3e7976 : style.eyes ? 0x277495 : 0x6a392a, 0, -.006, .014, .099, .093, .05);
-            ball(eye, style.eyes ?? (cat ? 0x8ac9b1 : 0xb46a32), 0, -.024, .023, .087, .069, .042);
+            const iris = (side === 1 && style.secondEye) || style.eyes || (cat ? 0x8ac9b1 : 0xb46a32);
+            const ring = cat ? (style.eyes ? new T.Color(iris).multiplyScalar(.42).getHex() : 0x3e7976) : style.eyes ? 0x277495 : 0x6a392a;
+            ball(eye, ring, 0, -.006, .014, .099, .093, .05);
+            ball(eye, iris, 0, -.024, .023, .087, .069, .042);
             const pupil = group(eye, 0, .006, .034);
             eyes.push({eye, pupil});
             ball(pupil, 0x100d0e, 0, 0, 0, cat ? .059 : .076, .081, .045);
@@ -532,7 +584,11 @@ async function createEngine() {
             ball(pupil, 0xfff9df, .033, -.031, .042, .008);
             const ear = group(head, side*(cat ? .308 : upright ? .305 : .386), cat ? .205 : upright ? .264 : .247, -.059);
             ears.push({ear, side});
-            const shape = cat ? [
+            const shape = style.folded ? [
+                [-.112,0,0,.252,.132],[-.067,.095,.074,.244,.117],
+                [.071,.176,.144,.186,.06],[.196,.148,.118,.128,.018],
+                [.264,.072,.062,.105,-.023],[.284,0,0,.097,-.038]
+            ] : cat ? [
                 [-.104,0,0],[-.045,.203,.15],[.054,.211,.157,.003],
                 [.193,.148,.098,.005,.056],[.342,.078,.054,.013,.124],
                 [.414,.031,.023,.004,.157],[.427,0,0,.001,.169]
@@ -552,7 +608,8 @@ async function createEngine() {
                 [-.097,.140,.211,.018,.172],[.065,.139,.166,-.007,.106],
                 [.119,.089,.118,-.012,.024],[.137,0,0,-.013,.002]
             ];
-            const flap = sculpt(ear, shape, style.ear ?? (cat ? 0x5c697d : 0x955337), (p, shade, u, v) => {
+            const earTone = style.calico ? (side > 0 ? 0xda712e : style.dark) : style.ear ?? (cat ? style.fur ?? 0x5c697d : 0x955337);
+            const flap = sculpt(ear, shape, earTone, (p, shade, u, v) => {
                 if (upright) {
                     const h = p.y/earHeight;
                     const cup = clamp((v-.51)*4)*clamp((.92-h)*9)*clamp(7*h);
@@ -570,10 +627,13 @@ async function createEngine() {
                         p.x += wisps*.07;
                         p.y -= wisps*.086;
                     }
+                } else if (style.folded) {
+                    shade.lerp(dark,.68*clamp((.11-p.y)*6));
+                    shade.lerp(light,.51*clamp(v)*falloff((p.y-.18)/.06));
                 } else if (cat) {
                     const cup = clamp((v-.32)*2.5)*clamp((.386-p.y)*9)*clamp(8*p.y+.45);
                     p.z -= .127*cup*v;
-                    shade.lerp(light, .79*clamp(v*1.3));
+                    shade.lerp(light, (style.point || style.calico || style.van ? .18 : .79)*clamp(v*1.3));
                     shade.lerp(innerEar, clamp(cup*1.44));
                     shade.lerp(dark, clamp((p.y-.318)*8));
                 } else {
@@ -589,9 +649,16 @@ async function createEngine() {
                     shade.lerp(light, .23*clamp((p.y+.22)*3));
                 }
             }, 36, 4);
-            flap.scale.x = side;
+            flap.scale.x = side*(style.wideEars || 1);
             flap.scale.y = style.flap || 1;
             coat(flap,.016*fluff);
+            if (style.lynx) {
+                // Tufts share the ear pivot, including its listening animation.
+                for (const i of [-1,0,1]) {
+                    const tuft = ball(flap,style.dark,.167+i*.017,.434-.018*Math.abs(i),0,.012,.104-.022*Math.abs(i),.01);
+                    tuft.rotation.z = -.37-i*.2;
+                }
+            }
             if (style.brows) {
                 const tuft = sculpt(head, [
                     [-.04,0,0],[-.021,.114,.048],[.016,.138,.064],[.053,.091,.042],[.069,0,0]
@@ -611,14 +678,14 @@ async function createEngine() {
         const snout = group(face, 0, 0, 0);
         const jaw = group(face, 0, -.17, .211);
         if (cat) {
-            ball(jaw, 0xf4eeeb, 0, -.093, .196, .172, .093, .104);
+            ball(jaw, style.cream ?? 0xf4eeeb, 0, -.093, .196, .172, .093, .104);
             ball(jaw, 0x462928, 0, -.04, .274, .085, .029, .028);
             sculpt(snout, [
                 [-.256,0,0,.433],[-.224,.156,.086,.438],[-.168,.238,.115,.427],
                 [-.098,.213,.115,.411],[-.017,.11,.073,.386],[.127,0,0,.335]
-            ], 0xfaf5ef, (p, shade, u, v) => {
+            ], style.cream ?? 0xfaf5ef, (p, shade, u, v) => {
                 p.z -= .022*falloff(u/.2)*clamp(v);
-                shade.lerp(light, clamp((p.y+.139)*6));
+                shade.lerp(style.point && !style.whiteV ? dark : light, clamp((p.y+.139)*6));
             }, 48);
             for (const side of sides) {
                 curve(snout, 0x775039, [[0,-.122,.527],[0,-.188,.532],[side*.068,-.217,.528],[side*.126,-.202,.511]],.007);
@@ -687,7 +754,7 @@ async function createEngine() {
         sculpt(nose, [
             [-.077,0,0,.014],[-.059,.052,.05,.016],[-.016,.106,.073,.013],
             [.03,.12,.074],[.065,.089,.055,-.005],[.076,0,0,-.013]
-        ], cat ? 0xc76c68 : 0x241d1c, (p, shade, u, v) => {
+        ], cat ? style.nose ?? 0xc76c68 : 0x241d1c, (p, shade, u, v) => {
             const nostril = falloff((Math.abs(u)-.63)/.21)*falloff(p.y/.027)*clamp(v*3);
             p.z -= .024*nostril;
             shade.multiplyScalar(1-.94*nostril+clamp(p.y*18)*.37);
@@ -699,7 +766,11 @@ async function createEngine() {
         }
         const tongue = makeTongue(face, cat, style.tongue);
 
-        const path = new T.CatmullRomCurve3((cat ? [
+        const path = new T.CatmullRomCurve3((style.bobtail ? [
+            [0,0,0],[.28,.01,-.11],[.47,.113,-.084],[.48,.24,-.05]
+        ] : style.plumed ? [
+            [0,0,0],[.30,.008,-.15],[.565,.20,-.11],[.66,.47,.03],[.61,.71,.105],[.525,.837,.135]
+        ] : cat ? [
             [0,0,0],[.31,-.038,-.18],[.556,.154,-.148],[.671,.547,.031],[.62,.782,.088],[.48,.813,.137]
         ] : style.curl ? [
             [0,0,0],[.344,.092,-.243],[.604,.39,-.214],[.664,.69,-.092],[.485,.84,.019],[.31,.718,.044],[.367,.598,.049]
@@ -719,10 +790,15 @@ async function createEngine() {
         const color = new T.Color();
         for (let i = 0; i <= steps; i++) {
             const t = i/steps, center = path.getPointAt(t);
-            const radius = (cat ? .105-.032*t : (style.tail || 1)*(.104+.035*Math.sin(t*Math.PI)-.062*t)) *
+            const catRadius = (style.plumed ? .065+.07*Math.sin(t*Math.PI) : .105-.032*t)*(style.tail || 1);
+            const radius = (cat ? catRadius : (style.tail || 1)*(.104+.035*Math.sin(t*Math.PI)-.062*t)) *
                 Math.sqrt(1-clamp((t-.916)/.084)**2);
             color.set(fur);
-            if (cat) color.lerp(dark, Math.max(clamp((t-.886)*33),clamp(2*Math.cos(t*38))*.91));
+            if (style.van) color.copy(marmalade).lerp(dark,clamp(2*Math.cos(t*28))*.7);
+            else if (style.calico) color.copy(t<.51 ? marmalade : dark).lerp(cream,clamp((t-.86)*16));
+            else if (style.point) color.lerp(dark,clamp(t*6));
+            else if (tabby) color.lerp(dark, Math.max(clamp((t-.886)*33),clamp(2*Math.cos(t*38))*.91));
+            else if (cat) color.lerp(dark,(style.shaded ? 1 : .25)*clamp((t-.65)*4));
             else if (mask || tan) color.lerp(dark,clamp(t*2));
             else if (spotted) color.lerp(dark,clamp(Math.sin(t*23)*2));
             else color.lerp(cream, clamp((t-.42)*(style.blaze ? 8 : 1.65)));
@@ -734,7 +810,7 @@ async function createEngine() {
             }
         }
         tube.computeVertexNormals();
-        coat(painted(tail, tube), cat ? .017 : .029*fluff, .17);
+        coat(painted(tail, tube), (cat ? .017 : .029)*fluff, .17);
 
         // Independent, overlapping gestures keep breathing, looking around and
         // blinking on different rhythms. No geometry is allocated while moving.
@@ -756,7 +832,7 @@ async function createEngine() {
             head.rotation.set(-.101+.02*breath-.058*listen-.084*lick,
                 .251+.095*Math.sin(t*.92)+.14*listen, (cat ? .042 : -.042)+.036*Math.sin(t*1.28)-.153*listen);
             for (const {eye, pupil} of eyes) {
-                eye.scale.y = (cat ? 1 : eyeSize)*(1-.96*blink);
+                eye.scale.y = eyeSize*(1-.96*blink);
                 eye.position.y = (cat ? .031 : .059) - blink*.015;
                 pupil.position.x = .006*Math.sin(t*1.86) + .008*listen;
                 pupil.visible = blink < .82;
@@ -788,8 +864,10 @@ async function createEngine() {
         modelRoot.add(pet);
         tail = companion = null;
         const domestic = ['dog','puppy','cat'].includes(kind);
-        const style = PetCareDogs.byId.get(breed)?.style || {};
-        const top = earProfiles[style.ears]?.[0] || (style.curls || style.crest || style.topknot ? .37 : .25);
+        const catalog = kind === 'cat' ? PetCareCats : PetCareDogs;
+        const style = catalog.byId.get(breed)?.style || {};
+        const top = kind === 'cat' ? .25+.43*((style.flap || 1)-1)+(style.lynx ? .12 : 0)
+            : earProfiles[style.ears]?.[0] || (style.curls || style.crest || style.topknot ? .37 : .25);
         const rise = (style.height || 1) - 1 + (top-.25)*1.12;
         camera.zoom = domestic ? Math.max(.91, Math.min(1.22, 1.1-.48*rise)) : 1.05;
         camera.updateProjectionMatrix();
@@ -959,7 +1037,9 @@ async function chooseSlot() {
     const slot = slots.find(item => !item.hidden && (!coverDialog?.open || item.dataset.petScene === 'cover')
         && item.getClientRects().length && item.closest('.page')?.style.display !== 'none');
     if (!slot) { activeSlot = null; visible = false; resume(); return; }
-    const animal = (kinds[slot.dataset.animal] || 'dog') + (slot.dataset.dogModel ? ':' + slot.dataset.dogModel : '');
+    const kind = kinds[slot.dataset.animal] || 'dog';
+    const breed = kind === 'cat' ? slot.dataset.catModel : slot.dataset.dogModel;
+    const animal = kind + (breed ? ':' + breed : '');
     const sameModel = activeSlot === slot && currentAnimal === animal;
     activeSlot = slot;
     currentAnimal = animal;
@@ -992,7 +1072,7 @@ const mutationObserver = new MutationObserver(() => {
 document.querySelectorAll('dialog').forEach(dialog => mutationObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] }));
 slots.forEach(slot => {
     visibilityObserver.observe(slot);
-    mutationObserver.observe(slot, { attributes: true, attributeFilter: ['data-animal', 'data-dog-model', 'hidden'] });
+    mutationObserver.observe(slot, { attributes: true, attributeFilter: ['data-animal', 'data-dog-model', 'data-cat-model', 'hidden'] });
     slot.addEventListener('pointermove', event => {
         if (event.pointerType !== 'mouse' || slot !== activeSlot || reducedMotion.matches) return;
         const rect = slot.getBoundingClientRect(); tilt = ((event.clientX - rect.left) / rect.width - 0.5) * 0.45;
