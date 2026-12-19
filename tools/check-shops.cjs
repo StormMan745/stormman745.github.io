@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 
-module.exports = async ({ page, context }) => {
+module.exports = async ({ page, context, profiles, uid, other, session, setAvailable }) => {
     const nav = page.locator('.bottom-menu');
     const shops = page.locator('#shopsPage');
     const card = shops.locator('[data-shop="zoozavr"]');
@@ -17,6 +17,27 @@ module.exports = async ({ page, context }) => {
     const cards = shops.locator('.shop-card');
     const count = await cards.count();
     assert(count >= 30);
+    const type = shops.locator('#shopType');
+    const favorites = shops.locator('#shopFavorites');
+    const ozonHeart = shops.locator('[data-brand="ozon"] .shop-heart');
+    await favorites.click();
+    assert(await shops.getByText('Избранное пока пусто').isVisible());
+    await shops.locator('#shopReset').click();
+    await type.selectOption('Маркетплейс');
+    assert.equal(await cards.count(), 4);
+    await ozonHeart.click();
+    assert.equal(await ozonHeart.getAttribute('aria-pressed'), 'true');
+    assert(!await shops.locator('[data-shop="ozon"]').evaluate(node => node.open));
+    await favorites.click();
+    assert.equal(await cards.count(), 1);
+    await shops.locator('#shopModeProduct').check();
+    await shops.locator('#shopSuggestions').getByText('Корм', { exact:true }).click();
+    assert.equal(await search.inputValue(), 'Корм для собак');
+    assert.equal(await shops.locator('.shop-search-result').count(), 1);
+    await shops.locator('#shopClear').click();
+    await favorites.click();
+    await type.selectOption('');
+    await shops.locator('#shopModeStore').check();
     const stableCard = shops.locator('[data-shop="four-paws"]');
     await stableCard.locator('summary').click();
     await stableCard.evaluate(node => { node.dataset.testShopCard = 'original'; });
@@ -189,5 +210,27 @@ module.exports = async ({ page, context }) => {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await nav.locator('[aria-current="page"]').getAttribute('data-pc-click'), 'nav-shops');
     }
-    console.log('PASS: shops tab, retailer links, general and branded maps, food stock round trip and responsive navigation.');
+    assert.equal(profiles.get(uid).data.preferences.favoriteShops.ozon, true);
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    setAvailable(false); await context.setOffline(true);
+    await shops.locator('[data-brand="wildberries"] .shop-heart').click();
+    await page.waitForFunction(()=>PetCareSync.state.phase==='offline' && !profilePendingWrites.has(activeUserId));
+    await page.reload();
+    await nav.locator('[data-pc-click="nav-shops"]').click();
+    await favorites.click();
+    assert.equal(await cards.count(), 2);
+    await ozonHeart.click();
+    assert.equal(await cards.count(), 1);
+    await page.waitForFunction(()=>!profilePendingWrites.has(activeUserId));
+    setAvailable(true); await context.setOffline(false);
+    await page.evaluate(()=>PetCareSync.flush());
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    assert.deepEqual(profiles.get(uid).data.preferences.favoriteShops, {wildberries:true});
+    await page.evaluate(auth=>supabaseClient.auth.setSession({access_token:auth.access_token,refresh_token:auth.refresh_token}),session(other));
+    await page.waitForFunction(id=>activeUserId===id && appData.pet.id==='pet-other',other);
+    await nav.locator('[data-pc-click="nav-shops"]').click();
+    await favorites.click();
+    assert.equal(await cards.count(), 0);
+    assert.equal(profiles.get(other).data.preferences.favoriteShops, undefined);
+    console.log('PASS: shops, favorites, product links, branded maps, food stock round trip and responsive navigation.');
 };

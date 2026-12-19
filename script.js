@@ -407,6 +407,90 @@ function showPet() {
 // ЗДОРОВЬЕ
 // ==============================
 
+function setupVetLinks() {
+    const section = document.getElementById('vetHelpPage');
+    const services = section.querySelector('.vet-services');
+    const links = Array.from(services.querySelectorAll('a'));
+    const help = document.getElementById('vetLinkHelp');
+    const choice = document.getElementById('vetLinkChoice');
+    const status = document.getElementById('vetLinkStatus');
+    const manual = document.getElementById('vetManualLink');
+    const chooser = document.getElementById('vetChooseApp');
+    const chrome = document.getElementById('vetChrome');
+    const nativeOpen = window.PetCareNative?.openVetLink;
+    const android = !!nativeOpen || /Android/i.test(navigator.userAgent);
+    const installedWeb = android && !window.PetCareNative && matchMedia('(display-mode: standalone)').matches;
+    document.getElementById('vetAndroidApp').hidden = !android;
+    chooser.hidden = !nativeOpen;
+    chrome.hidden = !android || !!window.PetCareNative || !/Chrome\//.test(navigator.userAgent);
+    for (const link of links) {
+        choice.add(new Option(link.querySelector('strong').textContent, link.href));
+        // Let Android hand an out-of-scope navigation to the browser without a popup.
+        if (installedWeb) link.target = '_self';
+    }
+    function selectLink() {
+        status.textContent = '';
+        manual.hidden = true;
+        manual.value = choice.value;
+        if (!chrome.hidden) {
+            const url = new URL(choice.value);
+            chrome.href = 'intent://' + url.host + url.pathname +
+                '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' +
+                encodeURIComponent(url.href) + ';end';
+        }
+    }
+    function explain(message) {
+        help.open = true;
+        status.textContent = message;
+        help.scrollIntoView({block:'nearest'});
+    }
+    function launch(choose) {
+        nativeOpen(choice.value, choose).catch(() => {
+            explain('Не удалось запустить браузер. Скопируйте ссылку и откройте её вручную.');
+        });
+    }
+    function checkConnection(event) {
+        if (navigator.onLine) return true;
+        event.preventDefault();
+        explain('Нет связи. Подключитесь к интернету и попробуйте ещё раз.');
+        return false;
+    }
+    choice.addEventListener('change', selectLink);
+    selectLink();
+    services.addEventListener('click', event => {
+        const link = event.target.closest('a');
+        if (!link || event.defaultPrevented) return;
+        choice.value = link.href;
+        selectLink();
+        if (!checkConnection(event)) return;
+        if (nativeOpen) {
+            event.preventDefault();
+            launch(false);
+        }
+    });
+    chooser.addEventListener('click', event => { if (nativeOpen && checkConnection(event)) launch(true); });
+    chrome.addEventListener('click', checkConnection);
+    document.getElementById('vetCopy').addEventListener('click', async () => {
+        const url = choice.value;
+        try {
+            await navigator.clipboard.writeText(url);
+            if (choice.value === url) status.textContent = 'Ссылка скопирована.';
+        } catch {
+            if (choice.value !== url) return;
+            manual.hidden = false;
+            manual.focus();
+            manual.select();
+            status.textContent = 'Скопируйте выделенную ссылку.';
+        }
+    });
+    window.addEventListener('petcare:account-reset', () => {
+        help.open = false;
+        choice.selectedIndex = 0;
+        selectLink();
+    });
+}
+setupVetLinks();
+
 function showVetHelp() {
     const page = document.getElementById("vetHelpPage");
     if (page.offsetParent) return;

@@ -182,8 +182,9 @@ const PetCareShops = (() => {
     const byId = id => document.getElementById(id);
     const category = store => store.kind || 'Зоомагазин';
     const normalize = value => value.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
-    const cardsById = new Map();
-    let keywords;
+    const cards = new Map(), products = new Map();
+    const icon = name => window.PetCareExperience.icon(name);
+    let keywords, favoritesOnly = false;
 
     function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -209,21 +210,57 @@ const PetCareShops = (() => {
         url.searchParams.set('text', store ? query + ' site:' + new URL(store.url).hostname : 'зоотовары ' + query);
         return url.href;
     }
+    function badge(store) {
+        const mark = element('span', store.icon || store.name.charAt(0), 'shop-icon');
+        mark.setAttribute('aria-hidden', 'true');
+        if (store.id === 'four-paws') mark.replaceChildren(icon('pet'));
+        return mark;
+    }
+
+    function tile(store, content) {
+        const wrapper = element('div', '', 'shop-tile');
+        wrapper.dataset.brand = store.id;
+        const favorite = element('button', '', 'shop-heart');
+        favorite.type = 'button';
+        favorite.setAttribute('aria-label', 'Магазин «' + store.name + '» в избранном');
+        favorite.append(icon('favorite'));
+        favorite.addEventListener('click', () => toggleFavorite(store.id, favorite));
+        wrapper.append(content, favorite);
+        return wrapper;
+    }
+
+    async function toggleFavorite(id, button) {
+        const uid = activeUserId;
+        if (!uid) return;
+        const old = appData.preferences?.favoriteShops || {};
+        const next = {...old};
+        if (next[id]) delete next[id];
+        else next[id] = true;
+        appData.preferences = {...appData.preferences, favoriteShops: next};
+        byId('shopError').hidden = true;
+        render();
+        if (!button.isConnected) byId('shopFavorites').focus({preventScroll:true});
+        try {
+            await saveData();
+        } catch {
+            if (activeUserId !== uid || appData.preferences?.favoriteShops !== next) return;
+            appData.preferences.favoriteShops = old;
+            render();
+            byId('shopError').hidden = false;
+            byId('shopError').textContent = 'Не удалось сохранить избранное. Проверьте свободное место и попробуйте ещё раз.';
+        }
+    }
+
     function storeCard(store) {
-        const existing = cardsById.get(store.id);
-        if (existing) return existing;
         const card = element('details', '', 'shop-card');
         card.setAttribute('name', 'shop-directory');
         card.dataset.shop = store.id;
         const summary = element('summary');
-        const icon = element('span', store.icon || store.name.charAt(0), 'shop-icon');
-        icon.setAttribute('aria-hidden', 'true');
         const copy = element('span', '', 'shop-description');
-        const preview = store.samples.slice(0, 3).map(([name]) => name).join(', ');
-        copy.append(element('strong', store.name), element('small', [category(store), store.area, preview].filter(Boolean).join(' · ')));
-        const arrow = element('span', '⌄', 'shop-chevron');
-        arrow.setAttribute('aria-hidden', 'true');
-        summary.append(icon, copy, arrow);
+        copy.append(element('strong', store.name), element('small', [category(store), store.area].filter(Boolean).join(' · ')));
+        const arrow = icon('down');
+        arrow.classList.add('shop-chevron');
+        summary.append(badge(store), copy, arrow);
         const body = element('div', '', 'shop-body'), list = element('ul');
         for (const [name, path] of store.samples) {
             const row = element('li');
@@ -238,40 +275,104 @@ const PetCareShops = (() => {
             button.dataset.pcClick = 'shops-map';
             actions.append(button);
         }
-        body.append(element('h4', 'Категории товаров'), list, actions);
+        body.append(element('h4', 'Категории товаров'), list, actions,
+            element('small', 'Цены, наличие и оформление заказа — на сайте продавца.'));
         card.append(summary, body);
-        cardsById.set(store.id, card);
-        return card;
+        return tile(store, card);
     }
+
+    function productResult(store) {
+        const result = link('', store.url, 'shop-search-result');
+        const copy = element('span', '', 'shop-description');
+        copy.append(element('strong', store.name),
+            element('small', [store.area, store.search ? 'Поиск в магазине' : 'Через Яндекс по сайту'].filter(Boolean).join(' · ')));
+        result.append(badge(store), copy, icon('external'));
+        return tile(store, result);
+    }
+
+    function suggestions() {
+        const animal = appData.pet?.animal;
+        const type = {'🐶':'собак','🐕':'щенков','🐱':'кошек','🐰':'кроликов','🐹':'хомяков',
+            '🐦':'птиц','🦜':'попугаев','🐠':'рыб','🐢':'черепах'}[animal] || 'животных';
+        const names = ['🐠','🐢'].includes(animal)
+            ? ['Корм', animal === '🐠' ? 'Аквариум' : 'Террариум', 'Фильтр', 'Грунт']
+            : ['Корм', 'Игрушки', 'Лакомства', ...(['🐶','🐕'].includes(animal) ? ['Поводок'] :
+                animal === '🐱' ? ['Наполнитель'] : ['Поилка'])];
+        byId('shopSuggestions').replaceChildren(...names.map(name => {
+            const button = element('button', name);
+            button.type = 'button';
+            const query = name + ' для ' + type;
+            button.title = query;
+            button.addEventListener('click', () => {
+                byId('shopSearch').value = query;
+                render();
+            });
+            return button;
+        }));
+    }
+
     function render() {
         const query = byId('shopSearch').value.trim(), product = byId('shopModeProduct').checked;
         const tokens = normalize(query).split(' ').filter(Boolean);
-        const nodes = [];
-        for (const [i, store] of stores.entries()) {
-            if (product && query) {
-                const result = link('', searchUrl(store, query), 'shop-search-result');
-                result.append(element('strong', store.name),
-                    element('small', [store.area, store.search ? 'Поиск в магазине ↗' : 'По сайту через Яндекс ↗'].filter(Boolean).join(' · ')));
-                nodes.push(result);
-            } else if (!product && tokens.every(token => keywords[i].includes(token))) nodes.push(storeCard(store));
-        }
+        const type = byId('shopType').value;
+        const saved = appData.preferences?.favoriteShops || {};
+        const count = stores.filter(store => saved[store.id]).length;
+        const matches = stores.filter((store, i) => {
+            if (favoritesOnly && !saved[store.id]) return false;
+            if (type === 'branches' ? !store.branches : type && type !== category(store)) return false;
+            return product ? !!query : tokens.every(token => keywords[i].includes(token));
+        });
+        if (product) matches.sort((a,b) => Number(!!b.search) - Number(!!a.search));
+        const cache = product ? products : cards;
+        const nodes = matches.map(store => {
+            if (!cache.has(store.id)) cache.set(store.id, product ? productResult(store) : storeCard(store));
+            const node = cache.get(store.id);
+            if (product) node.firstElementChild.href = searchUrl(store, query);
+            const heart = node.lastElementChild;
+            heart.setAttribute('aria-pressed', String(!!saved[store.id]));
+            heart.title = saved[store.id] ? 'Убрать из избранного' : 'В избранное';
+            return node;
+        });
         const results = byId('shopResults');
         results.classList.toggle('shop-product-results', product);
         if (results.children.length !== nodes.length || nodes.some((node, i) => results.children[i] !== node)) {
             const visible = new Set(nodes);
             for (const card of results.querySelectorAll('.shop-card[open]')) {
-                if (!visible.has(card)) card.open = false;
+                if (!visible.has(card.parentElement)) card.open = false;
             }
             results.replaceChildren(...nodes);
         }
-        byId('shopSearch').placeholder = product ? 'Например, когтеточка или название корма' : 'Например, Ветна или Хабаровск';
-        byId('shopSearchLabel').textContent = product ? 'Название товара' : 'Название, город или тип магазина';
-        byId('shopMatchCount').textContent = product ? (query ? 'Выберите, где искать этот товар' : 'Введите название товара, чтобы выбрать продавца.') :
-            (nodes.length ? 'Магазинов в списке: ' + nodes.length : 'Такого магазина в каталоге пока нет.');
+        byId('shopSearch').placeholder = product ? 'Товар или марка корма' : 'Магазин или город';
+        byId('shopSearchLabel').textContent = byId('shopSearch').placeholder;
+        byId('shopClear').hidden = !byId('shopSearch').value;
+        byId('shopSuggestions').hidden = !product;
+        byId('shopFavorites').setAttribute('aria-pressed', String(favoritesOnly));
+        byId('shopFavoriteCount').hidden = !count;
+        byId('shopFavoriteCount').textContent = count;
+        byId('shopListTitle').textContent = product ? 'Где искать' : favoritesOnly ? 'Избранное' : query || type ? 'Найдено' : 'Каталог';
+        byId('shopMatchCount').textContent = product && !query ? '' : nodes.length;
+        byId('shopEmpty').hidden = !!nodes.length;
+        if (!nodes.length) {
+            const first = favoritesOnly && !count;
+            const prompt = product && !query && !first;
+            byId('shopEmptyTitle').textContent = first ? 'Избранное пока пусто' : prompt ? 'Какой товар ищем?' : 'Магазины не найдены';
+            byId('shopEmptyText').textContent = first ? 'Нажмите на сердечко рядом с магазином, чтобы сохранить его здесь.' :
+                prompt ? 'Введите название или выберите подсказку. Затем откройте поиск у нужного продавца.' :
+                'Попробуйте другое название или сбросьте фильтры.';
+            byId('shopReset').hidden = prompt;
+        }
         const more = byId('shopSearchWeb');
         more.hidden = !query;
-        if (query) more.href = searchUrl(null, query);
+        if (!more.hidden) more.href = searchUrl(null, query);
         else more.removeAttribute('href');
+    }
+    function reset() {
+        favoritesOnly = false;
+        byId('shopModeStore').checked = true;
+        byId('shopType').value = '';
+        byId('shopSearch').value = '';
+        byId('shopError').hidden = true;
+        for (const item of cards.values()) item.firstElementChild.open = false;
     }
     function open({ shop, foodQuery, keepSearch }) {
         if (!keywords) {
@@ -279,21 +380,43 @@ const PetCareShops = (() => {
                 category(store), ...store.samples.map(([name]) => name)].join(' ')));
             byId('shopSearch').addEventListener('input', render);
             byId('shopSearchModes').addEventListener('change', render);
-            window.addEventListener('petcare:account-reset', () => {
-                for (const card of cardsById.values()) card.open = false;
-                byId('shopModeStore').checked = true;
-                byId('shopSearch').value = '';
+            byId('shopType').addEventListener('change', render);
+            byId('shopFavorites').addEventListener('click', () => {
+                favoritesOnly = !favoritesOnly;
                 render();
             });
+            byId('shopClear').addEventListener('click', () => {
+                byId('shopSearch').value = '';
+                render();
+                byId('shopSearch').focus();
+            });
+            byId('shopReset').addEventListener('click', () => {
+                reset();
+                render();
+                byId('shopSearch').focus();
+            });
+            window.addEventListener('petcare:data-changed', () => {
+                if (activeUserId && byId('shopsPage').offsetParent) render();
+            });
+            window.addEventListener('petcare:account-reset', () => {
+                reset();
+                cards.clear();
+                products.clear();
+                byId('shopResults').replaceChildren();
+                byId('shopSuggestions').replaceChildren();
+                byId('shopSearchWeb').removeAttribute('href');
+                byId('shopFavoriteCount').textContent = '';
+            });
         }
+        suggestions();
         if (!keepSearch) {
-            for (const card of cardsById.values()) card.open = false;
+            reset();
             byId(foodQuery && shop === undefined ? 'shopModeProduct' : 'shopModeStore').checked = true;
             byId('shopSearch').value = shop === undefined ? foodQuery || '' : '';
-            render();
         }
+        render();
         if (shop) {
-            const card = [...byId('shopResults').children].find(node => node.dataset.shop === shop);
+            const card = cards.get(shop)?.firstElementChild;
             if (card) { card.open = true; card.querySelector('summary').focus(); }
         }
     }

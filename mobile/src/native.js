@@ -12,6 +12,7 @@ import { planNotifications } from './reminders.mjs';
 import { prepareNotifications } from './notification-options.mjs';
 
 const NotificationSound = registerPlugin('PetCareNotificationSound');
+const VetLinks = registerPlugin('PetCareVetLinks');
 
 if (Capacitor.isNativePlatform()) {
   let api, generation = 0, queue = Promise.resolve(), statusMessage = '', pendingNotification, testBusy = false, renderRevision = 0;
@@ -218,6 +219,7 @@ if (Capacitor.isNativePlatform()) {
     renderNotificationSettings: () => renderNotificationSettings().catch(report), enableNotifications, disableNotifications, testNotifications, shareFile,
     printHtml: html => Printer.printHtml({ name: 'Медицинская карточка PetCare', html }),
     locationPlatform: Capacitor.getPlatform(),
+    openVetLink: android ? (url, choose) => VetLinks.open({url, choose}) : undefined,
     getCurrentPosition: getNativePosition,
     checkLocationPermission: async () => {
       try {
@@ -251,6 +253,7 @@ if (Capacitor.isNativePlatform()) {
     else if (!current().userId) pendingNotification = notification.extra;
   });
   document.addEventListener('click', event => {
+    if (event.defaultPrevented) return;
     const link = event.target.closest?.('a[href]');
     if (!link) return;
     const url = new URL(link.href, location.href);

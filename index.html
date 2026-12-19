@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=26c99a7d39d4">
+    <link rel="stylesheet" href="app.bundle.css?v=18c7d7addad8">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -923,26 +923,90 @@
             </a>
         </div>
         <p class="vet-notice"><span data-icon="lock"></span>Ссылки открываются на сайте Petstory. PetCare не передаёт записи питомца. Некоторые услуги платные.</p>
+        <details id="vetLinkHelp">
+            <summary>Не открывается Petstory?</summary>
+            <p>Если страница пустая, попробуйте другой браузер или смените сеть. Скопируйте ссылку на нужную услугу и откройте её в браузере.</p>
+            <select id="vetLinkChoice" aria-label="Услуга Petstory"></select>
+            <div class="vet-link-actions">
+                <button id="vetCopy" type="button">Скопировать ссылку</button>
+                <button id="vetChooseApp" type="button" hidden>Выбрать приложение</button>
+                <a id="vetChrome" hidden>Открыть в Chrome ↗</a>
+            </div>
+            <input id="vetManualLink" type="text" aria-label="Ссылка на услугу" readonly hidden>
+            <p id="vetLinkStatus" role="status"></p>
+            <p id="vetAndroidApp" hidden>Для консультации или страховки можно попробовать <a href="https://play.google.com/store/apps/details?id=ru.petstory.androidapp&amp;hl=ru" target="_blank" rel="noopener noreferrer">приложение Petstory в Google Play ↗</a>.</p>
+        </details>
     </section>
 
     <section class="page" id="shopsPage" style="display: none;" aria-labelledby="shopsTitle">
-        <div class="page-header"><button type="button" data-pc-click="shops-back" aria-label="Назад">←</button><h2 id="shopsTitle" tabindex="-1">Магазины</h2></div>
+        <div class="page-header">
+            <button type="button" data-pc-click="shops-back" aria-label="Назад">←</button>
+            <h2 id="shopsTitle" tabindex="-1">Магазины</h2>
+            <button type="button" id="shopFavorites" aria-label="Избранное" aria-pressed="false"><span data-icon="favorite"></span><span>Избранное</span><b id="shopFavoriteCount" hidden></b></button>
+        </div>
         <section id="shopFoodPanel" class="shop-food" aria-labelledby="shopFoodTitle" hidden>
             <h3 id="shopFoodTitle">Пополнить запас корма</h3>
             <div class="shop-actions"><a id="shopFoodQuickLink" class="shop-order" href="https://4lapy.ru/catalog/" target="_blank" rel="noopener noreferrer">Четыре Лапы ↗</a><a id="shopFoodAlternative" class="shop-order" href="https://lemurrr.ru/catalog" target="_blank" rel="noopener noreferrer">Ле’Муррр ↗</a></div>
         </section>
-        <button type="button" class="clinic-entry shop-nearby" data-pc-click="shops-map"><span class="clinic-entry-icon" data-icon="pin"></span><span><strong>Зоомагазины рядом</strong><small>Найти на карте по геопозиции или адресу</small></span><span class="clinic-entry-arrow" aria-hidden="true">↗</span></button>
+        <button type="button" class="clinic-entry shop-nearby" data-pc-click="shops-map">
+            <span class="shop-nearby-copy"><strong>Зоомагазины рядом</strong><small>Открыть карту <span data-icon="forward"></span></small></span>
+            <svg viewBox="0 0 380 132" class="shop-town" aria-hidden="true">
+                <path fill="#fffdf3" d="M66 51q2-9 14-9 16-30 37 0 14-1 16 9Zm220-27q1-8 12-8 11-27 31-5 19 1 19 13Z"/>
+                <path fill="#bbd9bf" d="M0 132Q22 65 96 87T254 73Q338 35 380 69v63Z"/>
+                <path fill="#85b5a2" d="M26 132q83-67 200-37t154-13v50Z"/>
+                <path fill="#ffecc6" d="M70 132q38-19 81-18l62-2-29 20Z"/>
+                <ellipse cx="227" cy="118" rx="113" ry="7" fill="#387a66" opacity=".3"/>
+                <g transform="translate(134 45) scale(.8)" fill="#508d71"><use href="#orchardTree"/></g>
+                <g transform="translate(311 24) scale(1.05)" fill="#417962"><use href="#orchardTree"/></g>
+                <g transform="translate(344 56) scale(.7)" fill="#649e77"><use href="#orchardTree"/></g>
+                <path fill="#ffd797" d="M160 38h120v79H160z"/>
+                <path fill="#437671" d="M170 63h54v41h-54zm63 0h35v54h-35z"/>
+                <path fill="#ccf0e2" d="M237 67h27v29h-27z"/>
+                <path fill="#ffb772" d="M177 92l1-17 11 7q9-4 17 0l11-8v22q-5 6-11 6h-21q-9-3-8-10Z"/>
+                <path fill="#50392d" d="M195 93h6l-3 3z"/>
+                <path stroke="#50392d" stroke-linecap="round" fill="none" stroke-width="2" d="M185 90q3 4 6 0m13 0q3 4 6 0"/>
+                <circle cx="241" cy="102" r="2" fill="#ffe1a0"/>
+                <path d="M167 102h60v5h-60Z" fill="#b46b47"/>
+                <path fill="#fff5df" d="M157 22h125l10 28q0 17-20 8-11 9-21 0-10 9-21 0-10 9-21 0-11 9-21 0-10 9-21 0-19 9-19-8Z"/>
+                <path fill="#d86b4a" d="M157 22h18l-7 28a10 10 0 0 1-20 0Zm36 0h18l-1 28a10.5 10.5 0 0 1-21 0Zm35 0h18l6 28a10.5 10.5 0 0 1-21 0Zm36 0h18l10 28a10 10 0 0 1-20 0Z"/>
+                <path stroke="#a7543b" stroke-linecap="round" stroke-width="6" d="M159 22h122"/>
+                <path fill="#e2a04b" d="M160 117h120v4H160z"/>
+                <path d="M78 83C69 73 56 60 56 48a22 22 0 1 1 44 0C100 60 89 73 78 83Z" fill="#206453"/>
+                <circle cx="78" cy="48" r="17" fill="#fffdf3"/>
+                <use href="#brandPaw" x="66" y="36" width="24" height="24"/>
+                <path stroke="#376955" stroke-width="3" stroke-dasharray="3 7" fill="none" stroke-linecap="round" d="M74 90q-36 25 14 19t57 15"/>
+            </svg>
+        </button>
         <section class="shop-directory" aria-labelledby="shopOnlineTitle">
-            <h3 id="shopOnlineTitle">Заказать онлайн</h3>
-            <p>Выберите магазин, чтобы посмотреть ассортимент. Цена, наличие в вашем городе и оформление заказа — на сайте продавца.</p>
-            <fieldset id="shopSearchModes" class="shop-modes">
-                <legend>Что найти</legend>
-                <label><input id="shopModeStore" type="radio" name="shopSearchMode" checked>Магазин</label>
-                <label><input id="shopModeProduct" type="radio" name="shopSearchMode">Товар</label>
-            </fieldset>
-            <label id="shopSearchLabel" for="shopSearch">Название, город или тип магазина</label>
-            <input id="shopSearch" type="search" maxlength="160" autocomplete="off" placeholder="Например, Ветна или Хабаровск">
-            <p id="shopMatchCount" role="status"></p>
+            <div class="shop-toolbar">
+                <fieldset id="shopSearchModes" class="shop-modes">
+                    <legend class="shop-sr">Что найти</legend>
+                    <label><input id="shopModeStore" type="radio" name="shopSearchMode" checked><span data-icon="shops"></span>Магазин</label>
+                    <label><input id="shopModeProduct" type="radio" name="shopSearchMode"><span data-icon="bowl"></span>Товар</label>
+                </fieldset>
+                <div class="shop-query">
+                    <label class="shop-sr" id="shopSearchLabel" for="shopSearch">Название магазина или город</label>
+                    <span data-icon="search"></span>
+                    <input id="shopSearch" type="search" maxlength="160" autocomplete="off" placeholder="Название магазина или город">
+                    <button id="shopClear" type="button" aria-label="Очистить поиск" hidden>×</button>
+                </div>
+            </div>
+            <div id="shopSuggestions" role="group" aria-label="Быстрый поиск товаров" hidden></div>
+            <div class="shop-list-header">
+                <h3 id="shopOnlineTitle"><span id="shopListTitle">Каталог</span> <span id="shopMatchCount" role="status"></span></h3>
+                <select id="shopType" aria-label="Тип магазина">
+                    <option value="">Все типы</option>
+                    <option value="Зоомагазин">Зоомагазины</option>
+                    <option value="Маркетплейс">Маркетплейсы</option>
+                    <option value="Супермаркет">Супермаркеты</option>
+                    <option value="branches">С филиалами</option>
+                </select>
+            </div>
+            <p id="shopError" role="alert" hidden></p>
+            <div id="shopEmpty" hidden>
+                <strong id="shopEmptyTitle"></strong><p id="shopEmptyText"></p>
+                <button type="button" id="shopReset">Показать все магазины</button>
+            </div>
             <div id="shopResults"></div>
             <a id="shopSearchWeb" target="_blank" rel="noopener noreferrer" hidden>Найти других продавцов в Яндексе ↗</a>
         </section>
@@ -1221,6 +1285,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=8a1d056975ab"></script>
+<script src="app.bundle.js?v=679339aa1476"></script>
 </body>
 </html>

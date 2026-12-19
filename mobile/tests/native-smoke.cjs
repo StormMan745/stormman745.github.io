@@ -21,13 +21,14 @@ const server = http.createServer((req, res) => {
     await page.addInitScript(() => {
       window.androidBridge = {};
       const state = window.nativeTest = { calls: [], pending: [], permission: 'granted', listeners: {}, sound: {appEnabled:true,channelReady:true,soundEnabled:true,ringerNormal:true,volume:5} };
-      const plugins = ['App', 'Browser', 'Filesystem', 'FileViewer', 'Share', 'LocalNotifications', 'Geolocation', 'SplashScreen', 'Printer', 'PetCareNotificationSound'];
+      const plugins = ['App', 'Browser', 'Filesystem', 'FileViewer', 'Share', 'LocalNotifications', 'Geolocation', 'SplashScreen', 'Printer', 'PetCareNotificationSound', 'PetCareVetLinks'];
       const methods = ['getPending', 'cancel', 'schedule', 'removeDeliveredNotifications', 'configure', 'status', 'openSettings', 'checkPermissions', 'requestPermissions', 'writeFile', 'rmdir', 'share', 'open', 'hide', 'minimizeApp', 'printHtml', 'printFile', 'openDocumentFromLocalPath', 'getCurrentPosition'];
       window.Capacitor = {
         PluginHeaders: plugins.map(name => ({ name, methods: [...methods.map(name => ({ name, rtype: 'promise' })), { name: 'addListener', rtype: 'callback' }] })),
         nativeCallback(plugin, method, options, callback) { state.listeners[`${plugin}:${options.eventName}`] = callback; return Promise.resolve('listener'); },
         async nativePromise(plugin, method, options) {
           state.calls.push({ plugin, method, options });
+          if (plugin === 'PetCareVetLinks' && state.noBrowser) throw Error('No browser available');
           if(plugin==='PetCareNotificationSound'&&['configure','status'].includes(method))return state.sound;
           if (method === 'getPending') return { notifications: state.pending };
           if (method === 'cancel') { const ids = options.notifications.map(n => n.id); state.pending = state.pending.filter(n => !ids.includes(n.id)); }
@@ -92,6 +93,22 @@ const server = http.createServer((req, res) => {
     await page.locator('.push-settings-card').screenshot({path:path.join(root,'../../.tools/android-sound-settings-390.png')});
     await page.evaluate(() => { showHealth(); nativeTest.listeners['App:backButton']({}); });
     assert.equal(await page.locator('#homePage').isVisible(), true, 'Android back returns to home');
+    await page.evaluate(() => showVetHelp());
+    const services = page.locator('.vet-services a');
+    const urls = await services.evaluateAll(links => links.map(link => link.href));
+    const plugin = fs.readFileSync(path.join(root, '../android/app/src/main/java/app/petcare/companion/PetCareVetLinksPlugin.java'), 'utf8');
+    assert.deepEqual([...plugin.matchAll(/case "(https:\/\/petstory\.ru\/[^"]+)":/g)].map(match=>match[1]), urls);
+    for (const link of await services.all()) await link.click();
+    const calls = await page.evaluate(()=>nativeTest.calls.filter(c=>c.plugin==='PetCareVetLinks'||c.plugin==='Browser'));
+    assert.deepEqual(calls.map(c=>[c.plugin,c.options.url,c.options.choose]),urls.map(url=>['PetCareVetLinks',url,false]));
+    await page.locator('#vetLinkHelp summary').click();
+    await page.locator('#vetChooseApp').click();
+    assert.deepEqual(await page.evaluate(()=>nativeTest.calls.filter(c=>c.plugin==='PetCareVetLinks').at(-1).options),{url:urls.at(-1),choose:true});
+    await page.evaluate(()=>{nativeTest.noBrowser=true;});
+    await services.first().click();
+    await page.locator('#vetLinkStatus').filter({hasText:'Не удалось запустить браузер'}).waitFor();
+    assert.equal(await page.locator('#vetLinkChoice').inputValue(),urls[0]);
+    await page.evaluate(()=>showHome());
     await page.evaluate(async () => {
       await PetCareNative.printHtml('<html><body>PetCare</body></html>');
       await PetCareNative.shareFile(new Blob(['file'], { type: 'application/pdf' }), 'medical.pdf', 'open');

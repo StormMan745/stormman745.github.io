@@ -123,7 +123,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
   if(process.argv.includes('--vethelp')){
     await page.emulateMedia({reducedMotion:'reduce'});
-    const section=page.locator('#vetHelpPage'),links=section.locator('a'),back=section.locator('.page-header button');
+    const section=page.locator('#vetHelpPage'),links=section.locator('.vet-services a'),back=section.locator('.page-header button');
     const urls=['televet','pet-insurance','test-checker','emergency-care-course'].map(path=>'https://petstory.ru/'+path+'/');
     const requests=[];
     await context.route('https://petstory.ru/**',route=>{
@@ -162,8 +162,18 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.locator('#extrasFeatureQuery').fill('страховка');
     await page.locator('#extrasFeatureQuery').press('Enter');
     await section.waitFor();
+    assert.equal(await section.locator('#vetLinkChoice').inputValue(),urls.at(-1));
+    await section.locator('#vetLinkHelp summary').click();
+    await section.locator('#vetLinkChoice').selectOption(urls[2]);
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true}));
+    await section.locator('#vetCopy').click();
+    assert.equal(await section.locator('#vetManualLink').inputValue(),urls[2]);
+    assert(await section.locator('#vetManualLink').isVisible());
     await context.setOffline(true);
     await section.locator('.vet-offline').waitFor();
+    await links.first().click();
+    assert.equal(requests.length,4);
+    assert.match(await section.locator('#vetLinkStatus').innerText(),/Нет связи/);
     await context.setOffline(false);
     await section.locator('.vet-offline').waitFor({state:'hidden'});
     assert.deepEqual(errors,[]);
@@ -366,7 +376,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   if(process.argv.includes('--assistant-records')){await require('./check-assistant-records-browser.cjs')({page,uid});assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--memories')){await require('./check-memories.cjs')({page,context,profiles,uid,other,objects,base});assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--map-country')){await require('./check-map-country.cjs')({page,context,profiles,uid});assert.deepEqual(errors,[]);return;}
-  if(process.argv.includes('--shops')){await require('./check-shops.cjs')({page,context});assert.deepEqual(errors,[]);return;}
+  if(process.argv.includes('--shops')){await require('./check-shops.cjs')({page,context,profiles,uid,other,session,setAvailable:value=>{available=value;}});assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--map-location')){await require('./check-map-location.cjs')({page,context});assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--map-mobile')){await require('./check-map-mobile.cjs')({page,context});assert.deepEqual(errors,[]);return;}
   // IndexedDB read/compare/write must be atomic across two actual browser tabs.
