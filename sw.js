@@ -1,8 +1,8 @@
-const CACHE_NAME = "petcare-shell-60c3524d2d96c7ca";
+const CACHE_NAME = "petcare-shell-f4727c1b10bba6db";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=9c6986beaa20",
-    "/app.bundle.css?v=05ffd00b4ffb",
+    "/app.bundle.js?v=775f2e505c89",
+    "/app.bundle.css?v=942346514b69",
     "/memories.bundle.js",
     "/vet.html",
     "/vet.js",
@@ -28,6 +28,7 @@ const SHELL_FILES = [
     "/assets/routine-icons.svg?v=1",
     "/assets/dog-models.webp?v=2",
     "/assets/cat-models.webp?v=1",
+    "/assets/small-pets.webp?v=1",
     "/assets/petcare-192.png",
     "/assets/petcare-512.png",
     "/assets/apple-touch-icon.png"

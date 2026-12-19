@@ -925,6 +925,7 @@ async function savePet() {
         animal,
         dogModel: animal === "🐶" ? document.getElementById("dogModelInput").value : "",
         catModel: animal === "🐱" ? document.getElementById("dogModelInput").value : "",
+        smallPetModel: PetCareSmall.has(animal) ? document.getElementById("dogModelInput").value : "",
         birthDate: birthDateInput?.value || "",
         sex: sexInput?.value || "",
         color: colorInput?.value.trim() || "",

@@ -1,0 +1,421 @@
+// Each builder returns a pose function. Geometry and paint are generated once per model.
+function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s) {
+    const sides = [-1,1], milk = 0xfff3d9, ink = 0x251d25;
+    const cream = new T.Color(milk), snow = new T.Color(0xfffaf0);
+    const pulse = (t,start,duration) => Math.sin(Math.PI*clamp((t-start)/duration))**2;
+    const eyes = [];
+    function eye(head,side,x,y,z,r,turn,iris) {
+        const orbit = group(head,side*x,y,z);
+        orbit.rotation.y = side*turn;
+        orbit.scale.setScalar(r);
+        const lid = group(orbit,0,0,0);
+        eyes.push(lid);
+        ball(lid,ink,0,0,0,1.02,1.115,.57);
+        ball(lid,iris,0,-.055,.058,.94,1.005,.56);
+        ball(lid,0x15111a,0,.057,.225,.807,.869,.48);
+        const shine = ball(lid,0xffffff,-.303,.417,.64,.228,.226,.083);
+        shine.castShadow = shine.receiveShadow = false;
+        ball(lid,0xfff9df,.356,-.36,.614,.083);
+    }
+
+    function buildMammal() {
+        const rabbit = kind==='rabbit', {fur,ear,fluff=1,mane=0,lop} = s;
+        const cocoa = new T.Color(s.patch || s.stripe || ear);
+        const torso = group(pet,0,0,0), headY = rabbit ? 1.33 : 1.04;
+        const head = group(pet,0,headY,.104);
+        const ears = [], paws = [];
+        pet.scale.setScalar(rabbit ? (lop ? 1.11 : .955) : 1.19);
+        const body = sculpt(torso,[
+            [-.05,0,0,-.12],[.006,.37,.398,-.12],[.225,.49,.5,-.13],
+            [.56,.473,.468,-.068],[.88,.364,.36,.056],[1.14,0,0,.1]
+        ],fur,(p,c,u,v)=>{
+            c.lerp(cream,clamp((v-.51+.12*Math.cos(p.y*6))*4));
+            if (s.belt) c.lerp(snow,clamp((p.y-.39)*9));
+            if (s.stripe) c.lerp(cocoa,clamp(-v*2)*falloff(u/.22));
+            c.multiplyScalar(.77+.21*Math.sin(p.y*3.1));
+        },48,6);
+        body.scale.x = rabbit ? .9 : s.round ? 1.24 : 1.14;
+        coat(body,.025*fluff);
+        const skull = sculpt(head,[
+            [-.439,0,0,.078],[-.385,.285,.271,.063],[-.284,.49,.431,.042],
+            [-.123,.573,.504,0],[.078,.533,.51,-.008],[.265,.439,.418,-.04],
+            [.412,.321,.291,-.059],[.506,.16,.17,-.061],[.531,0,0,-.062]
+        ],fur,(p,c,u,v)=>{
+            const x=Math.abs(p.x), y=p.y;
+            const cheek = falloff((y+.149)/.156);
+            if (!rabbit) p.x*=1+.105*cheek;
+            if (mane) {
+                const r=clamp((.78-v)*4)*mane;
+                p.x*=1+r*(.12+.05*Math.sin(30*y+u*5));
+                p.y+=r*.112*Math.sin(4*y);
+            }
+            if (s.stripe) c.lerp(cocoa,.9*falloff(x/.063)*clamp((y-.084)*7+clamp(-v)));
+            if (s.patch) c.lerp(cocoa,clamp((x-.394)*11)*cheek*.85);
+            if (s.brow) c.lerp(snow,falloff((x-.257)/.14)*falloff((y-.19)/.073)*clamp(v*4));
+            if (s.blaze) c.lerp(snow,clamp((.078-.34*y+.014*Math.sin(y*11)-x)*23)*clamp(v*4));
+            const bib = rabbit ? -.165 : -.079+.035*Math.cos(8*u);
+            c.lerp(cream,clamp((bib-y)*12)*clamp((v-.1)*2));
+            const orbit = falloff((x-.263)/.117)*falloff((y-.043)/.112)*clamp(v*4);
+            p.z-=.014*orbit;
+            c.multiplyScalar(1-.39*orbit-.18*clamp(-y*3));
+        },68,6);
+        coat(skull,.024*fluff,1.6);
+        if(s.tuft || mane) for(const i of [-1,0,1]){
+            const wisp = ball(head,fur,.074*i,.461,-.01,.087,.141-.034*Math.abs(i),.109);
+            wisp.rotation.z = -.37*i+.13;
+        }
+        const muzzle = group(head,0,-.102,.477);
+        for (const side of sides) {
+            eye(head,side,.264,.039,.434,.1,.51,s.iris || 0x713b24);
+            const pad=ball(muzzle,milk,side*.075,-.056,.016,.133,.107,.101);
+            pad.rotation.z=side*.16;
+            curve(muzzle,0x784132,[[0,.002,.109],[0,-.056,.123],[side*.053,-.08,.12],[side*.096,-.066,.116]],.008);
+            for (const i of [-1,0,1]) {
+                const y = -.067+.036*i;
+                curve(muzzle,0xd1ad89,[[side*.142,y,.094],[side*.247,y+i*.02,.101],[side*.42,y+i*.065,.075],[side*.556,y+i*.09-.035,.008]],.004).castShadow=false;
+            }
+            const pivot=group(head,side*(lop ? .39 : rabbit ? .227 : .393),lop ? .253 : .365,-.082);
+            ears.push({pivot,side});
+            const shape=lop ? [
+                [-.735,0,0,.23,.255],[-.672,.123,.078,.23,.26],[-.49,.18,.115,.18,.274],
+                [-.205,.171,.118,.123,.249],[.063,.16,.132,.065,.18],[.178,.128,.116,.032,.082],[.202,0,0,0,.04]
+            ] : rabbit ? [
+                [-.14,0,0],[-.022,.119,.105],[.31,.16,.125],[.618,.16,.124],
+                [.785,.118,.103],[.876,.048,.052],[.893,0,0]
+            ] : [[-.108,0,0],[-.047,.113,.083],[.072,.174,.107],[.173,.148,.086],[.238,.081,.057],[.259,0,0]];
+            const pink=new T.Color(0xf39d97);
+            const flap=sculpt(pivot,shape,ear,(p,c,u,v)=>{
+                const h = rabbit ? p.y : p.y*3;
+                const cup = clamp((v-.44)*4)*clamp(h*7)*clamp((.815-h)*6);
+                if (!lop) {
+                    p.z-=(rabbit ? .098 : .051)*cup*v;
+                    c.lerp(pink,cup);
+                } else c.lerp(cocoa,.25*clamp(u*2));
+            },32,6);
+            flap.scale.x=side;
+            flap.scale.y=s.ears || 1;
+            coat(flap,.013*fluff);
+            const hip=ball(torso,fur,side*(rabbit ? .341:.397),.242,-.118,.224,.292,.333);
+            hip.rotation.z=-side*.19;
+            const foot=group(pet,side*(rabbit ? .318:.275),.045,.158);
+            foot.rotation.y=side*.24;
+            ball(foot,rabbit?milk:0xf9bdab,0,.018,0,.153,.115,.284);
+            for(const i of [-1,0,1]) ball(foot,rabbit?milk:0xf9bdab,i*.066,-.008,.204,.062,.07,.092);
+            const paw=group(torso,side*(rabbit ? .174:.216),rabbit ? .637:.604,.287);
+            paws.push({paw,side});
+            if(rabbit) {
+                ball(paw,s.belt?milk:fur,0,-.206,.048,.118,.324,.126);
+                ball(paw,milk,0,-.486,.104,.137,.144,.186);
+            } else {
+                ball(paw,fur,0,-.067,.095,.134,.167,.122);
+                ball(paw,0xffc7b1,-side*.084,-.116,.19,.094,.084,.085);
+                for(const i of [-1,0,1]) ball(paw,0xffc7b1,-side*.128,-.123+i*.035,.214,.057,.028,.052);
+            }
+        }
+        sculpt(muzzle,[[-.032,0,0,.104],[-.008,.038,.023,.112],[.029,.064,.036,.102],[.053,.038,.027,.093],[.055,0,0,.091]],0xe17b76);
+        if (rabbit) ball(torso,milk,.081,.234,-.599,.181);
+        const snack=group(torso,0,.497,.533);
+        if (!rabbit) {
+            sculpt(snack,[[-.191,0,0],[-.142,.1,.084],[-.049,.132,.111],[.099,.088,.071],[.188,.03,.021],[.205,0,0]],0xa95929,(p,c,u)=>{
+                c.lerp(cream,.82*clamp((Math.cos(14*u)-.28)*3));
+            });
+            snack.rotation.z=-.135;
+        }
+        return t=>{
+            const sniff=Math.sin(18*t)*(.32+.68*pulse(t%3,0,2.1));
+            const nibble=rabbit?0:pulse(t%5.3,1.22,2.08);
+            const look=pulse(t%8.4,1.3,1.9)-pulse(t%8.4,5.9,1.7);
+            head.rotation.set(.044*Math.sin(t*2.7)+.13*nibble,.245+.29*look,-.044+.104*look);
+            head.position.y=headY+.017*Math.sin(t*3)-.033*nibble;
+            torso.scale.y=1+.022*Math.sin(t*3);
+            muzzle.position.y=-.102+.009*sniff;
+            const lift=.118*nibble+.011*nibble*sniff;
+            snack.position.y=.497+lift;
+            for(const {paw,side} of paws) if(!rabbit) paw.position.y=.604+lift;
+            for(const {pivot,side} of ears) {
+                const flick=pulse(t%5.1,side>0?1.52:3.72,.57);
+                pivot.rotation.z=side*(lop ? .057*flick:rabbit?-.175-.13*flick+.095*look:-.42-.12*flick);
+                pivot.rotation.x=.066*Math.sin(t*2+side)+.18*flick;
+                pivot.rotation.y=side*(.29+look*.13);
+            }
+        };
+    }
+
+    function buildBird() {
+        const parrot = kind==='parrot';
+        const torso=group(pet,0,.24,-.05);
+        const head=group(pet,0,1.43,.124);
+        const wings=[], crest=[], plumage=new T.Color(s.chest), accent=new T.Color(s.accent||milk);
+        const bar=new T.Color(s.bar || ink);
+        if(s.plump)torso.scale.x=1.09;
+        sculpt(torso,[
+            [-.134,0,0,-.064],[-.086,.228,.226,-.053],[.068,.398,.424,-.032],
+            [.327,.515,.525,.009],[.592,.538,.525,.05],[.848,.45,.436,.105],
+            [1.01,.283,.304,.125],[1.098,0,0,.094]
+        ],s.body,(p,c,u,v)=>{
+            c.lerp(plumage,clamp((v-.14+.28*p.y)*2));
+            if(s.bar)c.lerp(bar,clamp(v*4)*falloff((p.y-.638-.069*u*u)/.044));
+            if(s.ruff)c.lerp(bar,.4*clamp((p.y-.62)*6)*clamp(Math.sin(p.y*44+Math.sin(17*u))*2));
+            if(s.waves)c.lerp(bar,.6*clamp(Math.cos(55*p.y+5*Math.sin(6*u)))*clamp(-v*2));
+            c.multiplyScalar(.94-.24*clamp((p.y-.65)*4)+.065*Math.cos(21*p.y+1.5*Math.cos(u*11)));
+        },64,7);
+        const cap=new T.Color(s.cap || s.body), mask=new T.Color(s.mask||milk);
+        sculpt(head,[
+            [-.453,0,0,.037],[-.393,.242,.28,.036],[-.244,.453,.437,.01],
+            [-.022,.515,.47,0],[.185,.481,.434,-.019],[.364,.363,.321,-.033],
+            [.464,.229,.208,-.034],[.502,.11,.103,-.026],[.514,0,0,-.021]
+        ],s.face,(p,c,u,v)=>{
+            const x=Math.abs(u),y=p.y;
+            const crown = y-(s.cap ? .112:.365)+.105*x-.048*v;
+            c.lerp(cap,clamp(crown*13+.42));
+            if(s.band)c.lerp(bar,.92*falloff((y-.038)/.099)*clamp(x*4));
+            if(s.mask)c.lerp(mask,clamp((.69-x)*6)*clamp((y+.333)*10)*clamp(v*4));
+            if(s.waves)c.lerp(bar,clamp((x-.69)*7)*clamp(Math.sin(56*y+3*u))*clamp((y+.18)*9)*.85);
+            if(s.big)c.lerp(cream,.53*falloff((y-.035)/.177)*clamp(v*3));
+            c.multiplyScalar(1-.17*clamp(-y*3));
+        },68,7);
+        for(const side of sides){
+            if (s.big) ball(head,0xfff0ce,side*.286,.027,.366,.128,.139,.042).rotation.y=side*.57;
+            eye(head,side,.291,.045,s.big ? .403 : .384,s.plump ? .094:.086,.59,s.iris||0x754028);
+            if (s.cheek) ball(head,s.cheek,side*.363,-.111,.31,.095,.086,.036).rotation.y=side*.847;
+            if (s.waves) for(let i=0;i<3;i++) ball(head,ink,side*(.14+i*.066),-.299+.017*i,.363-.027*i,.02);
+            if (s.big) for(let i=0;i<3;i++){
+                const y=-.083-.043*i;
+                curve(head,s.body,[[side*.174,y,.427],[side*.253,y+.008,.396],[side*.327,y+.025,.343]],.007);
+            }
+            const wing=group(torso,side*.424,.795,.017);
+            wings.push({wing,side});
+            const shoulder=sculpt(wing,[
+                [-.839,0,0,-.377],[-.671,.096,.147,-.273],[-.377,.166,.317,-.097],
+                [-.095,.184,.324,-.016],[.094,.109,.212,.013],[.176,0,0]
+            ],s.wing,(p,c,u,v)=>{
+                const y=p.y;
+                if(s.waves || s.ruff)c.lerp(cream,.61*clamp(Math.sin(32*y+3*v))*clamp(u*side*3));
+                if(s.dots)c.lerp(snow,clamp((Math.cos(y*41)+Math.sin(13*v)-1.21)*3));
+                if(s.accent || s.cap)c.lerp(accent,.91*falloff((y+.312-.095*v)/.059));
+            },36,7);
+            shoulder.scale.x=.94;
+            for(let i=0;i<4;i++){
+                const f=ball(wing,i===1 && s.accent ? s.accent:s.wing,side*(.056+i*.011),-.433-.043*i,.057-.109*i,.094,.341,.113);
+                f.rotation.x=.52+i*.065;
+            }
+            const foot=group(pet,side*.201,.035,.092);
+            ball(foot,0xc17a40,0,.094,0,.059,.148,.061);
+            for(let i=-1;i<=1;i++) curve(foot,0xe29d52,[[0,.049,0],[i*.047,.019,.084],[i*.077,-.025,.163],[i*.086,-.043,.184]],.032);
+        }
+        const beak=group(head,0,-.06,.448);
+        if (s.big)beak.scale.setScalar(1.23);
+        const tip = new T.Color(s.big?0x171423:0x9d4426);
+        sculpt(beak,parrot ? [
+            [-.188,0,0,.164],[-.13,.061,.071,.149],[-.026,.129,.135,.087],
+            [.057,.116,.103,.057],[.105,.056,.05,.018],[.117,0,0,0]
+        ] : [
+            [-.061,0,0,.117],[-.046,.102,.127,.072],[.001,.119,.149,.061],
+            [.079,.072,.077,.034],[.098,0,0,.012]
+        ],s.beak,(p,c)=>c.lerp(tip,.72*clamp(-p.y*5)));
+        const lower=ball(beak,s.big?ink:0xc96727,0,-.067,.05,.091,.057,.087);
+        if(s.waves) ball(beak,0x697abf,0,.081,.109,.082,.041,.046);
+        if(s.crest || s.tuft)for(let i=-2;i<=2;i++){
+            const root=group(head,i*.062,.419,-.013-.026*Math.abs(i));
+            const length=s.crest ? .47-.063*Math.abs(i) : .195-.036*Math.abs(i);
+            const plume=ball(root,s.crest||s.face,0,length*.4,0,.067,length*.63,.077);
+            plume.rotation.z=-i*.16;
+            crest.push(root);
+        }
+        const train=group(torso,0,.279,-.347);
+        for(let i=-2;i<=2;i++){
+            const feather=ball(train,s.tail || (i===0?s.body:s.wing),i*.075,0,-.406,.086,.055,parrot ? .552:.45);
+            feather.rotation.y=i*-.17;
+        }
+        pet.scale.setScalar(s.crest ? .945:1.04);
+        pet.position.z=.09;
+        pet.rotation.y=-.12;
+        return t=>{
+            const chirp=pulse(t%5.6,1.2,.37)+pulse(t%5.6,1.67,.27);
+            const listen=pulse(t%7.5,2.4,1.42)-.72*pulse(t%7.5,5.1,1.66);
+            const flutter=pulse(t%8.5,4,.86)*(.44+.24*Math.cos(22*t));
+            head.position.y=1.43+.021*Math.sin(t*3)+.046*chirp;
+            head.rotation.set(.053*Math.sin(t*2.7)-.088*chirp,.202+.48*listen,-.061+.22*listen);
+            lower.position.y=-.067-.041*chirp;
+            torso.scale.y=1+.016*Math.sin(t*3);
+            for(const {wing,side} of wings)wing.rotation.z=side*(.072+.019*Math.sin(t*3)+flutter);
+            for(const plume of crest)plume.rotation.x=-.59+.42*chirp-.196*listen;
+            train.rotation.set(-.35+.057*Math.sin(t*2.7),-.29+.12*Math.sin(t*2),0);
+        };
+    }
+
+    function buildTurtle() {
+        const dome=(s.dome||1)*(s.aquatic ? .83:1);
+        const shell=group(pet,0,.401,-.209);
+        const plate=new T.Color(s.plate),rim=new T.Color(s.rim),groove=new T.Color(s.shell);
+        // Locate the nearest shield in a staggered lattice on the curved carapace.
+        sculpt(shell,[
+            [-.123,0,0],[-.086,.61,.695],[.015,.807,.916],[.10,.798,.899],
+            [.269,.729,.816],[.475,.583,.656],[.611,.398,.43],[.674,.187,.21],[.693,0,0]
+        ],s.shell,(p,c,u,v)=>{
+            const a=p.x/.348, b=p.z/.39, row=Math.round(b/.866);
+            let d=10, dx=0, dz=0;
+            for(let i=row-1;i<=row+1;i++){
+                const x=a-i*.5-Math.round(a-i*.5),z=b-.866*i;
+                if(x*x+z*z<d){dx=x;dz=z;d=x*x+z*z;}
+            }
+            const edge=Math.max(Math.abs(dx),.5*Math.abs(dx)+.866*Math.abs(dz));
+            const h=clamp((.51-edge)*16);
+            p.y+=.035*h*(1-edge);
+            c.lerp(plate,h*(.78+.204*Math.cos(23*edge)));
+            if(s.star)c.lerp(rim,clamp(Math.cos(Math.atan2(dx,dz)*6)*4-2.25)*h);
+            else if(s.spots)c.lerp(groove,.96*clamp((Math.sin(54*p.z)+Math.cos(61*p.x)-.71)*3));
+            else c.lerp(rim,.52*h*falloff((edge-.263)/.055));
+            if(p.y<.15)c.lerp(groove,clamp((.15-p.y)*11));
+        },120,12).scale.y=dome;
+        sculpt(shell,[[-.229,0,0],[-.15,.664,.729],[-.042,.824,.919],[.027,.834,.94],[.083,.785,.88],[.091,0,0]],s.rim,(p,c,u,v)=>{
+            c.lerp(cream,.81*clamp(-p.y*6));
+            c.lerp(groove,.61*clamp(10*Math.cos(24*Math.atan2(u,v))-8.4));
+        },120,3);
+        const neck=group(pet,0,.568,.404);
+        ball(neck,s.skin,0,.024,.18,.251,.223,.384);
+        const head=group(neck,0,.16,.431);
+        const stripe=new T.Color(s.mark||s.rim);
+        sculpt(head,[
+            [-.33,0,0,.057],[-.271,.247,.251,.055],[-.162,.395,.427,.035],
+            [.043,.421,.438,0],[.212,.361,.367,-.017],[.318,.223,.21,-.019],[.37,0,0]
+        ],s.skin,(p,c,u,v)=>{
+            c.lerp(cream,clamp((-.115-p.y-.034*u*u)*12));
+            if(s.mark){
+                const line=p.y+.093+.064*v;
+                const band=falloff(line/.022)+falloff((line+.063)/.023);
+                c.lerp(rim,.88*clamp((.84-v)*4)*clamp(band));
+                c.lerp(stripe,falloff((p.y-.04-.118*v)/.082)*clamp((.57-v)*8));
+            } else c.lerp(groove,.32*clamp((Math.cos(31*p.x)+Math.cos(47*p.y)-1.2)*3));
+        },72,8);
+        const feet=[];
+        for(const side of sides){
+            eye(head,side,.247,.048,.342,.094,.63,0x985121);
+            ball(head,0x49332b,side*.048,-.007,.446,.013,.012,.014);
+            for(const front of [true,false]){
+                const foot=group(pet,side*(front ? .511:.486),.209,front ? .175:-.592);
+                feet.push({side,front,foot});
+                const limb=sculpt(foot,[[-.247,0,0,.084],[-.21,.154,.184,.078],[-.067,.182,.251,.043],[.126,.165,.22,-.019],[.219,0,0,-.093]],s.skin,(p,c,u,v)=>{
+                    const scales=Math.cos(38*p.y+u*3)+Math.sin(9*Math.atan2(u,v));
+                    c.lerp(rim,.55*clamp(scales-1.08));
+                },44,5);
+                if (s.aquatic) limb.scale.z=1.19;
+                for(let i=-1;i<=1;i++)ball(foot,0xf5dca0,.084*i,-.192,.21-.036*Math.abs(i),.038,.052,.09);
+            }
+        }
+        curve(head,0x453531,[[-.154,-.089,.431],[-.085,-.127,.465],[0,-.139,.471],[.085,-.127,.465],[.154,-.089,.431]],.012);
+        ball(pet,s.skin,0,.324,-1.092,.107,.079,.186);
+        pet.rotation.y=-.408;
+        pet.scale.setScalar(1.13);
+        return t=>{
+            const look=pulse(t%10,2,2.95)-pulse(t%10,6.1,2.59);
+            const peek=pulse(t%9,4.35,2.07);
+            head.rotation.set(.052*Math.sin(1.89*t)-.065,.522+.24*look,.105*look);
+            neck.position.z=.404-.132*peek;
+            neck.rotation.x=-.14+.068*Math.sin(1.49*t)+.169*peek;
+            for(const {foot,front,side} of feet){
+                foot.rotation.y=side*(front ? .78:2.33)+.146*Math.sin(1.9*t)*(front?1:-1);
+                foot.rotation.z=-side*.22;
+            }
+        };
+    }
+
+    function buildFish() {
+        const body=group(pet,.073,1.061,0), depth=s.depth||1;
+        const dark=new T.Color(s.dark), belly=new T.Color(s.belly), edge=new T.Color(s.edge);
+        // The sculptor runs along local Y. Rotating the finished surface puts the snout on +X.
+        const trunk=sculpt(body,[
+            [-.746,0,0],[-.69,.122,.106],[-.494,.246,.177],[-.239,.437,.298],
+            [.061,.484,.359],[.342,.395,.304],[.544,.249,.191],[.657,.091,.069],[.678,0,0]
+        ],s.body,(p,c,u,v)=>{
+            const x=p.y,y=-p.x;
+            c.lerp(belly,clamp((-y-.091)*3.16));
+            if(s.bands){
+                const d=Math.min(Math.abs(x-.303+.123*y),Math.abs(x+.111+.208*Math.cos(6*y)),Math.abs(x+.565));
+                c.lerp(dark,.64*clamp((.095-d)*51));
+                c.lerp(snow,clamp((.073-d)*67));
+            }else if(s.ribbon){
+                const stripe=y-.128-.117*Math.sin(x*5);
+                c.lerp(dark,clamp((.113-Math.abs(stripe))*36));
+                c.lerp(dark,clamp((.071-Math.abs(y+.035))*34)*clamp(-x*5));
+            }else if(s.patch){
+                c.lerp(dark,clamp((.198-Math.hypot(x-.34,y-.28))*36));
+                c.lerp(dark,clamp((.231-Math.hypot(x+.037,y+.07))*22));
+                c.lerp(dark,clamp((-x-.317-.068*Math.sin(y*12))*15));
+            }else if(s.high){
+                c.lerp(dark,.93*clamp(Math.cos(16*x+2*y)*3-1.15));
+                c.lerp(edge,clamp((y+.171+x-.58)*7));
+            }else c.lerp(dark,clamp((y-.188)*3));
+            const scales = Math.cos(47*y+2.18*Math.cos(38*x));
+            c.multiplyScalar(.95+.099*scales+.094*y);
+            p.x*=depth;
+        },60,10);
+        trunk.rotation.z=-Math.PI/2;
+        const fins=[];
+        // A fluted fan tapers into the joint. The wavy rim follows individual fin rays.
+        function fan(parent,x,y,z,length,spread,angle,tip,base=s.fin) {
+            const pivot=group(parent,x,y,z);
+            const fin=sculpt(pivot,[
+                [-.08,0,0],[0,.152,.073],[.31,.478,.071],[.69,.816,.061],[.91,1,.038],[1,.946,.01],[1.026,0,0]
+            ],base,(p,c,u,v)=>{
+                const ray=Math.cos(23*u),t=p.y;
+                c.lerp(edge,clamp((t-.72)*4));
+                c.multiplyScalar(.91+.14*ray);
+                p.z+=.031*ray*t;
+                p.y+=t*t*(tip*u*u+.028*ray);
+                p.x*=spread;p.y*=length;
+            },56,4);
+            fin.rotation.z=angle;
+            return pivot;
+        }
+        const caudal=fan(body,-.63,0,0,.416*s.fan,.391*s.fan,Math.PI/2,s.veil?-.17:.59,s.ribbon?s.edge:s.fin);
+        const height=s.high ? .672:s.veil ? .607:.365;
+        fan(body,-.019,.303*depth,0,height,.227,.86,s.high?-.48:-.24);
+        fan(body,-.039,-.294*depth,0,height*.97,.207,Math.PI-.88,-.32);
+        for(const side of sides){
+            const iris=group(body,.412,.07*depth,.246*side);
+            iris.rotation.y=side>0 ? .61:Math.PI-.61;
+            ball(iris,milk,0,0,0,.143,.15,.058);
+            eye(iris,1,0,0,.036,.101,0,0x714124);
+            const fin=fan(body,.168,-.065,.271*side,.289,.144,2.17,.029,s.ribbon?s.edge:s.fin);
+            fins.push({fin,side});
+            if(s.high)curve(body,milk,[[.212,-.251,side*.158],[.056,-.644,side*.161],[-.184,-.93,side*.23]],.012);
+        }
+        const mouth=group(body,.628,-.025,0);
+        ball(mouth,0xf38f6b,0,.016,0,.061,.041,.092);
+        const jaw=ball(mouth,0xe47253,-.01,-.044,0,.053,.039,.079);
+        const bubbles=[];
+        for(let i=0;i<3;i++){
+            const bubble=group(pet,.97,1,0);
+            ball(bubble,0x85e2f2,0,0,0,.059);
+            ball(bubble,0xffffff,-.01,.028,.046,.017);
+            bubbles.push(bubble);
+        }
+        pet.scale.setScalar(.962);
+        return t=>{
+            body.position.y=1.062+.089*Math.sin(t*1.83);
+            body.position.x=.073+.077*Math.sin(t*1.27);
+            body.rotation.y=-.047+.145*Math.sin(t*2.016);
+            body.rotation.z=.067*Math.sin(t*1.35);
+            caudal.rotation.y=.512*Math.sin(t*4.86);
+            for(const {fin,side} of fins)fin.rotation.y=side*(.56+.31*Math.sin(t*4.86+.84));
+            jaw.position.y=-.044-.023*pulse(t%2,.34,.6);
+            bubbles.forEach((bubble,i)=>{
+                const rise=(t*.267+i/3+.046)%1;
+                bubble.position.set(.873+.047*Math.sin(10*rise)+rise*.071,1.081+rise*1.063,.01);
+                bubble.scale.setScalar((.321+.93*rise)*clamp((1-rise)*6));
+            });
+        };
+    }
+
+    const pose=kind==='fish' ? buildFish() : kind==='turtle' ? buildTurtle()
+        : kind==='bird' || kind==='parrot' ? buildBird() : buildMammal();
+    return ms=>{
+        const t=ms*.001;
+        pose(t);
+        if(kind!=='fish'){
+            const blink=Math.max(pulse(t%5.8,1.06,.194),pulse(t%5.8,4.31,.246));
+            for(const lid of eyes) lid.scale.y=1-.961*blink;
+        }
+    };
+}

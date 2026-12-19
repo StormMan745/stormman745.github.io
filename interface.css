@@ -1032,10 +1032,11 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 #coverDialog #coverHint { font-size: 13px; font-weight: 450; color: var(--secondary); line-height: 1.4; }
 #coverDialog #coverHint.cover-error { color: #aa3227; }
 #coverDialog .cover-photo-tools label { display: flex; margin: 0; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
-.dog-portrait, .cat-portrait { display: block; width: 1em; height: 1em; background-repeat: no-repeat; }
+.dog-portrait, .cat-portrait, .small-portrait { display: block; width: 1em; height: 1em; background-repeat: no-repeat; }
 .dog-portrait { background-image: url(assets/dog-models.webp?v=2); }
 .cat-portrait { background-image: url(assets/cat-models.webp?v=1); }
-.pet-scene-fallback :is(.dog-portrait,.cat-portrait) { width: auto; height: 77%; max-width: 100%; aspect-ratio: 1; }
+.small-portrait { background-image: url(assets/small-pets.webp?v=1); }
+.pet-scene-fallback :is(.dog-portrait,.cat-portrait,.small-portrait) { width: auto; height: 77%; max-width: 100%; aspect-ratio: 1; }
 #coverModes {
     flex: 1; display: grid; grid-template-columns: 2fr 3fr; background: var(--canvas);
     border-radius: 14px; padding: 3px; gap: 3px;
@@ -1073,7 +1074,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; text-wrap: balance;
     box-shadow: 0 2px 3px #264a3610;
 }
-#dogChoices :is(.dog-portrait,.cat-portrait), #dogChoices button > .pc-icon:first-child {
+#dogChoices :is(.dog-portrait,.cat-portrait,.small-portrait), #dogChoices button > .pc-icon:first-child {
     width: clamp(42px,6.6dvh,62px); height: clamp(42px,6.6dvh,62px);
 }
 #dogChoices button > .pc-icon:first-child { padding: 9px; color: var(--accent); }
@@ -1087,6 +1088,12 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     box-shadow: inset 0 0 0 1px var(--accent); font-weight: 680;
 }
 #dogChoices button:hover { border-color: var(--accent); }
+#dogChoices.small-pet-choices button[value=""] {
+    grid-column: 1/-1; flex-direction: row; align-items: center; gap: 8px;
+    padding: 6px 26px; min-height: 44px;
+}
+#dogChoices.small-pet-choices button[value=""] > .pc-icon:first-child { width: 21px; height: 21px; padding: 0; }
+#dogChoices .small-portrait { width: clamp(52px,10dvh,88px); height: clamp(52px,10dvh,88px); }
 @media (max-height: 795px) {
     #dogChoices { gap: 5px; }
     #dogChoices button { padding-block: 3px 4px; font-size: clamp(11px,3.1vw,12px); }

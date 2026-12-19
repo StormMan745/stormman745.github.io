@@ -92,16 +92,18 @@
     // Keep the visual choice separate from the breed used in the pet's records.
     const dogs = {...PetCareDogs, kind:'dog', field:'dogModel', label:'собаки', example:'корги'};
     const cats = {...PetCareCats, kind:'cat', field:'catModel', label:'кошки', example:'мейн-кун'};
-    const catalogFor = animal => animal === '🐱' ? cats : animal === '🐶' || animal === '🐕' ? dogs : null;
+    const catalogFor = animal => animal === '🐱' ? cats : animal === '🐶' || animal === '🐕' ? dogs : PetCareSmall.get(animal) || null;
+    const autoLabel = catalog => catalog.animal ? 'Авто' : 'По породе';
     const manualModel = (pet, catalog) => catalog?.byId.has(pet[catalog.field]) ? pet[catalog.field] : '';
     const modelFor = (pet, catalog) => catalog.byId.get(pet[catalog.field]) || catalog.match(pet.breed);
     function portrait({index}, catalog) {
         const node = document.createElement('span');
-        node.className = catalog.kind+'-portrait';
+        node.className = (catalog.animal ? 'small' : catalog.kind)+'-portrait';
         node.setAttribute('aria-hidden', 'true');
-        const cols = catalog.columns, rows = Math.ceil(catalog.models.length/cols);
+        const cols = catalog.columns, rows = catalog.animal ? PetCareSmall.size : Math.ceil(catalog.models.length/cols);
+        const row = catalog.row ?? Math.floor(index/cols);
         node.style.backgroundSize = cols*100+'% '+rows*100+'%';
-        node.style.backgroundPosition = index%cols*100/(cols-1)+'% '+Math.floor(index/cols)*100/(rows-1)+'%';
+        node.style.backgroundPosition = index%cols*100/(cols-1)+'% '+row*100/(rows-1)+'%';
         return node;
     }
     function setScene(element, pet) {
@@ -110,9 +112,9 @@
         const catalog = catalogFor(pet?.animal);
         const selected = catalog && modelFor(pet,catalog);
         if (element.dataset.animal !== animal) element.dataset.animal = animal;
-        for (const type of [dogs,cats]) {
-            const id = type === catalog ? selected.id : '';
-            if (element.dataset[type.field] !== id) element.dataset[type.field] = id;
+        for (const field of ['dogModel','catModel','smallPetModel']) {
+            const id = field === catalog?.field ? selected.id : '';
+            if (element.dataset[field] !== id) element.dataset[field] = id;
         }
         element.dataset.petName = pet?.name || labels[pet?.animal] || 'Питомец';
         const caption = [labels[pet?.animal] || 'питомец',selected?.name].filter(Boolean).join(' · ');
@@ -224,7 +226,7 @@
         if (choosingModel) {
             const name = modelFor(pet,draft.catalog).name;
             coverHint(!model.checked ? 'Выберите модель, чтобы показать её на главной.'
-                : draft.choice ? name + ' · Выбрано вручную' : 'По породе · ' + name);
+                : draft.choice ? name + ' · Выбрано вручную' : autoLabel(draft.catalog) + ' · ' + name);
             return;
         }
         coverHint(photo ? 'Фото сохранится в аккаунте, пока выбрано заставкой.'
@@ -299,7 +301,7 @@
     let buttonCatalog;
     function modelButton(entry) {
         const {id,name,label} = entry;
-        if (!modelButtons.has(id)) {
+        if (!id || !modelButtons.has(id)) {
             const button = document.createElement('button');
             button.type = 'button';
             button.dataset[draft.catalog.kind] = id;
@@ -317,7 +319,10 @@
         const query = modelSearch.value.trim();
         const matches = draft.catalog.search(query);
         const buttons = matches.map(modelButton);
-        if (!query) buttons.unshift(modelButton({id:'',name:'По породе'}));
+        if (!query) {
+            const name = draft.catalog.animal ? 'Авто · '+draft.catalog.match(appData.pet.breed).name : autoLabel(draft.catalog);
+            buttons.unshift(modelButton({id:'',name}));
+        }
         modelCount.textContent = query ? matches.length+' из '+draft.catalog.models.length : String(draft.catalog.models.length);
         if (buttons.length) modelChoices.replaceChildren(...buttons);
         else {
@@ -353,9 +358,10 @@
         if (catalog) modelChoices.setAttribute('aria-label','3D-модель '+catalog.label);
         if (buttonCatalog !== catalog) {
             buttonCatalog = catalog;
+            modelChoices.classList.toggle('small-pet-choices',!!catalog?.animal);
             modelButtons.clear();
             modelChoices.replaceChildren();
-            modelSearch.placeholder = catalog === cats ? 'Порода или окрас' : 'Поиск по породе';
+            modelSearch.placeholder = catalog?.animal ? 'Найти модель' : catalog === cats ? 'Порода или окрас' : 'Поиск по породе';
             modelSearch.setAttribute('aria-label',modelSearch.placeholder);
         }
         draft = {...activeCover, uid:activeUserId, petId:getActivePetKey(), catalog, choice:manualModel(appData.pet,catalog)};
@@ -481,17 +487,18 @@
     function populateModels(catalog) {
         formCatalog = catalog;
         selector.hidden = !catalog;
+        document.querySelector('label[for="breedInput"]').textContent = catalog?.animal ? 'Вид или порода' : 'Порода';
         breedInput.placeholder = catalog ? 'Например, '+catalog.example : 'Введите породу';
         if (!catalog) {
             breedInput.removeAttribute('list');
             return;
         }
         modelInput.setAttribute('aria-label','Выбор 3D-модели '+catalog.label);
-        modelInput.replaceChildren(new Option('По породе', ''));
+        modelInput.replaceChildren(new Option(autoLabel(catalog), ''));
         breedList.replaceChildren();
         for (const entry of catalog.alphabetic) {
             modelInput.add(new Option(entry.label,entry.id));
-            if (entry.index && !entry.style.coatOnly) breedList.append(new Option(entry.name,entry.name));
+            if ((entry.index || catalog.animal) && !entry.style.coatOnly) breedList.append(new Option(entry.name,entry.name));
         }
         breedInput.setAttribute('list',breedList.id);
     }
@@ -512,7 +519,8 @@
         const selected = catalog && modelFor(draft,catalog);
         document.getElementById('petModelName').textContent = selected ? selected.name : labels[animal];
         document.getElementById('petModelHint').textContent = !catalog ? 'Фото останется в профиле.'
-            : modelInput.value ? 'Выбор модели не меняет породу в профиле.'
+            : modelInput.value ? 'Модель меняет только вид заставки.'
+            : catalog.animal ? 'Подбираем по виду или породе. Можно выбрать вручную.'
             : selected !== catalog.models[0] ? 'Подобрали по породе. Можно выбрать другую модель.'
             : draft.breed.trim() ? 'Для этой породы пока нет модели. Выберите похожую.'
             : 'Укажите породу выше или выберите модель вручную.';

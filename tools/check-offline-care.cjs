@@ -125,6 +125,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.deepEqual(errors,[]);
     return;
   }
+  if(process.argv.includes('--small-pets')){
+    await require('./check-small-pets.cjs')({page,context,profiles,uid,setAvailable:value=>{available=value;}});
+    assert.deepEqual(errors,[]);
+    return;
+  }
   if(process.argv.includes('--cats')){
     await require('./check-cat-models.cjs')({page,context,profiles,uid,setAvailable:value=>{available=value;}});
     assert.deepEqual(errors,[]);
@@ -205,7 +210,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await petType.inputValue(),'🐶');
     await page.locator('#nameInput').fill('Луна');
     await petType.selectOption('🐱');assert(await model.isVisible());await canvas('cat:tabby','preview');
-    await petType.selectOption('🐰');assert(await model.isHidden());await canvas('rabbit','preview');
+    await petType.selectOption('🐰');assert(await model.isVisible());await canvas('rabbit:snow','preview');
     await petType.selectOption('🐶');await breed.fill('Мальтипу');await canvas('dog:maltipoo','preview');
     await breed.fill('Такса');await canvas('dog:dachshund','preview');
     await page.locator('#savePetButton').click();await page.locator('#petPage').waitFor();
