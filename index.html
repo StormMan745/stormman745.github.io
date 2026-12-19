@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=18c7d7addad8">
+    <link rel="stylesheet" href="app.bundle.css?v=8dda53367c28">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -269,6 +269,10 @@
     <dialog id="coverDialog" aria-labelledby="coverTitle">
         <header class="cover-heading">
             <h2 id="coverTitle">Заставка на главной</h2>
+            <div id="coverModes" role="group" aria-label="Настройка заставки" hidden>
+                <button type="button" aria-pressed="true" aria-controls="coverChoices"><span data-icon="palette"></span>Фон</button>
+                <button type="button" aria-pressed="false" aria-controls="dogChoices"><span data-icon="cube"></span>3D-модель</button>
+            </div>
             <button type="button" class="cover-close" aria-label="Закрыть без сохранения">×</button>
         </header>
         <div class="cover-preview" aria-hidden="true">
@@ -276,6 +280,7 @@
             <div class="pet-scene" data-pet-scene="cover" hidden><span class="pet-scene-fallback"></span></div>
         </div>
         <div id="coverChoices" role="group" aria-label="Выберите фон"></div>
+        <div id="dogChoices" role="group" aria-label="3D-модель собаки" hidden></div>
         <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden>
         <div class="cover-photo-tools" hidden>
             <button id="coverReplace" type="button">Заменить фото</button>
@@ -486,8 +491,38 @@
         <label for="nameInput">Имя питомца</label>
         <input type="text" id="nameInput" placeholder="Например, Барни">
 
+        <label for="animalInput">Тип животного</label>
+        <select id="animalInput">
+            <option value="🐶">Собака 🐶</option>
+            <option value="🐕">Щенок 🐕</option>
+            <option value="🐱">Кошка 🐱</option>
+            <option value="🐰">Кролик 🐰</option>
+            <option value="🐹">Хомяк 🐹</option>
+            <option value="🐦">Птица 🐦</option>
+            <option value="🦜">Попугай 🦜</option>
+            <option value="🐢">Черепаха 🐢</option>
+            <option value="🐠">Рыбка 🐠</option>
+        </select>
+
         <label for="breedInput">Порода</label>
         <input type="text" id="breedInput" placeholder="Например, корги">
+        <datalist id="dogBreeds"></datalist>
+        <div class="pet-model-preview">
+            <div class="pet-model-info">
+                <span class="page-eyebrow"><span data-icon="cube"></span> 3D-модель на главной</span>
+                <strong id="petModelName" aria-live="polite"></strong>
+                <p id="petModelHint"></p>
+            </div>
+            <div class="pet-scene form-pet-scene" data-pet-scene="preview" data-animal="🐶" role="group" aria-label="Предпросмотр 3D-модели">
+                <span class="pet-scene-fallback" aria-hidden="true">🐶</span>
+                <button type="button" class="scene-rotate" data-pet-rotate data-icon="rotate" aria-label="Повернуть 3D-модель питомца"></button>
+            </div>
+            <div id="dogSelector" hidden>
+                <button type="button" data-icon="back" aria-label="Предыдущая модель"></button>
+                <select id="dogModelInput" aria-label="Выбор 3D-модели собаки" aria-describedby="petModelHint"></select>
+                <button type="button" data-icon="forward" aria-label="Следующая модель"></button>
+            </div>
+        </div>
 
         <label for="weightInput">Вес</label>
         <input type="number" id="weightInput" placeholder="Вес в кг">
@@ -515,20 +550,6 @@
 
         <label for="vetPhoneInput">Телефон ветеринара</label>
         <input type="tel" id="vetPhoneInput" placeholder="+7…">
-
-        <label for="animalInput">Тип животного</label>
-        <select id="animalInput">
-            <option value="🐶">Собака 🐶</option>
-            <option value="🐕">Щенок 🐕</option>
-            <option value="🐱">Кошка 🐱</option>
-            <option value="🐰">Кролик 🐰</option>
-            <option value="🐹">Хомяк 🐹</option>
-            <option value="🐦">Птица 🐦</option>
-            <option value="🦜">Попугай 🦜</option>
-            <option value="🐢">Черепаха 🐢</option>
-            <option value="🐠">Рыбка 🐠</option>
-        </select>
-        <div class="pet-model-preview"><div><span class="page-eyebrow">ЗНАКОМЬТЕСЬ, ВАШ ПИТОМЕЦ</span><p>Его объёмный образ появится в профиле после сохранения.</p></div><div class="pet-scene form-pet-scene" data-pet-scene="preview" data-animal="🐶" role="group" aria-label="Предпросмотр 3D-модели"><span class="pet-scene-fallback" aria-hidden="true">🐶</span><button type="button" class="scene-rotate" data-pet-rotate aria-label="Повернуть 3D-модель питомца">↻</button></div></div>
 
         <button class="primary-button" id="savePetButton" data-pc-click="pet-save">
             💾 Сохранить
@@ -1285,6 +1306,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=679339aa1476"></script>
+<script src="app.bundle.js?v=b5727cb39df8"></script>
 </body>
 </html>

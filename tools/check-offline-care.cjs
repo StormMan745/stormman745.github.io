@@ -121,6 +121,76 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--dogs')){
+    page.setDefaultTimeout(10000);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const canvas=async (key,slot='profile')=>{
+      await page.locator('[data-pet-scene="'+slot+'"] canvas[data-model="'+key+'"]').waitFor();
+      assert.equal(await page.locator('.pet-scene canvas').count(),1);
+    };
+    const selectDog=id=>page.locator('#dogChoices [data-dog="'+id+'"]').click();
+    const open=async()=>{
+      await page.locator('#coverOpen').click();
+      await page.locator('#coverModes [aria-controls="dogChoices"]').click();
+    };
+    const save=async()=>{
+      await page.locator('#coverSave').click();
+      await page.locator('#coverDialog').waitFor({state:'hidden'});
+    };
+    await canvas('dog:classic');
+    await open();
+    const ids=['classic','labrador','golden','corgi','husky','shiba','shepherd','beagle','dachshund','dalmatian','frenchie'];
+    assert.equal(await page.locator('#dogChoices button').count(),ids.length+1);
+    for (const id of ids) {
+      await selectDog(id);await canvas('dog:'+id,'cover');
+      assert.equal(await page.locator('#dogChoices [aria-pressed=true]').getAttribute('data-dog'),id);
+    }
+    for (const [width,height] of [[320,568],[390,844],[1280,720]]) {
+      await page.setViewportSize({width,height});
+      assert(await page.locator('#dogChoices').evaluate(el=>el.clientWidth>=el.scrollWidth-1),'Grid at '+width);
+    }
+    await page.locator('#coverCancel').click();await canvas('dog:classic');
+    await page.evaluate(()=>openPetForm(false));
+    const breed=page.locator('#breedInput'),petType=page.locator('#animalInput'),model=page.locator('#dogModelInput');
+    for(const [text,id] of [['Вельш-корги пемброк','corgi'],['Siberian Husky','husky'],['Шиба ину','shiba'],
+      ['Немецкая овчарка','shepherd'],['Далматинец','dalmatian'],['Метис','classic'],['Лабрадор-ретривер','labrador']]){
+      await breed.fill(text);await canvas('dog:'+id,'preview');
+    }
+    await page.locator('#dogSelector button').last().click();await canvas('dog:classic','preview');
+    await page.locator('#dogSelector button').first().click();await canvas('dog:labrador','preview');
+    await page.locator('#savePetButton').click();await page.locator('#petPage').waitFor();
+    await page.evaluate(()=>showHome());await canvas('dog:labrador');
+    await open();await selectDog('husky');await save();await canvas('dog:husky');
+    assert.equal(profiles.get(uid).data.pet.breed,'Лабрадор-ретривер');
+    assert.equal(profiles.get(uid).data.pets[0].dogModel,'husky');
+    await page.evaluate(()=>openPetForm(true));
+    assert.equal(await model.inputValue(),'');
+    await page.locator('#nameInput').fill('Луна');
+    await petType.selectOption('🐱');assert(await model.isHidden());await canvas('cat','preview');
+    await petType.selectOption('🐕');await breed.fill('Такса');await canvas('puppy:dachshund','preview');
+    await page.locator('#savePetButton').click();await page.locator('#petPage').waitFor();
+    const puppy=await page.evaluate(()=>getActivePetKey());
+    await page.evaluate(()=>showHome());await canvas('puppy:dachshund');
+    await page.evaluate(()=>switchPet('pet-one'));await canvas('dog:husky');
+    await open();await selectDog('');await save();await canvas('dog:labrador');
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    available=false;await context.setOffline(true);
+    await open();await selectDog('beagle');await save();await canvas('dog:beagle');
+    await page.reload();await canvas('dog:beagle');
+    await page.evaluate(async()=>{const image=new Image();image.src='assets/dog-models.webp';await image.decode()});
+    available=true;await context.setOffline(false);await page.evaluate(()=>PetCareSync.flush());
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    assert.equal(profiles.get(uid).data.pet.dogModel,'beagle');
+    await page.evaluate(id=>switchPet(id),puppy);await canvas('puppy:dachshund');
+    await open();await selectDog('corgi');
+    await page.evaluate(auth=>supabaseClient.auth.setSession({access_token:auth.access_token,refresh_token:auth.refresh_token}),session(other));
+    await page.waitForFunction(id=>activeUserId===id && appData.pet.id==='pet-other',other);
+    await page.locator('#coverDialog').waitFor({state:'hidden'});
+    await canvas('dog:classic');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: 10 dog breeds, automatic and manual previews, puppy, non-dog, cancellation, offline sync, pet and account isolation.');
+    return;
+  }
   if(process.argv.includes('--vethelp')){
     await page.emulateMedia({reducedMotion:'reduce'});
     const section=page.locator('#vetHelpPage'),links=section.locator('.vet-services a'),back=section.locator('.page-header button');

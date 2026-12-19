@@ -246,7 +246,7 @@ function applyAccountData(savedData) {
     appData = {
         ...defaults,
         ...savedData,
-        pet: { ...defaults.pet, ...(savedData.pet || {}) },
+        pet: { ...defaults.pet, breed: "", ...(savedData.pet || {}) },
         healthRecords: Array.isArray(savedData.healthRecords) ? savedData.healthRecords : [],
         reminders: Array.isArray(savedData.reminders) ? savedData.reminders : [],
         completedTasks: Array.isArray(savedData.completedTasks) ? savedData.completedTasks : [],
@@ -921,6 +921,7 @@ async function savePet() {
         breed,
         weight: weight ? Number(weight) : null,
         animal,
+        dogModel: ["🐶", "🐕"].includes(animal) ? document.getElementById("dogModelInput").value : "",
         birthDate: birthDateInput?.value || "",
         sex: sexInput?.value || "",
         color: colorInput?.value.trim() || "",
@@ -4178,7 +4179,7 @@ document.getElementById("petPhotoInput")?.addEventListener("change", handlePetPh
 document.getElementById("recordPhotoInput")?.addEventListener("change", event => queueAttachmentPhotoSelection(event, "health"));
 document.getElementById("reminderPhotoInput")?.addEventListener("change", event => queueAttachmentPhotoSelection(event, "reminder"));
 document.getElementById("animalInput")?.addEventListener("change", event => {
-    window.PetCareExperience?.previewPet({ animal: event.target.value, name: document.getElementById("nameInput")?.value });
+    window.PetCareExperience?.previewPet();
     const currentPhoto = pendingPetPhoto !== undefined
         ? pendingPetPhoto
         : (petFormMode === "create" ? null : appData.pet?.photoData);
