@@ -17,7 +17,7 @@
     ]);
     const $ = id => document.getElementById(id);
     const dialog = $('routineDialog');
-    let editing = null, busy = false, midnightTimer, renderedKey = '', markedFocus = null;
+    let editing = null, busy = false, midnightTimer, renderedKey = '', renderedChecks = '', markedFocus = null;
     let pushSave = null;
     const pushPreferences = (pet = appData.pet) => ({ enabled: pet?.dailyRoutinePush?.enabled === true,
         minutes: [5, 10, 15, 30].includes(Number(pet?.dailyRoutinePush?.minutes)) ? Number(pet.dailyRoutinePush.minutes) : 10 });
@@ -84,19 +84,62 @@
         if (id) button.dataset.taskId = id;
         return button;
     }
-    function render(force = false) {
+    function render(force = false, animateId) {
         if (!$('dailyTaskList')) return;
         if (editing && (editing.userId !== activeUserId || editing.petId !== getActivePetKey())) dialog.close();
         setTodayDate();
         const tasks = items().sort((a, b) => a.time.localeCompare(b.time));
         const date = getLocalDateInputValue(), petId = getActivePetKey(), completed = completedIds(date, petId);
-        const states = tasks.map(task => marks(task, completed));
-        const done = states.filter(state => state.every(Boolean)).length;
-        const total = states.flat().length, checked = states.flat().filter(Boolean).length;
         const preference = pushPreferences();
-        const key = JSON.stringify([activeUserId, petId, date, tasks, [...completed], preference, Boolean(pushSave)]);
-        if (!force && renderedKey === key) return;
+        const key = JSON.stringify([activeUserId, petId, date, tasks, preference, Boolean(pushSave)]);
+        const checks = JSON.stringify([[...completed], [...pendingTasks.keys()]]);
+        const rebuild = force || renderedKey !== key;
+        if (!rebuild && checks === renderedChecks) return;
         renderedKey = key;
+        renderedChecks = checks;
+        // Keep the same buttons while marks sync, including during rapid taps on adjacent slots.
+        if (rebuild) renderList(tasks, preference);
+        const list = $('dailyTaskList');
+        let total = 0, checked = 0, done = 0;
+        tasks.forEach((task, index) => {
+            const row = list.children[index];
+            let count = 0;
+            row.querySelectorAll('.task-complete').forEach(button => {
+                const step = Number(button.dataset.step), id = markId(task.id, step);
+                const marked = completed.has(id), author = completed.get(id);
+                if (marked) count++;
+                const pending = pendingTasks.has(pendingKey(activeUserId, petId, date, id));
+                if (button.disabled !== pending) button.disabled = pending;
+                const time = task.times[step - 1];
+                const title = `${step} из ${task.checks} · ${time}` + (author ? ' · ' + author : '');
+                if (button.getAttribute('aria-pressed') === String(marked) && button.title === title) return;
+                button.textContent = marked ? '✓' : task.checks > 1 ? String(step) : '○';
+                button.setAttribute('aria-pressed', String(marked));
+                button.setAttribute('aria-label', `${marked ? 'Снять отметку' : 'Отметить выполнение'}: ${task.name}, ${step} из ${task.checks}, ${time}` + (author ? ', ' + author : ''));
+                button.title = title;
+                const holder = task.checks > 1 ? button.parentElement : row.querySelector('.task-info');
+                holder.querySelector('.care-byline')?.remove();
+                if (author) holder.append(node('span', author, 'care-byline'));
+                button.classList.toggle('just-marked', marked && id === animateId && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+            });
+            if (count === task.checks) done++;
+            total += task.checks;
+            checked += count;
+            row.classList.toggle('done', count === task.checks);
+            const counter = row.querySelector('.routine-count');
+            const text = ` · ${count} из ${task.checks}`;
+            if (counter && counter.textContent !== text) counter.textContent = text;
+        });
+        let progress = `Выполнено ${done} из ${tasks.length}`;
+        if (!tasks.length) progress = '';
+        else if (done === tasks.length) progress = 'Все дела на сегодня выполнены';
+        else if (total !== tasks.length) progress = `Отметки ${checked} из ${total} · Дела ${done} из ${tasks.length}`;
+        if ($('routineProgressLabel').textContent !== progress) $('routineProgressLabel').textContent = progress;
+        $('routineProgress').max = Math.max(total, 1);
+        $('routineProgress').value = checked;
+        $('routineProgress').hidden = !tasks.length;
+    }
+    function renderList(tasks, preference) {
         $('routinePushSettings').hidden = Boolean(appData.pet?.isPlaceholder);
         $('routinePushEnabled').checked = preference.enabled;
         $('routinePushMinutes').value = String(preference.minutes);
@@ -106,29 +149,19 @@
         $('routinePushHint').textContent = preference.enabled ? `Напомним за ${preference.minutes} мин до каждого дела, если оно ещё не отмечено. Для этого нужны push-уведомления на устройстве.` : 'Можно включить уведомления о ежедневных делах этого питомца. Остальные напоминания работают отдельно.';
         const focused = document.activeElement?.closest('[data-routine][data-task-id]');
         const restoreFocus = focused ? { action: focused.dataset.routine, id: focused.dataset.taskId, step: focused.dataset.step } : null;
-        let progress = `Выполнено ${done} из ${tasks.length}`;
-        if (!tasks.length) progress = '';
-        else if (done === tasks.length) progress = 'Все дела на сегодня выполнены';
-        else if (total !== tasks.length) progress = `Отметки ${checked} из ${total} · Дела ${done} из ${tasks.length}`;
-        $('routineProgressLabel').textContent = progress;
-        $('routineProgress').max = Math.max(total, 1);
-        $('routineProgress').value = checked;
-        $('routineProgress').hidden = !tasks.length;
         const list = $('dailyTaskList');
         const scrollPositions = new Map([...list.querySelectorAll('.routine-checks')].map(group => [group.dataset.taskId, group.scrollLeft]));
         list.replaceChildren();
         for (const task of tasks) {
-            const state = marks(task, completed), count = state.filter(Boolean).length;
             const row = node('div', undefined, 'task'); row.dataset.task = task.id;
             row.classList.toggle('task-multiple', task.checks > 1);
-            row.classList.toggle('done', count === task.checks);
             const icon = taskArt(task.icon);
             const info = node('div', undefined, 'task-info');
             const time = node('time', task.time); time.dateTime = task.time;
             const subline = node('p');
             if (task.checks === 1) subline.append(time, node('span', ' · каждый день', 'routine-frequency'));
             else subline.append(node('span', `${task.checks} раз в день`));
-            if (task.checks > 1) subline.append(node('span', ` · ${count} из ${task.checks}`, 'routine-count'));
+            if (task.checks > 1) subline.append(node('span', undefined, 'routine-count'));
             info.append(node('strong', task.name), subline);
             const actions = node('div', undefined, 'routine-row-actions');
             const edit = control('Изменить', 'edit', 'routine-edit', task.id);
@@ -137,27 +170,15 @@
             const group = node('div', undefined, 'routine-checks'); group.dataset.taskId = task.id;
             group.setAttribute('role', 'group'); group.setAttribute('aria-label', `Отметки выполнения: ${task.name}`);
             for (let step = 1; step <= task.checks; step++) {
-                const marked = state[step - 1];
-                const complete = control(marked ? '✓' : task.checks > 1 ? String(step) : '○', 'toggle', 'task-complete', task.id);
+                const complete = control(undefined, 'toggle', 'task-complete', task.id);
                 complete.dataset.step = String(step);
-                complete.disabled = pendingTasks.has(pendingKey(activeUserId, petId, date, markId(task.id, step)));
-                complete.setAttribute('aria-pressed', String(marked));
-                const scheduledTime = task.times[step - 1];
-                complete.setAttribute('aria-label', `${marked ? 'Снять отметку' : 'Отметить выполнение'}: ${task.name}, ${step} из ${task.checks}, ${scheduledTime}`);
-                complete.title = `${step} из ${task.checks} · ${scheduledTime}`;
-                const author = completed.get(markId(task.id, step));
-                if (author) {
-                    complete.title += ' · ' + author;
-                    complete.setAttribute('aria-label', complete.getAttribute('aria-label') + ', ' + author);
-                }
                 if (task.checks > 1) {
+                    const scheduledTime = task.times[step - 1];
                     const slot = node('div', undefined, 'routine-check-slot');
                     const label = node('time', scheduledTime, 'routine-check-time'); label.dateTime = scheduledTime;
                     slot.append(complete, label);
-                    if (author) slot.append(node('span', author, 'care-byline'));
                     group.append(slot);
                 } else {
-                    if (author) info.append(node('span', author, 'care-byline'));
                     group.append(complete);
                 }
             }
@@ -305,7 +326,7 @@
         const hadHistory = appData.activityHistory.some(row => row.id === historyId);
         const priorEvents = appData.activityHistory.filter(row => row.petId === petId && row.date === date && [historyId, `task-${completionId}-${date}`].includes(row.id));
         setMark(appData, petId, date, task, step, !previous);
-        render(true);
+        render(false, previous ? undefined : completionId);
         try { await saveData(); }
         catch {
             if (activeUserId === uid && pendingTasks.get(pending) === token) {
@@ -318,15 +339,18 @@
         } finally {
             if (pendingTasks.get(pending) === token) pendingTasks.delete(pending);
             if (activeUserId === uid) {
-                render(true); renderEventHistory(); renderCalendar();
-                if (petId === getActivePetKey() && date === getLocalDateInputValue()) {
+                render(); renderEventHistory(); renderCalendar();
+                if (markedFocus?.token === token && petId === getActivePetKey() && date === getLocalDateInputValue()) {
+                    markedFocus = null;
                     const button = [...$('dailyTaskList').querySelectorAll('[data-routine="toggle"]')].find(button => button.dataset.taskId === id && Number(button.dataset.step) === step);
-                    if (!previous && button?.getAttribute('aria-pressed') === 'true') button.classList.add('just-marked');
-                    if (markedFocus?.token === token && document.activeElement === document.body && button?.offsetParent) button.focus({ preventScroll: true });
+                    if (document.activeElement === document.body && button?.offsetParent) button.focus({ preventScroll: true });
                 }
             }
         }
     }
+    $('dailyTaskList').addEventListener('animationend', event => {
+        if (event.animationName === 'pc-marked') event.target.classList.remove('just-marked');
+    });
     $('routineForm').addEventListener('submit', event => { event.preventDefault(); commit(); });
     const countField = $('routineChecks');
     const stepButtons = dialog.querySelectorAll('[data-count-step]');
@@ -394,7 +418,7 @@
     }
     window.addEventListener('petcare:data-changed', () => render());
     window.addEventListener('petcare:account-ready', refreshDay);
-    window.addEventListener('petcare:account-reset', () => { dialog.close(); renderedKey = ''; markedFocus = null; pushSave = null; pendingTasks.clear(); $('routineStatus').textContent = ''; });
+    window.addEventListener('petcare:account-reset', () => { dialog.close(); renderedKey = renderedChecks = ''; markedFocus = null; pushSave = null; pendingTasks.clear(); $('routineStatus').textContent = ''; });
     document.addEventListener('visibilitychange', refreshDay);
     window.PetCareRoutine = { render, items, open, toggle, isCompleted, setMark, markId, completedIds };
     render(); refreshDay();

@@ -120,6 +120,51 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--routine-feedback')){
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{
+      appData.pet.dailyRoutine=PetCareRoutine.items().map(task=>task.id==='walk'?{...task,checks:2}:task);
+      PetCareRoutine.render();
+      window.pulses=[];
+      document.addEventListener('animationstart',event=>{
+        if(event.animationName==='pc-marked')pulses.push(event.target.dataset.taskId);
+      });
+    });
+    const buttons=page.locator('#dailyTaskList .task-complete');
+    await buttons.first().scrollIntoViewIfNeeded();
+    holdSync=true;
+    const feedback=await buttons.evaluateAll(([feeding,first,second])=>{
+      const active=button=>button.isConnected&&button.disabled&&button.getAttribute('aria-pressed')==='true'&&
+        button.getAnimations().some(a=>a.animationName==='pc-marked'&&a.effect.getTiming().delay===0);
+      feeding.click();
+      const immediate=active(feeding);
+      first.click(); second.click(); second.click();
+      return [immediate,active(feeding),active(first),active(second),document.getElementById('routineProgress').value];
+    });
+    assert.deepEqual(feedback,[true,true,true,true,3],'All three pulses start on click and survive adjacent taps');
+    await page.waitForFunction(()=>pulses.length===3&&!document.querySelector('.just-marked'));
+    assert(releaseSync,'Server response should still be pending');
+    assert(await buttons.first().isDisabled());
+    releaseSync();releaseSync=null;
+    await page.waitForFunction(()=>!document.querySelector('#dailyTaskList .task-complete:disabled'));
+    assert.equal(profiles.get(uid).data.completedTasks.length,3);
+    assert.equal(await page.evaluate(()=>pulses.length),3,'No replay when sync completes');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await buttons.nth(1).click();
+    await page.waitForFunction(()=>!document.querySelector('#dailyTaskList .task-complete:disabled'));
+    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
+    await page.evaluate(()=>{
+      const save=PetCareSync.save;
+      PetCareSync.save=async()=>{PetCareSync.save=save;throw Error('test_storage_failure')};
+    });
+    await buttons.nth(1).click();
+    await page.waitForFunction(()=>document.getElementById('routineStatus').textContent.includes('не сохранена'));
+    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
+    assert.deepEqual(await page.evaluate(()=>[pulses.length,appData.completedTasks.length,document.getElementById('routineProgress').value]),[3,2,2]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: immediate daily marks, delayed sync, concurrent taps, no replay, reduced motion and failure rollback.');
+    return;
+  }
   if(process.argv.includes('--phone')){
     await require('./check-phone.cjs')({page,context,profiles,uid,other,session,setAvailable:value=>{available=value;}});
     assert.deepEqual(errors,[]);

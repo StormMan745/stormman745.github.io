@@ -1287,6 +1287,8 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 #homePage .routine-edit .pc-icon { width: 16px; height: 16px; }
 #homePage .task .task-complete {
     position: relative;
+    touch-action: manipulation;
+    transition: none;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2659,8 +2661,9 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
         animation-play-state: paused;
     }
     body dialog[open]::backdrop { animation: pc-appear .19s ease; }
-    #routineProgress::-webkit-progress-value { transition: width .32s var(--ease-slide); }
-    #homePage .task-complete.just-marked { animation: pc-marked .48s ease-out; }
+    #routineProgress::-webkit-progress-value { transition: width .18s var(--ease-slide); }
+    #homePage .task .task-complete:enabled:active { transform: scale(.9); }
+    #homePage .task-complete.just-marked { animation: pc-marked .24s ease-out; }
     #homePage .task-complete.just-marked::after {
         content: "";
         position: absolute;
@@ -2669,7 +2672,7 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
         border-radius: 50%;
         opacity: 0;
         pointer-events: none;
-        animation: pc-spark .45s ease-out;
+        animation: pc-spark .22s ease-out;
     }
     .app .page .assistant-privacy summary::after { transition: transform .25s var(--ease-slide); }
 }
