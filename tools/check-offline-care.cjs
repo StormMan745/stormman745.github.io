@@ -16,7 +16,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
  }
  profiles.get(other).data.pets.push({id:'pet-b-private',name:'Never shared'});
  profiles.get(other).data.healthRecords=[{id:'b-allowed',petId:'pet-other',name:'Shared visit',date:'2026-11-04'},{id:'b-private',petId:'pet-b-private',name:'Never shared visit',date:'2026-11-04'}];
- const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname;const file=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(file,(error,bytes)=>{if(error)return res.writeHead(404).end();res.writeHead(200,{'Content-Type':({'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.webmanifest':'application/manifest+json','.png':'image/png'})[path.extname(file)]||'application/octet-stream'});res.end(bytes)})});
+ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname;const file=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(file,(error,bytes)=>{if(error)return res.writeHead(404).end();res.writeHead(200,{'Content-Type':({'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream'});res.end(bytes)})});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-unsafe-swiftshader']});
  try{
@@ -555,9 +555,14 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   assert.equal(await page.locator('[data-task="feeding"] .task-complete').getAttribute('aria-pressed'),'true','Editing retains completion');
   // Offline edits survive reload; a task with the same ID on another date/pet must survive merging.
   await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));available=false;await context.setOffline(true);
-  await page.locator('[data-routine="add"]').click();await page.locator('#routineName').fill('Игра <img src=x onerror=alert(1)>');await page.locator('#routineTime').fill('19:15');await page.locator('#routineIcon').selectOption('🎾');await page.locator('#routineSave').click();await page.waitForFunction(()=>!document.getElementById('routineDialog').open);
+  await page.locator('[data-routine="add"]').click();await page.locator('#routineName').fill('Игра <img src=x onerror=alert(1)>');await page.locator('#routineTime').fill('19:15');
+  await page.getByRole('radio',{name:'Игры',exact:true}).check();
+  assert.equal(await page.locator('#routineIconName').textContent(),'Игры');
+  await page.locator('#routineSave').click();await page.waitForFunction(()=>!document.getElementById('routineDialog').open);
   assert.equal(await page.locator('#dailyTaskList img').count(),0,'Task names must render as text');
   await page.reload();await page.waitForFunction(()=>window.PetCareRoutine&&activeUserId&&document.querySelectorAll('#dailyTaskList .task').length===4);
+  assert.equal(await page.locator('#dailyTaskList .task-icon[data-kind="play"]').count(),1);
+  await page.evaluate(async()=>{const image=new Image();image.src='assets/routine-icons.svg?v=1';await image.decode();});
   assert.match(await page.locator('#dailyTaskList').innerText(),/Игра <img/);
   await page.evaluate(async()=>{appData.completedTasks.push({id:'feeding',date:'2020-01-01',petId:getActivePetKey()});appData.pets.push({id:'pet-two',name:'Кошка',animal:'🐱'});await saveData()});
   profiles.get(uid).data.completedTasks.push({id:'feeding',date:'2020-01-02',petId:'pet-one'},{id:'feeding',date:'2020-01-02',petId:'pet-two'});profiles.get(uid).revision++;
@@ -603,10 +608,24 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    await page.setViewportSize({width,height:960});await page.evaluate(()=>showHome());
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Home fits '+width);
    assert(await page.locator('[data-routine="edit"]').first().evaluate(e=>e.scrollWidth<=e.clientWidth&&parseFloat(getComputedStyle(e).fontSize)<=16),'Edit label fits its button');
-   assert(await marks().evaluateAll(buttons=>buttons.every(button=>Math.abs(button.getBoundingClientRect().top-buttons[0].getBoundingClientRect().top)<1)),'Marks stay on one row at '+width);
+   if (width < 760) {
+    assert(await marks().evaluateAll(buttons=>{
+     const bounds=buttons[0].closest('.routine-checks').getBoundingClientRect();
+     const rects=buttons.map(button=>button.getBoundingClientRect());
+     return rects.length===12&&rects.every((r,i)=>r.width>=44&&r.left>=bounds.left&&r.right<=bounds.right&&
+       r.top>=bounds.top&&r.bottom<=bounds.bottom&&rects.slice(0,i).every(p=>p.right<=r.left||p.bottom<=r.top));
+    }),'All 12 daily marks fit without horizontal scrolling or overlap at '+width);
+   } else {
+    assert(await marks().evaluateAll(buttons=>buttons.every(button=>Math.abs(button.getBoundingClientRect().top-buttons[0].getBoundingClientRect().top)<1)),'Marks stay on one row at '+width);
+   }
    await page.locator('[data-task="feeding"]').screenshot({path:path.join(root,`.tools/routine-checks-${width}.png`)});
    await page.screenshot({path:path.join(root,`.tools/polish-home-${width}.png`),fullPage:true});
    await page.locator('[data-routine="edit"]').first().click();assert(await page.locator('#routineDialog').evaluate(e=>e.scrollWidth<=e.clientWidth),'Editor fits '+width);
+   const icons=page.locator('#routineIcons input');
+   assert(await icons.evaluateAll(list=>list.length===7&&list.every(el=>el.clientWidth>=44&&el.clientHeight>=44)),'All icon choices have touch targets at '+width);
+   assert.equal(await page.locator('#routineIconName').textContent(),'Кормление');
+   await icons.first().focus();await page.keyboard.press('ArrowRight');
+   assert.equal(await page.locator('#routineIconName').textContent(),'Прогулка');
    await page.screenshot({path:path.join(root,`.tools/polish-editor-${width}.png`)});await page.keyboard.press('Escape');
   }
   await setChecks(3);

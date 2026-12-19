@@ -5,7 +5,16 @@
         { id: 'walk', name: 'Прогулка', time: '18:00', icon: '🚶' },
         { id: 'vitamins', name: 'Витамины', time: '20:00', icon: '💊' }
     ];
-    const icons = new Map([['🍖','bowl'], ['🚶','walk'], ['💊','pill'], ['💧','water'], ['🪮','comb'], ['🎾','play'], ['🐾','pet']]);
+    // Keep the stored values compatible with older clients.
+    const icons = new Map([
+        ['🍖', { kind: 'bowl', name: 'Кормление' }],
+        ['🚶', { kind: 'walk', name: 'Прогулка' }],
+        ['💊', { kind: 'pill', name: 'Лекарства' }],
+        ['💧', { kind: 'water', name: 'Вода' }],
+        ['🪮', { kind: 'comb', name: 'Уход' }],
+        ['🎾', { kind: 'play', name: 'Игры' }],
+        ['🐾', { kind: 'pet', name: 'Другое' }]
+    ]);
     const $ = id => document.getElementById(id);
     const dialog = $('routineDialog');
     let editing = null, busy = false, midnightTimer, renderedKey = '', markedFocus = null;
@@ -48,6 +57,27 @@
         if (className) element.className = className;
         return element;
     }
+    function taskArt(value) {
+        const art = node('span', undefined, 'task-icon');
+        art.dataset.kind = icons.get(value).kind;
+        art.setAttribute('aria-hidden', 'true');
+        return art;
+    }
+    for (const [value, { name }] of icons) {
+        const label = node('label'), radio = node('input');
+        label.title = name;
+        radio.type = 'radio';
+        radio.name = 'routineIcon';
+        radio.value = value;
+        radio.setAttribute('aria-label', name);
+        label.append(radio, taskArt(value));
+        $('routineIcons').append(label);
+    }
+    const iconChoices = $('routineForm').elements.namedItem('routineIcon');
+    function showIconName() {
+        $('routineIconName').textContent = icons.get(iconChoices.value).name;
+    }
+    $('routineIcons').addEventListener('change', showIconName);
     function control(label, action, className, id) {
         const button = node('button', label, className);
         button.type = 'button'; button.dataset.routine = action;
@@ -92,10 +122,7 @@
             const row = node('div', undefined, 'task'); row.dataset.task = task.id;
             row.classList.toggle('task-multiple', task.checks > 1);
             row.classList.toggle('done', count === task.checks);
-            const icon = node('div', undefined, 'task-icon');
-            icon.dataset.kind = icons.get(task.icon) || 'pet';
-            icon.append(window.PetCareExperience.icon(icon.dataset.kind));
-            icon.setAttribute('aria-hidden', 'true');
+            const icon = taskArt(task.icon);
             const info = node('div', undefined, 'task-info');
             const time = node('time', task.time); time.dateTime = task.time;
             const subline = node('p');
@@ -156,7 +183,8 @@
         $('routineDialogTitle').textContent = task ? 'Изменить дело' : 'Новое дело';
         $('routineDialogDescription').textContent = `Ежедневный план · ${appData.pet.name || 'Ваш питомец'}`;
         $('routineName').value = task?.name || '';
-        $('routineIcon').value = task?.icon || '🐾';
+        iconChoices.value = task?.icon || '🐾';
+        showIconName();
         $('routineChecks').value = task?.checks || 1;
         $('routineTaskPush').checked = task?.pushEnabled !== false;
         renderTimeInputs(false);
@@ -219,7 +247,7 @@
         const next = remove ? current.filter(task => task.id !== draft.id) : current.slice();
         if (!remove) {
             const times = draft.times.slice(0, 12).map(time => validTime(time) ? time : draft.times[0]);
-            const task = { id: draft.id || createEntryId('routine'), name, time: times[0], times, checks, icon: icons.has($('routineIcon').value) ? $('routineIcon').value : '🐾', pushEnabled: $('routineTaskPush').checked };
+            const task = { id: draft.id || createEntryId('routine'), name, time: times[0], times, checks, icon: icons.has(iconChoices.value) ? iconChoices.value : '🐾', pushEnabled: $('routineTaskPush').checked };
             const index = next.findIndex(row => row.id === task.id);
             if (index < 0) next.push(task); else next[index] = task;
         }

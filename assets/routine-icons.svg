@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 448 64">
+  <title>Ежедневные дела PetCare</title>
+  <!-- Seven 64 × 64 cells, lit from the top left. -->
+  <defs>
+    <radialGradient id="shadow">
+      <stop stop-color="#613623" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#613623" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ceramic" x2=".18" y2="1">
+      <stop stop-color="#ffa15d"/><stop offset=".46" stop-color="#f77537"/><stop offset=".87" stop-color="#db4322"/><stop offset="1" stop-color="#b83718"/>
+    </linearGradient>
+    <linearGradient id="glaze">
+      <stop stop-color="#b9310b" stop-opacity=".35"/><stop offset=".2" stop-color="#ffe2a6" stop-opacity=".46"/><stop offset=".48" stop-color="#fff5c3" stop-opacity="0"/><stop offset=".9" stop-color="#922411" stop-opacity=".32"/><stop offset="1" stop-color="#fff9cc" stop-opacity=".4"/>
+    </linearGradient>
+    <radialGradient id="biscuit" cx=".32" cy=".2" r=".8">
+      <stop stop-color="#ffce72"/><stop offset=".6" stop-color="#c27932"/><stop offset="1" stop-color="#89401e"/>
+    </radialGradient>
+    <circle id="bite" r="5.1" fill="url(#biscuit)" stroke="#813519" stroke-width=".7"/>
+    <linearGradient id="hills" x2=".06" y2="1">
+      <stop stop-color="#bade63"/><stop offset="1" stop-color="#53a940"/>
+    </linearGradient>
+    <linearGradient id="pine" x2=".74" y2=".6">
+      <stop stop-color="#89df96"/><stop offset=".54" stop-color="#2aa774"/><stop offset="1" stop-color="#0b6955"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".35" cy=".28" r=".72">
+      <stop stop-color="#ffe998"/><stop offset=".62" stop-color="#ffbf35"/><stop offset="1" stop-color="#f18b17"/>
+    </radialGradient>
+    <g id="fir">
+      <path d="M0-5V1" stroke="#97532b" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-10-6Q-10-8-4-16Q-11-14-6-21L-2-29Q0-34 2-29L7-19Q9-15 4-16L10-7Q13-1 0-3Q-11-1-10-6" fill="url(#pine)"/>
+      <path d="M0-28-4-19M-3-14-7-7" fill="none" stroke="#c1ffae" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>
+    </g>
+    <linearGradient id="capsule" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ff6a73"/><stop offset=".23" stop-color="#ff999a"/><stop offset=".52" stop-color="#f73458"/><stop offset=".9" stop-color="#be123d"/><stop offset="1" stop-color="#e44b6d"/>
+    </linearGradient>
+    <linearGradient id="milk" x2="0" y2="1">
+      <stop stop-color="#fff8e9"/><stop offset=".25" stop-color="white"/><stop offset=".62" stop-color="#fff2cf"/><stop offset=".93" stop-color="#efac60"/><stop offset="1" stop-color="#ffd594"/>
+    </linearGradient>
+    <path id="spark" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8" fill="url(#sun)" stroke="#ffb434" stroke-linejoin="round"/>
+    <radialGradient id="aqua" cx=".42" cy=".28" r=".79">
+      <stop stop-color="#a0faff"/><stop offset=".33" stop-color="#40d5ff"/><stop offset=".78" stop-color="#2382eb"/><stop offset=".93" stop-color="#255acd"/><stop offset="1" stop-color="#6bceff"/>
+    </radialGradient>
+    <linearGradient id="foam" x2=".22" y2="1">
+      <stop stop-color="#8af5ff" stop-opacity="0"/><stop offset="1" stop-color="#81feff"/>
+    </linearGradient>
+    <linearGradient id="handle" x2="0" y2="1">
+      <stop stop-color="#9571db"/><stop offset=".33" stop-color="#d1acff"/><stop offset=".61" stop-color="#ad81ee"/><stop offset="1" stop-color="#6940ac"/>
+    </linearGradient>
+    <linearGradient id="pins" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset=".5" stop-color="#fff6e2"/><stop offset="1" stop-color="#d99d7b"/>
+    </linearGradient>
+    <radialGradient id="felt" cx=".35" cy=".22" r=".8">
+      <stop stop-color="#f5ff84"/><stop offset=".49" stop-color="#b7e430"/><stop offset=".81" stop-color="#7eb61c"/><stop offset=".95" stop-color="#499213"/><stop offset="1" stop-color="#6db021"/>
+    </radialGradient>
+    <radialGradient id="pad" cx=".35" cy=".24" r=".78">
+      <stop stop-color="#ffbca8"/><stop offset=".56" stop-color="#fa797f"/><stop offset=".9" stop-color="#d84567"/><stop offset="1" stop-color="#bc3d5b"/>
+    </radialGradient>
+    <g id="toe">
+      <ellipse rx="5.3" ry="7" fill="url(#pad)"/>
+      <ellipse cx="-1.7" cy="-3" rx="1.5" ry="2" fill="#fff3db" opacity=".8"/>
+    </g>
+  </defs>
+
+  <!-- Кормление -->
+  <g>
+    <ellipse cx="32" cy="50" rx="29" ry="7" fill="url(#shadow)"/>
+    <path d="M12 26H52L58 44C60 55 4 55 6 44Z" fill="url(#ceramic)"/>
+    <path d="M12 26H52L58 44C60 55 4 55 6 44Z" fill="url(#glaze)"/>
+    <ellipse cx="32" cy="26.5" rx="21.5" ry="7.5" fill="#782d15" stroke="#ffa167" stroke-width="3"/>
+    <use xlink:href="#bite" x="18" y="24"/><use xlink:href="#bite" x="24" y="19"/>
+    <use xlink:href="#bite" x="32" y="16"/><use xlink:href="#bite" x="40" y="19"/>
+    <use xlink:href="#bite" x="46" y="24"/><use xlink:href="#bite" x="25" y="26"/>
+    <use xlink:href="#bite" x="34" y="23"/><use xlink:href="#bite" x="40" y="27"/>
+    <path d="M11 26C13 35 51 35 53 26" stroke="#ffac68" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M13 27Q16 30 25 30" stroke="#fff1ba" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M26 39C23 34 18 39 22 42C19 46 24 48 26 44H38C40 48 45 45 42 42C46 39 41 35 38 39Z" fill="#fff9db"/>
+  </g>
+
+  <!-- Прогулка -->
+  <g transform="translate(64)">
+    <ellipse cx="32" cy="51" rx="27" ry="6" fill="url(#shadow)"/>
+    <circle cx="40" cy="18" r="10" fill="url(#sun)"/>
+    <path d="M8 41Q25 23 48 34L56 44Z" fill="#72bf76"/>
+    <path d="M7 45C9 35 25 34 35 37Q53 34 57 43C60 55 5 56 7 45" fill="url(#hills)"/>
+    <path d="M35 35C51 40 22 41 41 51L25 51C17 43 46 39 32 35Z" fill="#ffefb3"/>
+    <use xlink:href="#fir" transform="translate(47 42) scale(.73)"/>
+    <use xlink:href="#fir" transform="translate(19 43) scale(1.14)"/>
+    <path d="M10 44Q14 39 21 44M44 46Q48 42 54 44" stroke="#bee869" stroke-width="4" stroke-linecap="round" fill="none"/>
+  </g>
+
+  <!-- Лекарства -->
+  <g transform="translate(128)">
+    <ellipse cx="31" cy="51" rx="22" ry="5" fill="url(#shadow)"/>
+    <g transform="rotate(-45 32 32)">
+      <rect x="7" y="20" width="50" height="24" rx="12" fill="url(#milk)" stroke="#e19d63" stroke-width="1.2"/>
+      <path d="M32 20Q27 32 32 44H40V20Z" fill="#ac4444" opacity=".26"/>
+      <path d="M33 19.5H45A12.5 12.5 0 0 1 45 44.5H33Q28 32 33 19.5" fill="url(#capsule)"/>
+      <path d="M37 24H46" stroke="#ffe0db" stroke-width="3.3" stroke-linecap="round"/>
+    </g>
+    <use xlink:href="#spark" transform="translate(16 16) scale(.93)"/>
+    <use xlink:href="#spark" transform="translate(50 42) scale(.62)"/>
+  </g>
+
+  <!-- Вода -->
+  <g transform="translate(192)">
+    <ellipse cx="32" cy="50" rx="23" ry="5" fill="#6eccef"/>
+    <ellipse cx="32" cy="49" rx="19" ry="3.7" fill="#b9f4ff"/>
+    <path d="M29 9Q32 5 35 9C40 17 51 27 51 36A19 18 0 0 1 13 36C13 27 24 17 29 9" fill="url(#aqua)"/>
+    <path d="M18 37Q30 46 46 33C46 51 23 57 18 37" fill="url(#foam)"/>
+    <path d="M21 32Q22 28 27 23" stroke="white" stroke-width="4.3" stroke-linecap="round" fill="none"/>
+    <circle cx="21" cy="38.5" r="1.8" fill="#dcffff"/>
+  </g>
+
+  <!-- Уход -->
+  <g transform="translate(256)">
+    <ellipse cx="31" cy="51" rx="22" ry="5" fill="url(#shadow)"/>
+    <g transform="rotate(-45 32 32)">
+      <rect x="3" y="28" width="36" height="12" rx="6" fill="#643395"/>
+      <rect x="3" y="26" width="36" height="12" rx="6" fill="url(#handle)"/>
+      <circle cx="10" cy="32" r="2.3" fill="#ede5ff"/>
+      <rect x="25" y="18" width="35" height="31" rx="14" fill="#7040aa"/>
+      <rect x="25" y="15" width="35" height="31" rx="14" fill="url(#handle)"/>
+      <rect x="28" y="17" width="29" height="24" rx="11" fill="#593e93" stroke="#e1ceff" stroke-width="1.4"/>
+      <path d="M35 23v3m7-3v3m7-3v3m-16 3v3m7-3v3m7-3v3m6-3v3m-16 3v2m7-2v2m6-2v2" stroke="url(#pins)" stroke-width="4.2" stroke-linecap="round"/>
+    </g>
+    <use xlink:href="#spark" transform="translate(15 19) scale(.8)"/>
+    <use xlink:href="#spark" transform="translate(50 47) scale(.7)"/>
+  </g>
+
+  <!-- Игры -->
+  <g transform="translate(320)">
+    <ellipse cx="34" cy="52" rx="23" ry="5.5" fill="url(#shadow)"/>
+    <g transform="rotate(-34 34 31)">
+      <circle cx="34" cy="31" r="22" fill="url(#felt)" stroke="#77ae19" stroke-width=".8"/>
+      <path d="M19 16C31 23 31 39 19 46M49 16C37 23 37 39 49 46" stroke="#5d9017" stroke-opacity=".48" stroke-width="5.6" fill="none"/>
+      <path d="M19 15C31 23 31 39 19 47M49 15C37 23 37 39 49 47" stroke="#fffde3" stroke-width="4.4" fill="none"/>
+    </g>
+    <path d="M7 25h5m-8 7h6m-2 7h4" stroke="#7ab14b" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Другое -->
+  <g transform="translate(384)">
+    <ellipse cx="32" cy="50" rx="22" ry="5" fill="url(#shadow)"/>
+    <g transform="rotate(-12 32 32)">
+      <path d="M32 26Q38 26 41 32C44 37 50 38 49 45Q48 53 39 51Q32 48 25 51Q16 53 15 45C14 38 20 37 23 32Q26 26 32 26" fill="url(#pad)"/>
+      <use xlink:href="#toe" transform="translate(13 27) rotate(-29) scale(.93)"/>
+      <use xlink:href="#toe" transform="translate(25 16) rotate(-12)"/>
+      <use xlink:href="#toe" transform="translate(39 16) rotate(12)"/>
+      <use xlink:href="#toe" transform="translate(51 27) rotate(29) scale(.93)"/>
+      <path d="M24 39Q27 33 31 32" stroke="#ffdad0" stroke-width="3.3" stroke-linecap="round" fill="none"/>
+    </g>
+  </g>
+</svg>

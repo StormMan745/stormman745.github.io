@@ -1255,16 +1255,25 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     box-shadow: none;
     border-color: var(--line);
 }
-#homePage .task .task-icon {
-    background: var(--accent-soft); color: var(--accent); border-radius: 16px;
-    box-shadow: inset 0 2px 2px #ffffff94, 0 3px 0 #9979561f;
-    border: 1px solid #fff9;
+#homePage .task .task-icon, #routineIcons .task-icon {
+    display: block;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 34%;
+    background:
+        url("assets/routine-icons.svg?v=1") var(--cell) center / 700% 100% no-repeat,
+        linear-gradient(145deg,#fff9,transparent 72%), var(--tint);
+    box-shadow: inset 0 1px 2px #fff, inset 0 -2px 3px #6631090f, 0 2px 2px #79452510;
+    transform: none;
 }
-#homePage .task-icon .pc-icon { width: 23px; height: 23px; }
-#homePage .task .task-icon[data-kind=bowl] { background: #ffebbe; color: #91571e; }
-#homePage .task .task-icon:is([data-kind=walk],[data-kind=play]) { background: #dcefd3; color: #44613b; }
-#homePage .task .task-icon[data-kind=pill] { background: #ffe2d4; color: #a15341; }
-#homePage .task .task-icon[data-kind=comb] { background: #e6ecef; color: #4c6972; }
+.task-icon[data-kind=bowl]  { --cell: 0%;      --tint: #ffe3af; }
+.task-icon[data-kind=walk]  { --cell: 16.667%; --tint: #d4efcf; }
+.task-icon[data-kind=pill]  { --cell: 33.333%; --tint: #ffdbd2; }
+.task-icon[data-kind=water] { --cell: 50%;     --tint: #cbeeff; }
+.task-icon[data-kind=comb]  { --cell: 66.667%; --tint: #e4d8ff; }
+.task-icon[data-kind=play]  { --cell: 83.333%; --tint: #e5efb9; }
+.task-icon[data-kind=pet]   { --cell: 100%;    --tint: #ffd9df; }
 #homePage .task-info strong { color: var(--ink); font-size: 16px; font-weight: 600; }
 #homePage .task-info p { font-size: 13px; }
 #homePage .task .routine-edit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--secondary); background: none; font-size: 13px; padding: 9px; }
@@ -1433,7 +1442,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage .overview-item { padding: 10px; }
     #homePage .task .routine-edit { padding: 6px; font-size: 12px; }
     #homePage .task-info strong { font-size: 15px; }
-    #homePage .task .task-icon { width: 39px; height: 39px; font-size: 21px; }
+    #homePage .task .task-icon { width: 40px; height: 40px; }
     #homePage .task-info p { font-size: 12px; }
     #homePage .task .routine-frequency { display: none; }
     #homePage .task .routine-row-actions { gap: 5px; }
@@ -2436,6 +2445,34 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 #extrasDialog .extras-feature-results .extras-result span, #extrasDialog .extras-feature-status, .app .care-more-menu small { color: var(--secondary); font-weight: 420; }
 #extrasDialog button.primary-button, #routineSave { background: var(--accent); color: white; box-shadow: none; border: 0; }
 #routineDialog .routine-dialog-heading { margin-bottom: 12px; }
+#routineDialog .routine-art-picker { border: 0; min-width: 0; padding: 0; margin: 15px 0; }
+.routine-art-picker legend { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+#routineIconName { margin-left: 6px; color: var(--accent-text); font-weight: 500; }
+#routineIcons { display: flex; justify-content: space-between; gap: 4px; }
+#routineDialog #routineIcons label {
+    position: relative; display: grid; place-items: center;
+    width: 100%; min-width: 44px; min-height: 48px; margin: 0; cursor: pointer;
+}
+#routineIcons input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#routineIcons .task-icon { position: relative; width: 38px; height: 38px; pointer-events: none; }
+#routineIcons :checked + .task-icon { outline: 2px solid var(--accent); outline-offset: 1px; }
+#routineIcons :checked + .task-icon::after {
+    content: ""; display: block; position: absolute; top: -5px; right: -4px;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8l3 3 5-6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain;
+}
+#routineIcons :focus-visible + .task-icon { outline: 3px double var(--accent); outline-offset: 3px; }
+#routineDialog .routine-fields {
+    grid-template-columns: 1fr minmax(134px, 46%); align-items: center; gap: 10px;
+}
+#routineDialog .routine-fields label { margin: 0; }
+@media (max-width: 371px) {
+    #routineIcons { gap: 2px; }
+}
+@media (max-width: 359px) {
+    #routineIcons { flex-wrap: wrap; justify-content: center; gap: 4px; }
+    #routineDialog #routineIcons label { width: 22%; }
+}
 #routineDialog .routine-push-switch { display: flex; flex-direction: row-reverse; gap: 12px; }
 #routineDialog :is(input,select):focus-visible, #extrasDialog :is(input,button,select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; box-shadow: none; border-color: var(--accent); }
 #routineDialog .routine-times { margin-top: 16px; }
@@ -2483,8 +2520,6 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     #routineDialogDescription { margin-bottom: 14px; }
     #routineForm { clear: both; }
     #routineDialog label { margin: 12px 0 6px; }
-    #routineDialog .routine-fields { grid-template-columns: minmax(132px,1fr) minmax(0,1.18fr); gap: 10px; }
-    #routineDialog #routineIcon { padding-inline: 8px; height: 50px; }
     #routineDialog .routine-field-hint { margin-top: 7px; line-height: 1.45; }
     #routineDialog .routine-times { margin-top: 12px; }
     #routineDialog .routine-times legend { padding: 0; }
@@ -2497,9 +2532,6 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
         background: linear-gradient(transparent,white 10px);
         z-index: 1;
     }
-}
-@media (max-width: 367px) {
-    #routineDialog .routine-fields { grid-template-columns: minmax(0,1fr); gap: 0; }
 }
 @media (max-width: 759px) and (max-height: 640px) {
     #careDialog:has(#careMoreMenu,#tabOptions) { padding-block: 9px max(10px,env(safe-area-inset-bottom)); max-height: 97dvh; }
