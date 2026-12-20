@@ -33,7 +33,7 @@
     window.addEventListener('storage',event=>{if(event.key===noticeKey && event.newValue)peerSaved(event.newValue).catch(()=>{});});
     if(accountChannel)accountChannel.onmessage=event=>{
         if(event.data?.type==='profile-saved')peerSaved(event.data.userId).catch(()=>{});
-        if(event.data?.type==='signed-out'&&(event.data.all||event.data.userId===activeUserId)){resetActiveAccountData();hideAllPages();document.getElementById('authPage').style.display='flex';document.querySelector('.bottom-menu').style.display='none';showLoginForm();}
+        if(event.data?.type==='signed-out'&&(event.data.all||event.data.userId===activeUserId))showSignedOut();
     };
     const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
     const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
@@ -135,9 +135,13 @@
         return data.session;
     }
     async function request(uid,path,body) {
-        const auth=await session(uid);
         const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
         try {
+            // A stalled token refresh must also time out so the status bar offers a retry.
+            const auth=await Promise.race([session(uid),new Promise((_,reject)=>{
+                controller.signal.addEventListener('abort',()=>reject(new Error('sync_timeout')),{once:true});
+            })]);
+            if(activeUserId!==uid)throw new Error('authentication_required');
             const response=await fetch(`${SUPABASE_URL}/${path}`,{method:body===undefined?'GET':'POST',
                 headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${auth.access_token}`,'Content-Type':'application/json'},
                 body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,cache:'no-store'});
@@ -170,25 +174,24 @@
         let state=await get('profiles',uid);
         guard();
         if(!state) {
-            let cloud=null;
-            if(navigator.onLine)try{cloud=await remote(uid)}catch{}
-            guard();
             const local=legacy && typeof legacy==='object'?canonical(legacy):null;
-            const hasCloud=cloud && Object.keys(cloud.data||{}).length;
-            const data=local||(hasCloud?cloud.data:null);
-            if(!data){status('offline');return null;}
-            state={userId:uid,data:canonical(data),base:hasCloud?canonical(cloud.data):null,revision:cloud?.revision??null,pending:!hasCloud||!!local&&!same(local,canonical(cloud.data)),savedAt:Date.now()};
-            if(local && hasCloud && !same(local,canonical(cloud.data)))state.conflict={remote:canonical(cloud.data),revision:cloud.revision,paths:['migration']};
+            // Only a first visit without any local copy needs a server round trip.
+            // A failed read must never seed a blank profile over an existing account.
+            if(!local && !navigator.onLine)throw new Error('profile_not_cached');
+            const cloud=local?null:await remote(uid);
+            guard();
+            state={userId:uid,data:local||canonical(cloud.data),base:cloud?canonical(cloud.data):null,
+                revision:cloud?.revision??null,pending:Boolean(local),savedAt:Date.now()};
             // Another tab may have saved a first edit while the initial network read was in flight.
             const seeded=await mutate('profiles',uid,current=>{guard();return current?undefined:state;});
             state=seeded || await get('profiles',uid);
         }
         guard();
-        if(!state)return null;
+        if(!state || state.userId!==uid || !state.data)throw new Error('profile_not_cached');
         // Only retire an older version's copy after its IndexedDB replacement has committed.
         try{localStorage.removeItem(`petcareData:${uid}`);}catch{}
-        status(state.conflict?'conflict':navigator.onLine?(state.pending?'pending':'saved'):'offline',Number(state.pending));
-        if(!state.conflict)setTimeout(()=>flush(uid),0);
+        status(state.conflict?'conflict':navigator.onLine?(state.pending?'pending':'loading'):'offline',Number(state.pending));
+        if(!state.conflict && navigator.onLine)setTimeout(()=>flush(uid),0);
         seen.set(uid,canonical(state.data));
         return clone(state.data);
     }
@@ -345,7 +348,14 @@
         localStorage.removeItem(`petcareData:${uid}`);
         return true;
     }
-    window.addEventListener('online',()=>{retryDelay=1000;if(activeUserId)flush();window.dispatchEvent(new Event('petcare:flush-files'))});
+    window.addEventListener('online',()=>{
+        retryDelay=1000;
+        if(activeUserId){
+            if(displayed.phase==='offline')status(displayed.pending?'pending':'loading',displayed.pending);
+            flush();
+        }
+        window.dispatchEvent(new Event('petcare:flush-files'));
+    });
     window.addEventListener('offline',()=>status('offline',displayed.pending));
     window.addEventListener('focus',()=>{if(activeUserId&&navigator.onLine)flush()});
     window.addEventListener('petcare:account-ready',()=>{

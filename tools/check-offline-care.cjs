@@ -120,6 +120,90 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--instant-start')){
+    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+    const key='sb-qexiyikdmdbdxgusqnee-auth-token';
+    const home=()=>page.waitForFunction(id=>window.PetCareSync && activeUserId===id &&
+      document.getElementById('homePage').style.display==='block' && appData.pet.id==='pet-one',uid,{timeout:3500});
+    const signedOut=()=>page.waitForFunction(()=>window.PetCareSync&&!activeUserId&&
+      document.getElementById('authPage').style.display==='flex',null,{timeout:3500});
+    await page.addInitScript(()=>{
+      window.sawLogin=false;
+      function watch(){
+        if(document.getElementById('authPage')?.offsetWidth)window.sawLogin=true;
+        if(!document.getElementById('homePage')?.offsetWidth)requestAnimationFrame(watch);
+      }
+      requestAnimationFrame(watch);
+    });
+    const expire=()=>page.evaluate(key=>{
+      const session=JSON.parse(localStorage.getItem(key));
+      session.expires_at=Math.floor(Date.now()/1000)-120;
+      localStorage.setItem(key,JSON.stringify(session));
+    },key);
+    // The device claims to be online, but auth refresh cannot complete yet.
+    let resume,started;
+    const stalled=new Promise(resolve=>{resume=resolve});
+    const authURL='**/auth/v1/token**';
+    const delay=async route=>{started=true;await stalled;await route.fallback()};
+    await context.route(authURL,delay);
+    await expire();
+    await page.reload({waitUntil:'domcontentloaded'});
+    try {
+      await home();
+      for(let n=0;n<100&&!started;n++)await new Promise(resolve=>setTimeout(resolve,10));
+      assert(started,'Refresh request should be pending');
+      assert.equal(await page.evaluate(()=>sawLogin),false,'No login flash during restore');
+      assert.equal(await page.locator('#syncStatusBar').getAttribute('data-phase'),'loading');
+    } finally {resume();await context.unroute(authURL,delay)}
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    available=false;
+    await page.reload({waitUntil:'domcontentloaded'});
+    await home();
+    await page.waitForFunction(()=>PetCareSync.state.phase==='error');
+    available=true;
+    await page.locator('#syncStatusBar button').click();
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    await expire();
+    available=false;await context.setOffline(true);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await home();
+    assert.equal(await page.evaluate(()=>sawLogin),false);
+    assert.equal(await page.locator('#syncStatusBar').getAttribute('data-phase'),'offline');
+    await page.locator('#dailyTaskList .task-complete').first().click();
+    await page.waitForFunction(()=>PetCareSync.state.pending===1);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await home();
+    assert.equal(await page.locator('#dailyTaskList .task-complete').first().getAttribute('aria-pressed'),'true');
+    available=true;await context.setOffline(false);
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved',null,{timeout:20000});
+    assert.equal(profiles.get(uid).data.completedTasks.length,1);
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    available=false;await context.setOffline(true);
+    await page.evaluate(()=>logoutUser());
+    await page.reload({waitUntil:'domcontentloaded'});
+    await signedOut();
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),null);
+    assert(await page.evaluate(async uid=>Boolean(await PetCareSync.get('profiles',uid)),uid),'A snapshot alone must not grant access');
+    await page.evaluate(({key,session})=>localStorage.setItem(key,JSON.stringify(session)),{key,session:session(other)});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await signedOut();
+    assert.equal(await page.evaluate(async id=>await PetCareSync.get('profiles',id),other),undefined,'No fake empty profile on first offline visit');
+    await page.evaluate(key=>localStorage.removeItem(key),key);
+    available=true;await context.setOffline(false);
+    await page.reload();
+    await signedOut();
+    await page.locator('#loginEmail').fill('owner@example.test');
+    await page.locator('#loginPassword').fill('test-only-password');
+    await page.locator('#loginButton').click();
+    await home();
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    await page.evaluate(()=>logoutUser());
+    await page.reload();
+    await signedOut();
+    assert.deepEqual(errors,[]);
+    console.log('PASS: startup during stalled refresh, no login flash, retry, expired session offline, edit/reload, reconnect, uncached profile, password login and offline/online sign-out.');
+    return;
+  }
   if(process.argv.includes('--routine-feedback')){
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.evaluate(()=>{

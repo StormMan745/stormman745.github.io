@@ -16,7 +16,8 @@ const storage = new Map([
     ['other-app-cache', new Map()],
     [older, new Map()],
     [previous, new Map([[oldScript, 'previous script']])],
-    [current, new Map([['/index.html', 'offline shell'], [newScript, 'current script']])],
+    [current, new Map([['/index.html', 'offline shell'], [newScript, 'current script'],
+        ['/frameguard.js', 'guard'], ['/install.js', 'install'], ['/vet.html', 'vet']])],
     [next, new Map()]
 ]);
 let fetchPage = async () => new Response('online');
@@ -76,21 +77,31 @@ function completeEvent(name, event) {
     assert(claimed);
     assert.deepEqual([...storage.keys()], ['other-app-cache', previous, current, next]);
 
-    fetchPage = async () => new Response('temporary outage', { status: 503 });
+    fetchPage = async () => new Response('online');
+    assert.equal(await (await responseFor('/')).text(), 'offline shell');
+    assert.equal(await (await responseFor('/index.html')).text(), 'offline shell');
     assert.equal(await (await responseFor('/?page=reminders')).text(), 'offline shell');
+    assert.equal(await (await responseFor('/frameguard.js', 'no-cors')).text(), 'guard');
+    assert.equal(await (await responseFor('/install.js?v=20261217', 'no-cors')).text(), 'install');
+    assert.deepEqual(requests, [], 'No startup request may block a cached app');
     assert.equal(responseFor('/dambabank/'), undefined);
+    fetchPage = async () => new Response('temporary outage', { status: 503 });
+    assert.equal(await (await responseFor('/vet.html')).text(), 'vet');
     fetchPage = async () => new Response('not allowed', { status: 403 });
-    assert.equal((await responseFor('/')).status, 403);
+    assert.equal((await responseFor('/vet.html')).status, 403);
+    storage.get(current).delete('/index.html');
+    assert.equal((await responseFor('/')).status, 403, 'A cache miss must still go to the server');
+    storage.get(current).set('/index.html', 'offline shell');
 
     fetchPage = (request, { signal }) => new Promise((resolve, reject) => {
         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     });
-    const slow = responseFor('/');
+    const slow = responseFor('/vet.html');
     assert.equal(timers.size, 1);
     const timer = [...timers.values()][0];
     assert.equal(timer.delay, 3500);
     timer.run();
-    assert.equal(await (await slow).text(), 'offline shell');
+    assert.equal(await (await slow).text(), 'vet');
     assert.equal(timers.size, 0);
 
     fetchPage = async () => { throw new Error('offline'); };

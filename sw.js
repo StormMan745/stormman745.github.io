@@ -1,7 +1,7 @@
-const CACHE_NAME = "petcare-shell-f1d6cce9d4ed71eb";
+const CACHE_NAME = "petcare-shell-c5d3eb00c8a469ba";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=ca6c43a2e33b",
+    "/app.bundle.js?v=7c1de5390a99",
     "/app.bundle.css?v=d49ff2129ca8",
     "/memories.bundle.js",
     "/vet.html",
@@ -44,6 +44,12 @@ async function olderShells() {
 }
 
 async function loadNavigation(request, pathname) {
+    // The local HTML and its versioned assets are installed as one release.
+    // Auth redirects and notification links keep their URL in the browser only.
+    if (pathname === "/" || pathname === "/index.html") {
+        const shell = await caches.match("/index.html", { cacheName: CACHE_NAME }).catch(() => undefined);
+        if (shell) return shell;
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
     let response;
@@ -93,7 +99,7 @@ self.addEventListener("fetch", event => {
     if ((!shellKey && !asset) || (url.search && !/^\?v=[\w.-]+$/.test(url.search))) return;
     const versioned = shellKey?.includes("?v=");
     const requested = url.pathname + url.search;
-    const useCached = asset || (versioned && shellKey === requested);
+    const useCached = asset || (shellKey && (!versioned || shellKey === requested));
     event.respondWith((async () => {
         // A tab can still use the previous shell after the worker has updated.
         if (versioned && url.search && requested !== shellKey) {
@@ -104,7 +110,7 @@ self.addEventListener("fetch", event => {
         const cache = await caches.open(CACHE_NAME).catch(() => null);
         if (!cache) return fetch(request);
         const key = shellKey || url.pathname;
-        if (useCached && request.cache !== "reload") {
+        if (useCached && (shellKey || request.cache !== "reload")) {
             const hit = await cache.match(key);
             if (hit) return hit;
         }

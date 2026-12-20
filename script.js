@@ -3,6 +3,7 @@
 // ==============================
 
 const SUPABASE_URL = "https://qexiyikdmdbdxgusqnee.supabase.co";
+const AUTH_STORAGE_KEY = "sb-qexiyikdmdbdxgusqnee-auth-token";
 const SUPABASE_KEY = "sb_publishable_HSR87zEuGFNjwEYoa-zrSw_cTWchorw";
 const STORY_STORAGE_BUCKET = "petcare-stories";
 const STORY_MAX_PHOTOS = 12;
@@ -11,7 +12,8 @@ const PUSH_VAPID_PUBLIC_KEY = "BNYHRT4U9ZG-jFDEBAR2MVz0Z-4-4W3BWaCNpR-tMqnlXZ2OH
 
 const supabaseClient = supabase.createClient(
     SUPABASE_URL,
-    SUPABASE_KEY
+    SUPABASE_KEY,
+    { auth: { storageKey: AUTH_STORAGE_KEY } }
 );
 
 
@@ -259,13 +261,13 @@ function applyAccountData(savedData) {
     normalizeAppData();
 }
 
-async function loadDataFromDatabase(userId) {
+async function loadDataFromDatabase(userId, token) {
     cancelAssistantRequest();stopAssistantProfileLive();
-    const token=++activeDataLoadToken;activeUserId=userId;appData=createInitialAppData();
+    activeUserId=userId;appData=createInitialAppData();
     let legacy=null;try{legacy=JSON.parse(localStorage.getItem(STORAGE_KEY+':'+userId)||'null')}catch{}
     const data=await PetCareSync.load(userId,legacy);
     if(token!==activeDataLoadToken || activeUserId!==userId)return;
-    if(data)applyAccountData(data);
+    if(data && Object.keys(data).length)applyAccountData(data);
     else {appData=createInitialAppData();appData.pet={id:'new-pet',name:'',animal:'🐾',isPlaceholder:true};appData.pets=[appData.pet];normalizeAppData();}
 }
 
@@ -1220,12 +1222,13 @@ async function switchPet(petId) {
 // ЗАГРУЗКА ПИТОМЦА ИЗ SUPABASE
 // ==============================
 
-async function loadPetFromDatabase(expectedUserId = activeUserId) {
+async function loadPetFromDatabase(expectedUserId, token) {
+    const current = () => activeUserId === expectedUserId && activeDataLoadToken === token && !appData.legacyPetsImported;
     try {
         const { data: userData, error: userError } =
             await supabaseClient.auth.getUser();
 
-        if (userError || !userData.user || userData.user.id !== expectedUserId || activeUserId !== expectedUserId) {
+        if (userError || !userData.user || userData.user.id !== expectedUserId || !current()) {
             console.error("Пользователь не авторизован.");
             return;
         }
@@ -1236,7 +1239,7 @@ async function loadPetFromDatabase(expectedUserId = activeUserId) {
             .eq("user_id", userData.user.id)
             .order("id", { ascending: false });
 
-        if (activeUserId !== expectedUserId) return;
+        if (!current()) return;
 
         if (result.error) {
             console.error("Ошибка загрузки питомца:", result.error);
@@ -1244,7 +1247,7 @@ async function loadPetFromDatabase(expectedUserId = activeUserId) {
         }
 
         const databasePets = Array.isArray(result.data) ? result.data : [];
-        if (!databasePets.length) return;
+        if (!databasePets.length) return true;
 
         const savedPetsById = new Map(appData.pets
             .filter(pet => pet.dbId != null)
@@ -1271,7 +1274,7 @@ async function loadPetFromDatabase(expectedUserId = activeUserId) {
         });
         const databaseIds = new Set(loadedPets.map(pet => String(pet.dbId)));
         const localOnlyPets = appData.pets.filter(pet => {
-            return pet.dbId == null && !databaseIds.has(getPetKey(pet)) && !isDefaultPlaceholder(pet);
+            return !pet.isPlaceholder && pet.dbId == null && !databaseIds.has(getPetKey(pet)) && !isDefaultPlaceholder(pet);
         });
         appData.pets = [...loadedPets, ...localOnlyPets];
 
@@ -1294,8 +1297,11 @@ async function loadPetFromDatabase(expectedUserId = activeUserId) {
         appData.activePetId = getPetKey(selectedPet);
         appData.pet = selectedPet;
         normalizeAppData();
-        await saveData();
         updatePetOnScreen();
+        renderHealthRecords();
+        renderReminders();
+        restoreTasks();
+        return true;
     } catch (error) {
         console.error("Ошибка загрузки питомца:", error);
     }
@@ -3939,6 +3945,10 @@ async function submitAuth(register) {
     const confirmation = document.getElementById("registerPassword2")?.value;
     const message = document.getElementById("authMessage");
     if (!message) return;
+    if (!navigator.onLine) {
+        message.textContent = "Для входа по паролю и регистрации нужен интернет.";
+        return;
+    }
     if (!email || !password || (register && !confirmation)) {
         message.textContent = register ? "Заполни все поля." : "Введите email и пароль.";
         return;
@@ -3977,8 +3987,9 @@ async function submitAuth(register) {
             return;
         }
         message.textContent = register ? "Регистрация успешна! 🐾" : "Вход выполнен! 🐾";
-        await openMainAfterLogin();
+        await openMainAfterLogin(data.user);
     } catch {
+        if (activeUserId && document.getElementById('homePage').style.display === 'none') resetActiveAccountData();
         message.textContent = "Не удалось завершить вход. Проверьте подключение и попробуйте ещё раз.";
     } finally {
         authSubmitting = false;
@@ -3991,85 +4002,103 @@ async function submitAuth(register) {
 // ОТКРЫТЬ ГЛАВНУЮ ПОСЛЕ ВХОДА
 // ==============================
 
-async function getPetCareUser() {
-    if(!navigator.onLine){try{const cached=JSON.parse(localStorage.getItem("sb-qexiyikdmdbdxgusqnee-auth-token")||"null");if(cached?.user?.id)return {data:{user:cached.user},error:null};}catch{}}
-    const cached=await supabaseClient.auth.getSession();
-    if(cached.data?.session?.user)return {data:{user:cached.data.session.user},error:null};
-    if(!navigator.onLine)return {data:{user:null},error:new Error('offline')};
-    return supabaseClient.auth.getUser();
+// The persisted session selects a local snapshot only. Supabase still handles
+// token refresh and authorization for every request to the server.
+function savedDeviceUser() {
+    try {
+        const session = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY));
+        if (!session?.user?.id || !session.refresh_token || !session.expires_at) return null;
+        const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const { sub } = JSON.parse(atob(payload));
+        return sub === session.user.id ? session.user : null;
+    } catch { return null; }
 }
 
-async function openMainAfterLogin() {
-    const authPage = document.getElementById("authPage");
-    const bottomMenu = document.querySelector(".bottom-menu");
-
-    const { data: authData, error: authError } = await getPetCareUser();
-    if (authError || !authData.user) {
-        console.error("Не удалось определить пользователя для загрузки данных:", authError);
-        return;
+async function getPetCareUser(redirect = false) {
+    if (!redirect) {
+        const user = savedDeviceUser();
+        if (user || !navigator.onLine) return { data: { user }, error: null };
+        try {
+            if (localStorage.getItem(AUTH_STORAGE_KEY)) return { data: { user: null }, error: new Error('invalid_session') };
+        } catch { /* The SDK may be using in-memory storage. */ }
     }
+    const { data, error } = await supabaseClient.auth.getSession();
+    return { data: { user: data.session?.user || null }, error };
+}
 
-    const userId = authData.user.id;
-    await loadDataFromDatabase(userId);
-    if (activeUserId !== userId) return;
+async function openMainAfterLogin(user, token = ++activeDataLoadToken) {
+    const userId = user.id;
+    await loadDataFromDatabase(userId, token);
+    if (token !== activeDataLoadToken || activeUserId !== userId) return;
 
     setTodayDate();
     updatePetOnScreen();
-    renderHealthRecords();
-    renderReminders();
-    restoreTasks();
-
-    if(navigator.onLine && !appData.legacyPetsImported){
-        if(appData.pet?.isPlaceholder || (getActivePetKey()==='legacy-default'&&appData.pet.name==='Барни'))await loadPetFromDatabase(userId);
-        appData.legacyPetsImported=true;await saveData();
-    }
-    if (activeUserId !== userId) return;
-
-    await loadUserProfile(userId);
-    if (activeUserId !== userId) return;
-    startAssistantProfileLive();
-    window.PetCareNative?.syncReminders();
-
-    window.dispatchEvent(new Event("petcare:account-ready"));
-    if (authPage) authPage.style.display = "none";
-    if (bottomMenu) bottomMenu.style.display = "flex";
+    document.getElementById('userEmail').textContent = user.email || '';
+    document.getElementById('appOpening')?.remove();
+    document.getElementById('authPage').style.display = 'none';
+    document.querySelector('.bottom-menu').style.display = 'flex';
     if (new URLSearchParams(window.location.search).get("page") === "reminders") {
         showReminders();
         window.history.replaceState({}, "", window.location.pathname);
     } else {
         showHome();
     }
+    window.dispatchEvent(new Event("petcare:account-ready"));
+    renderHealthRecords();
+    renderReminders();
+    startAssistantProfileLive();
+    window.PetCareNative?.syncReminders();
 }
 
+// Never block entry on the old pets table. Retry only after a successful sync,
+// including when an offline launch later reconnects.
+let importingLegacyFor = null;
+window.addEventListener('petcare:sync-status', async event => {
+    const uid = activeUserId, token = activeDataLoadToken;
+    if (event.detail.phase !== 'saved' || !uid || appData.legacyPetsImported || importingLegacyFor === token) return;
+    importingLegacyFor = token;
+    try {
+        if (appData.pet?.isPlaceholder || (getActivePetKey() === 'legacy-default' && appData.pet.name === 'Барни')) {
+            if (!await loadPetFromDatabase(uid, token)) return;
+        }
+        if (uid !== activeUserId || token !== activeDataLoadToken || appData.legacyPetsImported) return;
+        appData.legacyPetsImported = true;
+        await saveData();
+    } catch {
+        if (token === activeDataLoadToken) appData.legacyPetsImported = false;
+    } finally {
+        if (importingLegacyFor === token) importingLegacyFor = null;
+    }
+});
 
 // ==============================
 // ПРОВЕРКА АВТОРИЗАЦИИ
 // ==============================
 
+function showSignedOut(message = '') {
+    resetActiveAccountData();
+    hideAllPages();
+    document.getElementById('appOpening')?.remove();
+    document.getElementById('authPage').style.display = 'flex';
+    document.querySelector('.bottom-menu').style.display = 'none';
+    document.getElementById('userEmail').textContent = '';
+    showLoginForm();
+    document.getElementById('authMessage').textContent = message;
+}
+
 async function checkAuth() {
+    const attempt = ++activeDataLoadToken;
     try {
-        const { data, error } = await getPetCareUser();
-
-        if (error) {
-            console.error("Ошибка проверки входа:", error);
-        }
-
-        const authPage = document.getElementById("authPage");
-        const homePage = document.getElementById("homePage");
-        const bottomMenu = document.querySelector(".bottom-menu");
-
-        if (data && data.user) {
-            await openMainAfterLogin();
-        } else {
-            resetActiveAccountData();
-            if (authPage) authPage.style.display = "flex";
-            if (homePage) homePage.style.display = "none";
-            if (bottomMenu) bottomMenu.style.display = "none";
-
-            showLoginForm();
-        }
+        // A password recovery or confirmation link can replace the saved account.
+        const redirect = /[?#&](?:access_token|code|error|token_hash)=/.test(location.search + location.hash);
+        const { data } = await getPetCareUser(redirect);
+        if (attempt !== activeDataLoadToken) return;
+        if (!data.user) return showSignedOut(navigator.onLine ? '' : 'Для первого входа на этом устройстве нужен интернет.');
+        await openMainAfterLogin(data.user, attempt);
     } catch (error) {
-        console.error("Ошибка проверки авторизации:", error);
+        if (attempt !== activeDataLoadToken) return;
+        showSignedOut(error.name === 'QuotaExceededError' ? 'Не удалось сохранить профиль. Освободите место на устройстве.' :
+            'Не удалось открыть профиль. Подключитесь к интернету и повторите вход.');
     }
 }
 
@@ -4081,11 +4110,11 @@ async function checkAuth() {
 async function logoutUser() {
     if(!navigator.onLine){
         const uid=activeUserId;
-        try{const raw=JSON.parse(localStorage.getItem('sb-qexiyikdmdbdxgusqnee-auth-token')||'null');if(raw?.user?.id===uid)localStorage.removeItem('sb-qexiyikdmdbdxgusqnee-auth-token');}catch{}
+        try{if(savedDeviceUser()?.id===uid)localStorage.removeItem(AUTH_STORAGE_KEY);}catch{}
         supabaseClient.auth.stopAutoRefresh();
         navigator.serviceWorker?.getRegistration('/').then(r=>r?.pushManager?.getSubscription()).then(subscription=>subscription?.unsubscribe()).catch(()=>{});
         window.dispatchEvent(new CustomEvent('petcare:local-signout',{detail:{userId:uid}}));
-        resetActiveAccountData();hideAllPages();document.getElementById('authPage').style.display='flex';document.querySelector('.bottom-menu').style.display='none';showLoginForm();document.getElementById('authMessage').textContent='Вы вышли. Неотправленные изменения сохранены на устройстве для следующего входа.';
+        showSignedOut('Вы вышли. Неотправленные изменения сохранены на устройстве для следующего входа.');
         return;
     }
     try {
@@ -4098,15 +4127,7 @@ async function logoutUser() {
             return;
         }
 
-        const authPage = document.getElementById("authPage");
-        const bottomMenu = document.querySelector(".bottom-menu");
-
-        hideAllPages();
-        if (authPage) authPage.style.display = "flex";
-        if (bottomMenu) bottomMenu.style.display = "none";
-
-        resetActiveAccountData();
-        showLoginForm();
+        if (activeUserId) showSignedOut();
     } catch (error) {
         console.error("Ошибка выхода:", error);
         alert("Не удалось выйти из аккаунта.");
@@ -4142,49 +4163,21 @@ async function loadUserProfile(expectedUserId = activeUserId) {
 // ==============================
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
-    console.log("Auth event:", event);
-
     if (session?.user?.id && activeUserId && session.user.id !== activeUserId) {
         resetActiveAccountData();
         hideAllPages();
-        const authPage = document.getElementById("authPage");
-        if (authPage) authPage.style.display = "flex";
-        const menu = document.querySelector(".bottom-menu");
-        if (menu) menu.style.display = "none";
+        document.querySelector('.bottom-menu').style.display = 'none';
         window.setTimeout(() => checkAuth(), 0);
         return;
     }
 
-    if (event === "SIGNED_OUT") {
-        const authPage = document.getElementById("authPage");
-        const bottomMenu = document.querySelector(".bottom-menu");
-
-        hideAllPages();
-        if (authPage) authPage.style.display = "flex";
-        if (bottomMenu) bottomMenu.style.display = "none";
-
-        resetActiveAccountData();
-        showLoginForm();
-    }
+    if (event === "SIGNED_OUT") showSignedOut();
 });
 
 
 // ==============================
 // ЗАПУСК ПРИЛОЖЕНИЯ
 // ==============================
-
-async function startApp() {
-    const authPage = document.getElementById("authPage");
-    const homePage = document.getElementById("homePage");
-    const bottomMenu = document.querySelector(".bottom-menu");
-
-    if (authPage) authPage.style.display = "flex";
-    if (homePage) homePage.style.display = "none";
-    if (bottomMenu) bottomMenu.style.display = "none";
-
-    showLoginForm();
-    await checkAuth();
-}
 
 document.getElementById("petPhotoInput")?.addEventListener("change", handlePetPhotoSelection);
 document.getElementById("recordPhotoInput")?.addEventListener("change", event => queueAttachmentPhotoSelection(event, "health"));
@@ -4199,7 +4192,7 @@ document.getElementById("animalInput")?.addEventListener("change", event => {
     }
 });
 
-startApp();
+checkAuth();
 function showAssistant() {
     hideAllPages();
     markActiveNavigation("nav-assistant");
