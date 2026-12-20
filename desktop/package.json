@@ -21,10 +21,21 @@
     "appId": "app.petcare.companion.desktop",
     "productName": "PetCare",
     "asar": true,
-    "directories": { "output": "releases" },
-    "files": ["main.cjs", "preload.cjs", "www/**/*", "icon.ico", "package.json"],
+    "directories": {
+      "output": "releases"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "www/**/*",
+      "icon.ico",
+      "package.json"
+    ],
     "win": {
-      "target": ["nsis", "portable"],
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "icon": "icon.ico",
       "artifactName": "PetCare-${version}-Windows-Setup.${ext}"
     },
@@ -37,6 +48,22 @@
       "shortcutName": "PetCare",
       "language": "1049"
     },
-    "portable": { "artifactName": "PetCare-${version}-Windows-Portable.exe" }
+    "portable": {
+      "artifactName": "PetCare-${version}-Windows-Portable.exe"
+    }
+  },
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "tar": "8.1.10",
+    "app-builder-lib": {
+      "semver": "7.8.6",
+      "minimatch": "11.0.19"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.19"
+    },
+    "rimraf@2": {
+      "glob": "14.0.9"
+    }
   }
 }

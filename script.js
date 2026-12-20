@@ -68,8 +68,46 @@ let calendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1
 let selectedCalendarDate = getLocalDateInputValue();
 let historyReturnPageId = "homePage";
 
+function clearAuthFields() {
+    for (const input of document.querySelectorAll('#authPage input[autocomplete="username"], #loginPassword, #registerPassword, #registerPassword2, #registerEmail')) {
+        input.value = "";
+    }
+    window.PetCareExperience?.hidePasswords();
+}
+
+// Remove account content even from hidden tabs. Offline drafts and pending
+// writes stay in the originating user's store, never in the next user's UI.
+function clearAccountViews() {
+    clearAuthFields();
+    pendingPetPhoto = undefined;
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    for (const video of document.querySelectorAll('#storiesList video')) {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+    }
+    for (const input of document.querySelectorAll(
+        ':is(#petForm,#healthForm,#reminderForm,#appointmentForm,#entryHistoryPage,#routineForm) :is(input,textarea),' +
+        '#assistantQuestion,#weightLogValue,#storyPhotoInput,#storyCameraInput,#memoryLibraryInput'
+    )) {
+        if (!['checkbox','radio','button','submit','range','hidden'].includes(input.type)) input.value = '';
+    }
+    for (const list of document.querySelectorAll('.pet-switcher-select')) list.replaceChildren();
+    const privateNodes = [
+        'userEmail','assistantMessages','dailyTaskList','routineDialogDescription','homeRemindersList',
+        'homePetPhoto','homePetName','homePetBreed','coverPetName','petPhoto','petPhotoPreview',
+        'petName','petBreed','petAge','petWeight','petSex','petColor','petChip',
+        'healthAvatar','healthPetName','healthAllergies','healthMedications','healthVetClinic','healthVetPhone',
+        'weightLatest','weightChart','appointmentList','eventHistory','historyResultCount','remindersList',
+        'healthExportPetName','healthExportRecords','healthExportWeights','healthExportSelectionStatus',
+        'calendarGrid','calendarDayEvents','storiesList','memoryLibraryPet','supportPageContent'
+    ];
+    for (const id of privateNodes) document.getElementById(id)?.replaceChildren();
+}
+
 function resetActiveAccountData() {
     window.dispatchEvent(new Event('petcare:account-reset'));
+    if (activeUserId) clearAccountViews();
     cancelAssistantRequest();
     stopAssistantProfileLive();
     activeDataLoadToken += 1;
@@ -81,9 +119,6 @@ function resetActiveAccountData() {
     storyCollageBlobCache.clear();
     storyMovieBlobCache.clear();
     appData = createInitialAppData();
-    document.getElementById("assistantMessages")?.replaceChildren();
-    const assistantInput = document.getElementById("assistantQuestion");
-    if (assistantInput) assistantInput.value = "";
 }
 
 function getPetKey(pet) {
@@ -956,6 +991,9 @@ window.addEventListener("petcare:account-reset", () => {
 async function handlePetPhotoSelection(event) {
     const file = event.target.files?.[0];
     if (!file) return;
+    const user = activeUserId, token = activeDataLoadToken, pet = getActivePetKey();
+    const current = () => user && user === activeUserId && token === activeDataLoadToken &&
+        pet === getActivePetKey() && event.target.files?.[0] === file;
     if (!file.type.startsWith("image/")) {
         alert("Выберите файл изображения.");
         event.target.value = "";
@@ -968,12 +1006,15 @@ async function handlePetPhotoSelection(event) {
     }
 
     try {
-        pendingPetPhoto = await compressPetPhoto(file);
+        const photo = await compressPetPhoto(file);
+        if (!current()) return;
+        pendingPetPhoto = photo;
         renderPetAvatar(document.getElementById("petPhotoPreview"), {
             name: document.getElementById("nameInput")?.value.trim(),
             photoData: pendingPetPhoto
         });
     } catch (error) {
+        if (!current()) return;
         console.error("Ошибка обработки фото питомца:", error);
         alert("Не удалось подготовить фотографию. Попробуйте выбрать другой файл.");
         event.target.value = "";
@@ -4158,6 +4199,7 @@ async function submitAuth(register) {
             return;
         }
         if (register && !data.session) {
+            clearAuthFields();
             message.textContent = "Регистрация успешна! Проверь почту и подтверди email.";
             return;
         }
@@ -4210,6 +4252,7 @@ async function openMainAfterLogin(user, token = ++activeDataLoadToken) {
     await loadDataFromDatabase(userId, token);
     if (token !== activeDataLoadToken || activeUserId !== userId) return;
 
+    clearAuthFields();
     setTodayDate();
     updatePetOnScreen();
     document.getElementById('userEmail').textContent = user.email || '';
@@ -4266,6 +4309,7 @@ function showSignedOut(message = '') {
 }
 
 async function checkAuth() {
+    if (window.self !== window.top) return;
     const attempt = ++activeDataLoadToken;
     try {
         // A password recovery or confirmation link can replace the saved account.

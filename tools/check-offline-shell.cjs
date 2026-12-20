@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const {createHash} = require('node:crypto');
 
 const source = fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8');
 const current = source.match(/const CACHE_NAME = "([^"]+)";/)[1];
@@ -21,7 +22,8 @@ const storage = new Map([
     [next, new Map()]
 ]);
 let fetchPage = async () => new Response('online');
-let windows = [], claimed = false;
+let windows = [], claimed = false, installation;
+const stored = [];
 let timerId = 0;
 const readCache = async (item, { cacheName } = {}) => {
     const url = new URL(typeof item === 'string' ? item : item.url, origin);
@@ -30,6 +32,9 @@ const readCache = async (item, { cacheName } = {}) => {
 };
 vm.runInNewContext(source, {
     URL, Response, AbortController,
+    Request: class extends Request {
+        constructor(path, options) { super(new URL(path, origin), options); }
+    },
     setTimeout(run, delay) {
         const id = ++timerId;
         timers.set(id, { run, delay });
@@ -43,11 +48,16 @@ vm.runInNewContext(source, {
     caches: {
         keys: async () => [...storage.keys()],
         match: readCache,
-        open: async cacheName => ({ match: item => readCache(item, { cacheName }) }),
+        open: async cacheName => ({
+            match: item => readCache(item, { cacheName }),
+            addAll: async items => { installation = items; },
+            put: async key => { stored.push(key); }
+        }),
         delete: async key => storage.delete(key)
     },
     self: {
         location: { origin },
+        skipWaiting: async () => {},
         addEventListener(name, callback) { handlers.set(name, callback); },
         clients: {
             claim: async () => { claimed = true; },
@@ -61,7 +71,8 @@ function responseFor(pathname, mode = 'navigate') {
     let response;
     handlers.get('fetch')({
         request: { url: origin + pathname, method: 'GET', mode, cache: 'default', headers: new Headers() },
-        respondWith(result) { response = result; }
+        respondWith(result) { response = result; },
+        waitUntil(result) { return result; }
     });
     return response;
 }
@@ -73,6 +84,14 @@ function completeEvent(name, event) {
 }
 
 (async () => {
+    await completeEvent('install');
+    assert(installation.length && installation.every(request => new URL(request.url).origin === origin &&
+        request.credentials === 'omit' && request.redirect === 'error' && request.referrerPolicy === 'no-referrer'));
+    for (const file of ['app.bundle.js','app.bundle.css']) {
+        const request = installation.find(item => new URL(item.url).pathname === '/' + file);
+        const digest = createHash('sha384').update(fs.readFileSync(path.join(__dirname, '..', file))).digest('base64');
+        assert.equal(request.integrity, 'sha384-' + digest, file);
+    }
     await completeEvent('activate');
     assert(claimed);
     assert.deepEqual([...storage.keys()], ['other-app-cache', previous, current, next]);
@@ -85,6 +104,14 @@ function completeEvent(name, event) {
     assert.equal(await (await responseFor('/install.js?v=20261217', 'no-cors')).text(), 'install');
     assert.deepEqual(requests, [], 'No startup request may block a cached app');
     assert.equal(responseFor('/dambabank/'), undefined);
+    assert.equal(responseFor('/assets/vendor/example.js', 'no-cors'), undefined);
+    assert.equal(responseFor('/assets/install-mobile.jpg?user=example', 'no-cors'), undefined);
+    for (const headers of [{'Cache-Control':'private'}, {'Cache-Control':'no-store'}, {Vary:'Cookie'},
+        {Vary:'Authorization'}, {'Content-Type':'text/html'}, {'Content-Type':'image/jpeg'}]) {
+        fetchPage = async () => ({ status:200, type:'basic', headers:new Headers(headers), clone() { return this; } });
+        await responseFor('/assets/install-mobile.jpg', 'no-cors');
+    }
+    assert.deepEqual(stored, ['/assets/install-mobile.jpg']);
     fetchPage = async () => new Response('temporary outage', { status: 503 });
     assert.equal(await (await responseFor('/vet.html')).text(), 'vet');
     fetchPage = async () => new Response('not allowed', { status: 403 });
@@ -124,5 +151,7 @@ function completeEvent(name, event) {
     await click('/?page=home');
     assert.deepEqual(navigated, [origin + '/?page=home']);
     assert(focused);
-    console.log('PASS: offline navigation, network timeout, asset versions and notification window selection.');
+    await click('/?page=home&extra=example');
+    assert.equal(navigated.at(-1), origin + '/?page=reminders');
+    console.log('PASS: bundle integrity, private cache exclusions, offline navigation, timeout, asset versions and notification targets.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

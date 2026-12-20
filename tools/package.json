@@ -1,6 +1,7 @@
 {
   "private": true,
   "scripts": {
+    "audit:all": "npm audit --package-lock-only && npm audit --package-lock-only --prefix ../mobile && npm audit --package-lock-only --prefix ../desktop",
     "build:app": "node build-app.cjs",
     "build:memories": "node build-memories.cjs",
     "build:qr": "node build-qr.cjs",

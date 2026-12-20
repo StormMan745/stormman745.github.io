@@ -369,7 +369,19 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.locator('#loginButton').click();
     await home();
     await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    assert.equal(await page.locator('#loginPassword').inputValue(), '');
+    await page.evaluate(()=>{
+      document.getElementById('recordNote').value='private note';
+      document.getElementById('registerPassword').value='test-only-password';
+      document.getElementById('eventHistory').textContent='private history';
+      document.getElementById('healthExportDialog').showModal();
+    });
     await page.evaluate(()=>logoutUser());
+    await signedOut();
+    assert.equal(await page.locator('#recordNote').inputValue(), '');
+    assert.equal(await page.locator('#registerPassword').inputValue(), '');
+    assert.equal(await page.locator('#eventHistory').textContent(), '');
+    assert.equal(await page.locator('dialog[open]').count(), 0);
     await page.reload();
     await signedOut();
     assert.deepEqual(errors,[]);

@@ -20,11 +20,15 @@ for(const [extension,files] of [['js',scripts],['css',styles]]){
 let html=read('index.html');
 function releaseWorker(html) {
     let worker=read('sw.js');
+    const integrity={};
     for(const {name,hash} of stats) {
         const entry=new RegExp('"/'+name.replaceAll('.', '\\.')+'(?:\\?v=[\\w.-]+)?"');
         if(!entry.test(worker))throw new Error('Missing offline asset: '+name);
         worker=worker.replace(entry,'"/'+name+'?v='+hash+'"');
+        integrity['/'+name+'?v='+hash]='sha384-'+crypto.createHash('sha384').update(read(name)).digest('base64');
     }
+    if(!/^const BUNDLE_INTEGRITY = .*;$/m.test(worker))throw new Error('Missing integrity manifest');
+    worker=worker.replace(/^const BUNDLE_INTEGRITY = .*;$/m,'const BUNDLE_INTEGRITY = '+JSON.stringify(integrity)+';');
     const template=worker.replace(/^const CACHE_NAME = "[^"]+";/m,'const CACHE_NAME = "@release@";');
     if(!template.includes('"@release@"'))throw new Error('Missing service worker release marker');
     const files=JSON.parse(template.match(/const SHELL_FILES = (\[[\s\S]*?\]);/)[1]);

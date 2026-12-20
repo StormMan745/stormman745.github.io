@@ -1,7 +1,7 @@
-const CACHE_NAME = "petcare-shell-9d5f674c9195220c";
+const CACHE_NAME = "petcare-shell-e93fcd2db9e59a3f";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=4aa23c916882",
+    "/app.bundle.js?v=9d4615819491",
     "/app.bundle.css?v=cc5a8da92194",
     "/memories.bundle.js",
     "/vet.html",
@@ -34,9 +34,22 @@ const SHELL_FILES = [
     "/assets/petcare-512.png",
     "/assets/apple-touch-icon.png"
 ];
+// Generated alongside the versioned app bundles by tools/build-app.cjs.
+const BUNDLE_INTEGRITY = {"/app.bundle.js?v=9d4615819491":"sha384-8tOtlvDB1V3s5HIF0cZGcWA5ZTEUCPFadK8vZuYqVw2wZAyjrZdUIsnlL+h67T03","/app.bundle.css?v=cc5a8da92194":"sha384-zwzgWclajR2QnS1ZdCHZNDcl/WuD9uexWgfhisSw2upl8ZPqZNVgrggbPbRsDMDc"};
 const shellKeys = new Map(SHELL_FILES.map(key => [key.split("?")[0], key]));
 const publicPages = new Set(["/", "/index.html", "/vet.html", "/collar.html", "/document-print.html"]);
 const isAppUrl = url => url.origin === self.location.origin && (url.pathname === "/" || url.pathname === "/index.html");
+
+function notificationPage(value) {
+    // The scheduler only links to today's routine or the reminders page.
+    return value === "/?page=home" ? "/?page=home" : "/?page=reminders";
+}
+
+function isOptionalAsset(path) {
+    return /^\/assets\/install-(desktop|mobile)\.jpg$/.test(path) ||
+        /^\/assets\/vendor\/ocr\/[\w.-]+\.(?:js|wasm|traineddata\.gz)$/.test(path) ||
+        /^\/assets\/vendor\/pdfjs\/(?:pdf\.[\w.-]+\.js|cmaps\/[\w.-]+\.bcmap|standard_fonts\/[\w.-]+\.(?:ttf|pfb)|wasm\/[\w.-]+\.(?:wasm|js))$/.test(path);
+}
 
 async function olderShells() {
     const releases = (await caches.keys()).filter(key => key.startsWith("petcare-shell-"));
@@ -70,7 +83,10 @@ async function loadNavigation(request, pathname) {
 self.addEventListener("install", event => {
     event.waitUntil(
         caches.open(CACHE_NAME)
-            .then(cache => cache.addAll(SHELL_FILES.map(path => new Request(path, { cache: "reload" }))))
+            .then(cache => cache.addAll(SHELL_FILES.map(path => new Request(path, {
+                cache: "reload", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+                integrity: BUNDLE_INTEGRITY[path] || ""
+            }))))
             .then(() => self.skipWaiting())
     );
 });
@@ -96,7 +112,7 @@ self.addEventListener("fetch", event => {
     }
 
     const shellKey = shellKeys.get(url.pathname);
-    const asset = url.pathname.startsWith("/assets/vendor/") || /^\/assets\/install-(desktop|mobile)\.jpg$/.test(url.pathname);
+    const asset = isOptionalAsset(url.pathname);
     if ((!shellKey && !asset) || (url.search && !/^\?v=[\w.-]+$/.test(url.search))) return;
     const versioned = shellKey?.includes("?v=");
     const requested = url.pathname + url.search;
@@ -117,8 +133,10 @@ self.addEventListener("fetch", event => {
         }
         try {
             const response = await fetch(request);
-            if (asset && response.ok && response.type === "basic" && !response.redirected &&
-                !/\b(?:private|no-store)\b/i.test(response.headers.get("Cache-Control") || "")) {
+            if (asset && response.status === 200 && response.type === "basic" && !response.redirected &&
+                !/\b(?:private|no-store|no-cache)\b/i.test(response.headers.get("Cache-Control") || "") &&
+                !/\b(?:cookie|authorization)\b|\*/i.test(response.headers.get("Vary") || "") &&
+                !/text\/html/i.test(response.headers.get("Content-Type") || "")) {
                 const copy = response.clone();
                 event.waitUntil(cache.put(key, copy).catch(() => {}));
             }
@@ -151,7 +169,7 @@ self.addEventListener("push", event => {
         badge: "/assets/petcare-192.png",
         tag: String(payload.tag || "petcare-reminder").slice(0, 80),
         timestamp: Number(payload.timestamp) || Date.now(),
-        data: { url: typeof payload.url === "string" ? payload.url : "/?page=reminders" },
+        data: { url: notificationPage(payload.url) },
         renotify: false,
         silent: false,
         vibrate: [180, 100, 180]
@@ -161,13 +179,7 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
     event.notification.close();
     event.waitUntil((async () => {
-        let targetUrl = new URL("/?page=reminders", self.location.origin);
-        try {
-            const requestedUrl = new URL(event.notification.data?.url || "/?page=reminders", self.location.origin);
-            if (isAppUrl(requestedUrl)) targetUrl = requestedUrl;
-        } catch {
-            // Keep the same-origin reminders page as the safe fallback.
-        }
+        const targetUrl = new URL(notificationPage(event.notification.data?.url), self.location.origin);
 
         const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         const existing = windows.find(client => isAppUrl(new URL(client.url)));

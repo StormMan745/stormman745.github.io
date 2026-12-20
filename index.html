@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://qexiyikdmdbdxgusqnee.supabase.co; media-src 'self' blob: https://qexiyikdmdbdxgusqnee.supabase.co; connect-src 'self' https://qexiyikdmdbdxgusqnee.supabase.co wss://qexiyikdmdbdxgusqnee.supabase.co; frame-src https://yandex.ru https://api-maps.yandex.ru; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
-    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://qexiyikdmdbdxgusqnee.supabase.co; media-src 'self' blob: https://qexiyikdmdbdxgusqnee.supabase.co; connect-src 'self' https://qexiyikdmdbdxgusqnee.supabase.co wss://qexiyikdmdbdxgusqnee.supabase.co; frame-src https://yandex.ru https://api-maps.yandex.ru; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <title>PetCare</title>
     <meta name="theme-color" content="#f6f6f2">
@@ -350,7 +350,7 @@
         <noscript>Для работы приложения включите JavaScript.</noscript>
     </div>
     <!-- ГЛАВНАЯ -->
-    <main id="homePage" class="page" style="display: none;">
+    <main id="homePage" aria-label="Главная" class="page" style="display: none;">
 
         <header class="top-header">
             <div class="greeting">
@@ -511,10 +511,10 @@
     </main>
 
     <!-- СТРАНИЦА ПИТОМЦА -->
-    <section class="page" id="petPage">
+    <section class="page" id="petPage" aria-labelledby="petPageTitle">
         <div class="page-header">
-            <button data-pc-click="home">←</button>
-            <h2>Мой питомец</h2>
+            <button type="button" data-pc-click="home" aria-label="На главную">←</button>
+            <h2 id="petPageTitle">Мой питомец</h2>
             <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю питомца"><span data-icon="history"></span>История</button>
         </div>
 
@@ -572,9 +572,9 @@
     </section>
 
     <!-- ФОРМА ПИТОМЦА -->
-    <section class="page" id="petForm">
+    <section class="page" id="petForm" aria-labelledby="petFormTitle">
         <div class="page-header">
-            <button data-pc-click="pet-close">←</button>
+            <button type="button" data-pc-click="pet-close" aria-label="Назад">←</button>
             <h2 id="petFormTitle">Данные питомца</h2>
         </div>
 
@@ -655,10 +655,10 @@
         </div>
     </section>
      <!-- ЗДОРОВЬЕ -->
-    <section class="page" id="healthPage">
+    <section class="page" id="healthPage" aria-labelledby="healthPageTitle">
         <div class="page-header">
-            <button data-pc-click="home">←</button>
-            <h2>Здоровье</h2>
+            <button type="button" data-pc-click="home" aria-label="На главную">←</button>
+            <h2 id="healthPageTitle">Здоровье</h2>
             <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="health" aria-label="Открыть историю записей о здоровье"><span data-icon="history"></span>История</button>
         </div>
 
@@ -804,10 +804,10 @@
     </section>
 
     <!-- ФОРМА ЗДОРОВЬЯ -->
-    <section class="page" id="healthForm">
+    <section class="page" id="healthForm" aria-labelledby="healthFormTitle">
         <div class="page-header">
-            <button data-pc-click="health-close">←</button>
-            <h2>Новая запись</h2>
+            <button type="button" data-pc-click="health-close" aria-label="Назад">←</button>
+            <h2 id="healthFormTitle">Новая запись</h2>
         </div>
 
         <div class="entry-pet">
@@ -861,8 +861,8 @@
         </div>
     </section>
 
-    <section class="page" id="appointmentForm">
-        <div class="page-header"><button type="button" data-pc-click="appointment-close">←</button><h2 id="appointmentFormTitle">Приём у ветеринара</h2></div>
+    <section class="page" id="appointmentForm" aria-labelledby="appointmentFormTitle">
+        <div class="page-header"><button type="button" data-pc-click="appointment-close" aria-label="Назад">←</button><h2 id="appointmentFormTitle">Приём у ветеринара</h2></div>
         <p class="appointment-hint">Укажите данные подтверждённой записи. PetCare сохранит визит и создаст напоминание.</p>
         <label for="appointmentPurpose">Причина визита</label><input id="appointmentPurpose" type="text" maxlength="160" placeholder="Например, плановый осмотр">
         <label for="appointmentClinic">Клиника</label><input id="appointmentClinic" type="text" maxlength="160" placeholder="Название или адрес клиники">
@@ -876,10 +876,10 @@
     </section>
 
     <!-- НАПОМИНАНИЯ -->
-    <section class="page" id="remindersPage">
+    <section class="page" id="remindersPage" aria-labelledby="remindersPageTitle">
         <div class="page-header">
-            <button data-pc-click="home">←</button>
-            <h2>Напоминания</h2>
+            <button type="button" data-pc-click="home" aria-label="На главную">←</button>
+            <h2 id="remindersPageTitle">Напоминания</h2>
             <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="reminder" aria-label="Открыть историю выполненных напоминаний"><span data-icon="history"></span>История</button>
         </div>
 
@@ -936,10 +936,10 @@
     </section>
 
     <!-- ФОРМА НАПОМИНАНИЯ -->
-    <section class="page" id="reminderForm">
+    <section class="page" id="reminderForm" aria-labelledby="reminderFormTitle">
         <div class="page-header">
-            <button data-pc-click="reminder-close">←</button>
-            <h2>Новое напоминание</h2>
+            <button type="button" data-pc-click="reminder-close" aria-label="Назад">←</button>
+            <h2 id="reminderFormTitle">Новое напоминание</h2>
         </div>
 
         <div class="entry-pet">
@@ -996,10 +996,10 @@
     </section>
 
     <!-- ИСТОРИИ -->
-    <section class="page" id="storiesPage">
+    <section class="page" id="storiesPage" aria-labelledby="storiesPageTitle">
         <div class="page-header">
-            <button type="button" data-pc-click="home">←</button>
-            <h2>Воспоминания</h2>
+            <button type="button" data-pc-click="home" aria-label="На главную">←</button>
+            <h2 id="storiesPageTitle">Воспоминания</h2>
             <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей питомца"><span data-icon="history"></span>История</button>
         </div>
 
@@ -1191,10 +1191,10 @@
     </section>
 
     <!-- ПРОФИЛЬ -->
-    <section class="page" id="profilePage">
+    <section class="page" id="profilePage" aria-labelledby="profilePageTitle">
         <div class="page-header">
-            <button data-pc-click="home">←</button>
-            <h2>Профиль</h2>
+            <button type="button" data-pc-click="home" aria-label="На главную">←</button>
+            <h2 id="profilePageTitle">Профиль</h2>
             <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span data-icon="history"></span>История</button>
         </div>
 
@@ -1215,7 +1215,7 @@
 
     </section>
      <!-- ВХОД И РЕГИСТРАЦИЯ -->
-    <section class="page auth-page" id="authPage" style="display: none;">
+    <section class="page auth-page" id="authPage" aria-labelledby="authHeading" style="display: none;">
         <div class="auth-story">
             <div class="auth-brand"><svg class="petcare-mark" aria-hidden="true"><use href="#brandPaw"/></svg>PetCare</div>
             <div class="auth-art">
@@ -1285,11 +1285,11 @@
 
     <!-- НИЖНЕЕ МЕНЮ -->
     <!-- ИИ-АССИСТЕНТ -->
-<section class="page" id="assistantPage" style="display: none;">
+<section class="page" id="assistantPage" aria-labelledby="assistantPageTitle" style="display: none;">
 
     <div class="page-header">
-        <button data-pc-click="home">←</button>
-        <h2>PetCare ассистент</h2>
+        <button type="button" data-pc-click="home" aria-label="На главную">←</button>
+        <h2 id="assistantPageTitle">PetCare ассистент</h2>
     </div>
 
     <div class="assistant-toolbar">
@@ -1493,6 +1493,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=4aa23c916882"></script>
+<script src="app.bundle.js?v=9d4615819491"></script>
 </body>
 </html>
