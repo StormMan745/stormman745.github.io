@@ -105,7 +105,7 @@
             try {
                 const bytes = new TextEncoder().encode('petcare:winter:'+user.id+':'+user.email.trim().toLowerCase());
                 const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
-                matches = Array.from(digest,byte=>byte.toString(16).padStart(2,'0')).join('') === '380575d9c9188bc93bffbe28f4f5acf38d7312048142a7691f054b1eb4fc7305';
+                matches = Array.from(digest,byte=>byte.toString(16).padStart(2,'0')).join('') === '9bb94a1d0a31213c4e8f5e16dae860b3bfb9aeef3d68b90f8c95357d156ef571';
             } catch { /* Missing Web Crypto must never block login. */ }
         }
         if (revision !== accountRevision || (user && activeUserId !== user.id)) return;
