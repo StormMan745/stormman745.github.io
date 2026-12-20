@@ -637,31 +637,49 @@ textarea {
     gap: 7px;
 }
 
-.photo-preview img {
-    display: block;
-    width: 128px;
-    height: 108px;
-    object-fit: contain;
-    border: 1px solid #e1e9e2;
-    border-radius: 14px;
-    background: #fff;
-}
-
 .record-attachments {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(72px, 20vw, 124px)), 1fr));
     gap: 8px;
     margin-top: 10px;
 }
 
-.record-attachment {
+.app .page .attachment-open {
     display: block;
-    width: min(100%, 160px);
-    height: 130px;
-    object-fit: cover;
-    border: 1px solid #e1e9e2;
-    border-radius: 14px;
-    background: #fff;
+    min-width: 0;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid #dfe7e2;
+    border-radius: 13px;
+    background: #f3f6f4;
+    box-shadow: none;
+    cursor: zoom-in;
+}
+
+.attachment-open img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.record-attachments > .attachment-open:only-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: min(100%, 280px);
+}
+
+.record-attachments > .attachment-open:only-child img {
+    aspect-ratio: auto;
+    width: auto;
+    max-width: 100%;
+    max-height: 200px;
+}
+
+.app .page .attachment-open:is(:hover, :focus-visible) {
+    border-color: var(--accent);
 }
 
 .attachment-remove-button {
@@ -3248,7 +3266,6 @@ body { background: radial-gradient(ellipse at 3% 6%, #d9ece1 0, transparent 38re
 .history-access-card p { margin: 0; color: #7b8776; font-size: 13px; line-height: 1.55; }
 .history-access-card .secondary-button { width: 100%; }
 .history-event .record-attachments { margin-top: 12px; }
-.history-event .record-attachment { max-width: min(100%, 160px); }
 
 .welcome { border-radius: 28px; border: 1px solid #d6e7d7; background: radial-gradient(ellipse at 100% 0, rgba(255, 247, 224, .85), transparent 70%), linear-gradient(130deg, #dfefdf, #f0f7e9); box-shadow: 0 8px 0 #dde9d8, 0 20px 30px rgba(41, 83, 46, .07), inset 0 2px 0 #fff; }
 .welcome-copy { max-width: 64%; }

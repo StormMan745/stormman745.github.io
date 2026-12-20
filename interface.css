@@ -2069,7 +2069,6 @@ body .app { overflow-x: clip; }
     display: grid; grid-template-columns: repeat(auto-fill,minmax(104px,1fr)); gap: 10px;
 }
 .app .photo-preview .photo-preview-item { width: auto; min-width: 0; gap: 3px; align-items: stretch; }
-.app .photo-preview .photo-preview-item img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
 .app .photo-preview .attachment-remove-button {
     font-size: 13px; min-height: 40px; padding: 6px; border: 0; color: #9c463c; background: none; box-shadow: none;
 }
@@ -2077,12 +2076,73 @@ body .app { overflow-x: clip; }
     .app :is(#healthForm,#reminderForm) .photo-attachment-field { grid-template-columns: minmax(0,1fr); gap: 9px; }
     .app .photo-attachment-field .field-hint { text-align: center; }
 }
-.app .record-attachments .repair-note { flex-basis: 100%; margin: 0; }
+.app .record-attachments .repair-note { grid-column: 1/-1; margin: 0; }
 .app .record-attachments .repair-photo {
-    align-self: center; max-width: 100%; margin: 0; padding: 10px 12px; font-size: 14px; text-align: center; cursor: pointer;
+    align-self: stretch; min-width: 0; margin: 0; padding: 8px 4px; font-size: 13px; text-align: center; cursor: pointer;
+}
+.app :is(.history-event,.health-record,.reminder):has(.record-attachments) { align-items: start; }
+@media (max-width: 600px) {
+    .record-attachments:has(> .attachment-open:nth-child(4):last-child) {
+        grid-template-columns: repeat(2, minmax(0,1fr));
+    }
+    .app :is(.history-event,.health-record,.reminder):has(.record-attachments) {
+        display: grid; grid-template-columns: auto minmax(0,1fr); gap: 10px;
+    }
+    .app :is(.history-event,.health-record,.reminder):has(.record-attachments) > :is(.entry-actions,.entry-delete-button) {
+        grid-column: 1/-1; justify-self: end; flex-direction: row;
+    }
 }
 .app .history-event .record-attachments + .document-button { margin-top: 12px; }
 .repair-photo:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Use the whole available screen for a photo, with controls outside the image. */
+html:has(#attachmentViewer[open]) { overflow: hidden; }
+#attachmentViewer[open] {
+    position: fixed; inset: 0; margin: auto;
+    display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: 12px;
+    width: min(100%, 1024px); height: 100vh; height: min(100dvh, 960px);
+    max-width: 100%; max-height: 100%; padding: 14px;
+    overflow: hidden; background: #152420; color: white; border: 0; border-radius: 0;
+}
+#attachmentViewer[open]::backdrop { background: #091713dc; }
+@media (min-width: 1024px) and (min-height: 650px) {
+    #attachmentViewer[open] { max-width: calc(100% - 48px); max-height: calc(100% - 48px); border-radius: 22px; }
+}
+#attachmentViewer :is(header,footer) {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+#attachmentViewer h2 { margin: 0; color: inherit; font: 580 17px/1.3 var(--display); }
+#attachmentViewer button {
+    display: grid; place-items: center; margin: 0; min-width: 44px; height: 44px; padding: 0;
+    border: 1px solid #ffffff24; border-radius: 50%; box-shadow: none; background: #ffffff12; color: white;
+}
+#attachmentViewer button:where(:hover,:focus-visible) { background: #ffffff29; }
+#attachmentViewer button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#attachmentViewer .attachment-close { font-size: 26px; font-weight: 400; line-height: 1; }
+#attachmentViewer .attachment-zoom {
+    margin-left: auto; padding: 0 16px; border-radius: 24px; background: #e2f1e7; color: #134939;
+    font-size: 14px; font-weight: 600;
+}
+#attachmentViewer .attachment-zoom:is(:hover,:focus-visible) { background: white; }
+.attachment-stage {
+    display: flex; min-width: 0; overflow: auto; overscroll-behavior: contain;
+    touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none;
+}
+.attachment-stage img { flex: none; margin: auto; max-width: 100%; max-height: 100%; cursor: zoom-in; }
+.attachment-stage.zoomed { touch-action: auto; }
+.attachment-stage.zoomed img { max-width: none; max-height: none; cursor: zoom-out; }
+.attachment-navigation:not([hidden]) {
+    display: flex; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.attachment-navigation span { min-width: 48px; text-align: center; }
+@media (max-width: 759px), (max-height: 560px) {
+    #attachmentViewer[open] {
+        gap: 8px;
+        padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+                 max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    }
+    #attachmentViewer h2 { font-size: 16px; padding-left: 6px; }
+}
 .app .page :is(input,textarea)[aria-invalid=true] { border-color: #b94a36; }
 .app .page .form-commit [aria-busy=true] { opacity: .7; cursor: progress; }
 @media (max-width: 759px) {

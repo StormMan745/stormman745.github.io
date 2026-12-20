@@ -277,6 +277,7 @@ async function loadDataFromDatabase(userId, token) {
 // ==============================
 
 function hideAllPages() {
+    attachmentViewer.close();
     document.querySelectorAll('.story-memory-video').forEach(video => video.pause());
     // Reset before removing the current page: otherwise scroll anchoring keeps
     // the old position when the next page is shorter.
@@ -658,12 +659,119 @@ function getAttachmentPhotos(item) {
     return attachmentSources(item).filter(isAttachmentPhoto);
 }
 
+// Keep the viewer local to one card. Never mix attachments from different entries.
+const attachmentViewer = (() => {
+    const dialog = document.getElementById("attachmentViewer");
+    const stage = dialog.querySelector(".attachment-stage");
+    const image = stage.querySelector("img");
+    const nav = dialog.querySelector(".attachment-navigation");
+    const zoom = dialog.querySelector(".attachment-zoom");
+    let photos = [], position = 0, petId, touch;
+
+    function fit() {
+        image.style.width = "";
+        stage.classList.remove("zoomed");
+        zoom.textContent = "Увеличить";
+        stage.scrollLeft = stage.scrollTop = 0;
+    }
+
+    function toggleZoom(event) {
+        if (stage.classList.contains("zoomed")) return fit();
+        if (!image.naturalWidth) return;
+        const x = event.target === image ? event.offsetX / image.clientWidth : .5;
+        const y = event.target === image ? event.offsetY / image.clientHeight : .5;
+        image.style.width = image.clientWidth * 2 + "px";
+        stage.classList.add("zoomed");
+        zoom.textContent = "Целиком";
+        stage.scrollLeft = image.clientWidth * x - stage.clientWidth / 2;
+        stage.scrollTop = image.clientHeight * y - stage.clientHeight / 2;
+    }
+
+    function show(index) {
+        if (!photos.length) return;
+        fit();
+        position = (index + photos.length) % photos.length;
+        const photo = photos[position];
+        image.alt = photo.alt;
+        image.src = photo.src;
+        nav.hidden = photos.length < 2;
+        nav.querySelector("span").textContent = `${position + 1} из ${photos.length}`;
+    }
+
+    function open(button) {
+        const group = button.closest(".record-attachments, .photo-preview");
+        const items = [...group.querySelectorAll(".attachment-open img")];
+        const start = items.indexOf(button.querySelector("img"));
+        if (start < 0 || dialog.open) return;
+        petId = getActivePetKey();
+        photos = items.map(img => ({src: img.src, alt: img.alt}));
+        const reminder = group.id === "reminderPhotoPreview" || group.dataset.collection === "reminders";
+        dialog.querySelector("h2").textContent = reminder ? "Фото к напоминанию" : "Фото к записи";
+        show(start);
+        dialog.showModal();
+    }
+
+    function clear() {
+        if (dialog.open) return;
+        photos = [];
+        touch = null;
+        image.removeAttribute("src");
+        image.alt = "";
+        fit();
+    }
+    function close() {
+        if (dialog.open) dialog.close();
+        if (photos.length) clear();
+    }
+    dialog.addEventListener("close", clear);
+    window.addEventListener("resize", () => { if (dialog.open && stage.classList.contains("zoomed")) fit(); });
+    dialog.querySelector(".attachment-close").addEventListener("click", close);
+    dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+    zoom.addEventListener("click", toggleZoom);
+    image.addEventListener("click", toggleZoom);
+    nav.querySelector('[data-icon="back"]').addEventListener("click", () => show(position - 1));
+    nav.querySelector('[data-icon="forward"]').addEventListener("click", () => show(position + 1));
+    dialog.addEventListener("keydown", event => {
+        if (photos.length < 2 || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        show(position + (event.key === "ArrowRight" ? 1 : -1));
+    });
+    // Let the browser pan a magnified photo and handle multi-touch zoom.
+    stage.addEventListener("touchstart", event => {
+        touch = event.touches.length === 1 && !stage.classList.contains("zoomed") ? event.touches[0] : null;
+    }, {passive: true});
+    stage.addEventListener("touchcancel", () => { touch = null; });
+    stage.addEventListener("touchend", event => {
+        if (!touch || photos.length < 2) return;
+        const dx = event.changedTouches[0].clientX - touch.clientX;
+        const dy = event.changedTouches[0].clientY - touch.clientY;
+        touch = null;
+        if (Math.abs(dx) > Math.max(45, Math.abs(dy) * 1.5)) show(position + (dx < 0 ? 1 : -1));
+    }, {passive: true});
+    return { open, close, checkPet() { if (dialog.open && petId !== getActivePetKey()) close(); } };
+})();
+
+function attachmentButton(photo, alt) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "attachment-open";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-label", "Открыть " + alt);
+    const image = new Image();
+    image.alt = alt;
+    image.src = photo;
+    button.append(image);
+    button.addEventListener("click", () => attachmentViewer.open(button));
+    return button;
+}
+
 // Older versions shrank the first attachments to one or two pixels. The
 // original can only be supplied again by the person editing the entry.
-function offerPhotoReplacement(image, collection, item, index, original) {
+function offerPhotoReplacement(button, collection, item, index, original) {
     const user = activeUserId, token = activeDataLoadToken, pet = getActivePetKey();
     const current = () => user && user === activeUserId && token === activeDataLoadToken && pet === getActivePetKey();
-    const gallery = image.parentElement;
+    const gallery = button.parentElement;
+    if (!gallery) return;
     if (!gallery.querySelector(".repair-note")) {
         const note = document.createElement("small");
         note.className = "repair-note";
@@ -681,7 +789,7 @@ function offerPhotoReplacement(image, collection, item, index, original) {
     caption.textContent = title;
     input.setAttribute("aria-label", title + ". Снимок повреждён.");
     label.append(input, caption);
-    image.replaceWith(label);
+    button.replaceWith(label);
     input.addEventListener("change", async () => {
         const file = input.files[0];
         input.value = "";
@@ -724,19 +832,19 @@ function appendAttachmentPhotos(container, item, collection) {
 
     const gallery = document.createElement("div");
     gallery.className = "record-attachments";
+    gallery.dataset.collection = collection;
     const type = collection === "reminders" ? "напоминанию" : "записи";
     photos.forEach((photoData, index) => {
         if (!isAttachmentPhoto(photoData)) return;
-        const image = document.createElement("img");
+        const button = attachmentButton(photoData, `фото к ${type} «${item.name}», снимок ${index + 1}`);
+        const image = button.querySelector("img");
         image.className = "record-attachment";
-        const repair = () => offerPhotoReplacement(image, collection, item, index, photoData);
+        const repair = () => offerPhotoReplacement(button, collection, item, index, photoData);
         image.addEventListener("error", repair, { once: true });
         image.addEventListener("load", () => {
             if (Math.max(image.naturalWidth, image.naturalHeight) <= 8) repair();
         }, { once: true });
-        image.src = photoData;
-        image.alt = `Фото к ${type} «${item.name}», фото ${index + 1}`;
-        gallery.appendChild(image);
+        gallery.append(button);
     });
     if (gallery.childElementCount) container.appendChild(gallery);
 }
@@ -749,22 +857,21 @@ function renderAttachmentPreview(containerId, photos, altText, onRemove) {
     if (!Array.isArray(photos)) return;
 
     photos.forEach((photoData, index) => {
-        if (typeof photoData !== "string" || !photoData.startsWith("data:image/")) return;
+        if (!isAttachmentPhoto(photoData)) return;
 
         const item = document.createElement("div");
         item.className = "photo-preview-item";
 
-        const image = document.createElement("img");
-        image.src = photoData;
-        image.alt = `${altText}, фото ${index + 1}`;
+        const open = attachmentButton(photoData, `${altText.toLowerCase()}, снимок ${index + 1}`);
 
         const removeButton = document.createElement("button");
         removeButton.type = "button";
         removeButton.className = "attachment-remove-button";
         removeButton.textContent = "Убрать";
+        removeButton.setAttribute("aria-label", `Убрать фото ${index + 1}`);
         removeButton.addEventListener("click", () => onRemove(index));
 
-        item.append(image, removeButton);
+        item.append(open, removeButton);
         container.appendChild(item);
     });
 }
@@ -840,6 +947,7 @@ function clearReminderPhotos() {
 }
 
 window.addEventListener("petcare:account-reset", () => {
+    attachmentViewer.close();
     clearHealthPhotos();
     clearReminderPhotos();
 });
@@ -1156,6 +1264,7 @@ async function deletePet() {
 // ==============================
 
 function updatePetOnScreen() {
+    attachmentViewer.checkPet();
     const pet = appData.pet || {};
     window.PetCareExperience?.updatePet(pet);
     updateHomeOverview();

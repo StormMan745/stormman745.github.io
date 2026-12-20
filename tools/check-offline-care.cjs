@@ -158,6 +158,35 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       assert.deepEqual(result,sizes);
     };
     const history='#eventHistory',active='#remindersList';
+    const viewer=control('#attachmentViewer'),full='#attachmentViewer img';
+    const closeViewer=async()=>{
+      await viewer.locator('.attachment-close').click();
+      await viewer.waitFor({state:'hidden'});
+      assert.equal(await control(full).getAttribute('src'),null);
+    };
+    const checkGallery=async area=>{
+      const tiles=control(area+' .attachment-open');
+      assert(await tiles.evaluateAll(nodes=>nodes.every(button=>{
+        const img=button.querySelector('img');
+        return getComputedStyle(img).objectFit==='contain' && img.clientWidth>0 &&
+          button.getBoundingClientRect().right<=innerWidth+1;
+      })), 'Attachments should fit the card without cropping');
+      await tiles.nth(1).click();
+      await check(full,[expected[1]]);
+      assert.equal(await viewer.locator('.attachment-navigation span').textContent(),'2 из 3');
+      const width=await control(full).evaluate(el=>el.clientWidth);
+      await viewer.locator('.attachment-zoom').click();
+      assert(await control(full).evaluate((el,w)=>el.clientWidth>w*1.9,width));
+      await viewer.locator('[data-icon="forward"]').click();
+      await check(full,[expected[2]]);
+      assert.equal(await viewer.locator('.zoomed').count(),0);
+      await page.keyboard.press('ArrowRight');
+      await check(full,[expected[0]]);
+      assert(await control(full).evaluate(img=>img.width<=img.parentElement.clientWidth+1 &&
+        img.height<=img.parentElement.clientHeight+1 && Math.abs(img.width/img.height-1.5)<.02));
+      await page.keyboard.press('Escape');
+      await viewer.waitFor({state:'hidden'});
+    };
     const open=section=>page.evaluate(s=>s==='health'?openHealthForm():openReminderForm(),section);
     const show=section=>page.evaluate(s=>s==='health'?openEntryHistory():showReminders(),section);
     for (const [section,id,list,area] of [['health','record','healthRecords',history],['reminder','reminder','reminders',active]]) {
@@ -166,7 +195,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       await input.setInputFiles([photos[0],{name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('bad')}]);
       await control('#'+id+'PhotoInputError').waitFor();
       await check('#'+id+'PhotoPreview img',expected.slice(0,1));
-      await control('#'+id+'PhotoPreview button').click();
+      await control('#'+id+'PhotoPreview .attachment-open').click();
+      await check(full,[expected[0]]);
+      assert(await viewer.locator('.attachment-navigation').isHidden());
+      await closeViewer();
+      await control('#'+id+'PhotoPreview .attachment-remove-button').click();
       await input.setInputFiles(photos.slice(0,2));
       await check('#'+id+'PhotoPreview img',expected.slice(0,2));
       await control('#'+id+'Name').fill('Снимки');
@@ -180,6 +213,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       assert.equal(saved.photos.length,3);
       await show(section);
       await check(area+' .record-attachment', expected);
+      await checkGallery(area);
       // Simulate a damaged old attachment and replace just that slot.
       await page.evaluate(async list=>{
         const c=document.createElement('canvas');c.width=c.height=1;
@@ -194,9 +228,16 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     available=false;await context.setOffline(true);
     await page.reload();await control('#homePage').waitFor();
     await show('health');await check(history+' .record-attachment',expected);
+    await checkGallery(history);
     await show('reminder');await check(active+' .record-attachment',expected);
+    await page.evaluate(()=>{changeReminderMark(appData,appData.reminders[0],getActivePetKey());openEntryHistory({dataset:{historyType:'reminder'}});});
+    await checkGallery(history);
+    await control(history+' .attachment-open').first().click();
+    await page.evaluate(()=>resetActiveAccountData());
+    assert(await viewer.isHidden());
+    assert.equal(await control(full).getAttribute('src'),null);
     assert.deepEqual(errors,[]);
-    console.log('PASS: health and reminder attachment pixels, mixed files, removal, multiple batches, replacement and reload.');
+    console.log('PASS: uncropped previews, zoom, navigation, removal, replacement, completed reminders, reload and account reset.');
     return;
   }
   if(process.argv.includes('--support')){
