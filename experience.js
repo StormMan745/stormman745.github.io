@@ -27,6 +27,10 @@
         hidden: 'M3 3l18 18M10 5q7-1 12 7l-3 4M6 6l-4 6q6 10 15 6M10 10a3 3 0 0 0 4 4',
         cube: 'm12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10',
         forward: 'M4 12h16m-7-7 7 7-7 7',
+        plus: 'M12 4v16M4 12h16',
+        trash: 'M3 6h18M9 6V3h6v3m-10 0 1 13q.2 2 2 2h8q1.8 0 2-2l1-13M10 10v7m4-7v7',
+        vaccine: 'M15 3l6 6m-2-4 2-2m-5 3-4 4m-3-3 8 8m-7-7L4 14v4h4l6-6M4 18l-2 2m4-8 2 2',
+        lab: 'M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8',
         rotate: 'M21 5v6h-6M21 11a9 9 0 1 0-1 6',
         back: 'M20 12H4m7 7-7-7 7-7',
         pencil: 'm4 15 11-11a3.54 3.54 0 0 1 5 5L9 20l-6 1zM14 5l5 5M4 15l5 5',
@@ -106,6 +110,10 @@
         node.style.backgroundPosition = index%cols*100/(cols-1)+'% '+row*100/(rows-1)+'%';
         return node;
     }
+    function petPortrait(pet) {
+        const catalog = catalogFor(pet?.animal);
+        return catalog && portrait(modelFor(pet,catalog),catalog);
+    }
     function setScene(element, pet) {
         if (!element) return;
         const animal = pet?.animal || '🐶';
@@ -168,6 +176,7 @@
 
     function showBackground(container, cover) {
         const custom = cover.scene === 'photo';
+        container.classList.toggle('park-sky', cover.scene === 'auto' && hasPet);
         setSky(container, cover.scene === 'auto' ? (hasPet ? timeOfDay : 'friends') : cover.scene);
         const image = container.querySelector('.cover-photo');
         image.hidden = !custom;
@@ -217,6 +226,7 @@
         for (const option of choices.children) {
             const scene = option.dataset.cover;
             option.setAttribute('aria-pressed', String(scene === draft.scene));
+            if (scene === 'auto') option.classList.toggle('park-sky',hasPet);
             if (scene === 'photo') {
                 option.classList.toggle('has-image', !!draft.photo);
                 showBackground(option, draft.photo ? {...draft, scene} : {scene:'day'});
@@ -931,5 +941,5 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', connectMotion, { once: true });
     else queueMicrotask(connectMotion);
-    window.PetCareExperience = { updatePet, previewPet, updateSummary, hidePasswords, icon, slide, navigate, prepareEntry, entryError };
+    window.PetCareExperience = { updatePet, previewPet, petPortrait, animalName: animal => labels[animal], updateSummary, hidePasswords, icon, slide, navigate, prepareEntry, entryError };
 })();

@@ -1,8 +1,8 @@
-const CACHE_NAME = "petcare-shell-2a3f2e7e8faf0d9b";
+const CACHE_NAME = "petcare-shell-5e20f1d74e69ebc1";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=c41097a855d4",
-    "/app.bundle.css?v=3def2d6aef7e",
+    "/app.bundle.js?v=c03ce8d2917b",
+    "/app.bundle.css?v=f6a184a05948",
     "/memories.bundle.js",
     "/vet.html",
     "/vet.js",
@@ -25,6 +25,7 @@ const SHELL_FILES = [
     "/assets/lora/lora-cyrillic-wght-normal.woff2",
     "/assets/lora/lora-latin-wght-normal.woff2",
     "/assets/petcare-friends.webp",
+    "/assets/park-lake.webp",
     "/assets/routine-icons.svg?v=1",
     "/assets/dog-models.webp?v=2",
     "/assets/cat-models.webp?v=1",

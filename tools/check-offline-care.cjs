@@ -692,6 +692,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await settle();
     assert.equal(await reveals(),0,'Initial viewport should stay still');
     await enter('.home-reminders');
+    const firstPassY = await page.evaluate(()=>window.scrollY);
     const card = page.locator('[data-test-arrival]');
     const motion = await card.evaluate(el => {
       const animation = el.getAnimations().find(a=>a.id==='pc-reveal');
@@ -703,7 +704,8 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.deepEqual(motion,[true,true,'idle'],'Focus immediately cancels the effect');
     await page.evaluate(()=>document.getAnimations().filter(a=>a.id==='pc-reveal').forEach(a=>a.finish()));
     await page.evaluate(()=>scrollTo(0,0)); await settle();
-    await page.evaluate(()=>scrollTo(0,400)); await settle();
+    // Repeat the same distance. A fixed offset can reveal a new card on shorter layouts.
+    await page.evaluate(y=>scrollTo(0,y),firstPassY); await settle();
     assert.equal(await reveals(),0,'Already seen cards should stay visible on a second pass');
     await page.setViewportSize({width:1366,height:850});
     await page.evaluate(()=>document.querySelector('[data-pc-click="nav-shops"]').click());

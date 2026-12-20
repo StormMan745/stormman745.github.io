@@ -612,7 +612,9 @@ function renderPetAvatar(element, pet) {
         return;
     }
 
-    element.textContent = pet?.animal || "🐾";
+    if (element.id === "homePetPhoto") return;
+    const portrait = window.PetCareExperience?.petPortrait?.(pet);
+    element.append(portrait || pet?.animal || "🐾");
 }
 
 
@@ -1159,7 +1161,7 @@ function updatePetOnScreen() {
     updateHomeOverview();
 
     const name = pet.name || (pet.isPlaceholder ? "Добавьте питомца" : "Барни");
-    const breed = pet.breed || (pet.isPlaceholder ? "Создайте карточку, чтобы начать" : "Порода не указана");
+    const breed = pet.breed || (pet.isPlaceholder ? "Начните с имени и фотографии" : window.PetCareExperience?.animalName?.(pet.animal) || "Порода не указана");
     const weight = pet.weight;
 
     const nameElement = document.getElementById("petName");
@@ -1184,6 +1186,8 @@ function updatePetOnScreen() {
     });
 
     renderPetAvatar(photoElement, pet);
+    const photoAction = document.querySelector("#petPage .photo-edit-text");
+    if (photoAction) photoAction.textContent = pet.photoData ? "Изменить фото" : "Выбрать фото";
 
     const homeName = document.getElementById("homePetName");
     const homeBreed = document.getElementById("homePetBreed");
@@ -1195,8 +1199,14 @@ function updatePetOnScreen() {
     }
     if (homeBreed) {
         const age = pet.birthDate && formatPetAge(pet.birthDate).replace(/(\d) /g, "$1\u00a0");
-        const details = [pet.breed, age, weight && weight + "\u00a0кг"];
-        homeBreed.textContent = details.filter(Boolean).join(" · ") || breed;
+        const details = [age, weight && weight + "\u00a0кг"].filter(Boolean);
+        homeBreed.textContent = breed;
+        if (details.length) {
+            const stats = document.createElement("span");
+            stats.classList.toggle("two-stats", details.length === 2);
+            stats.textContent = details.join(" · ");
+            homeBreed.append(stats);
+        }
     }
     renderPetAvatar(homePhoto, pet);
 
@@ -1204,6 +1214,12 @@ function updatePetOnScreen() {
 
     if (healthName) {
         healthName.textContent = name;
+    }
+    const healthAvatar = document.getElementById("healthAvatar");
+    if (healthAvatar) {
+        healthAvatar.hidden = !pet.photoData;
+        if (pet.photoData) renderPetAvatar(healthAvatar, pet);
+        else healthAvatar.replaceChildren();
     }
 
     const healthFields = {
@@ -1543,23 +1559,9 @@ function addHealthRecordToScreen(record) {
     const recordElement = document.createElement("div");
     recordElement.className = "health-record";
 
-    let icon = "❤️";
-
-    if (record.type === "Прививка") {
-        icon = "💉";
-    }
-
-    if (record.type === "Лекарство") {
-        icon = "💊";
-    }
-
-    if (record.type === "Ветеринар") {
-        icon = "🩺";
-    }
-
     const iconElement = document.createElement("div");
     iconElement.className = "record-icon";
-    iconElement.textContent = icon;
+    iconElement.append(PetCareExperience.icon(entryIcon(record.type, "health")));
 
     const info = document.createElement("div");
     info.className = "record-info";
@@ -1678,7 +1680,7 @@ function buildPetEventHistory() {
             title: record.name,
             note: [record.type, record.note, record.nextDate ? `Следующая процедура: ${formatHistoryDate(record.nextDate)}` : ""].filter(Boolean).join(" · "),
             searchText: [record.clinic, record.diagnosis, record.prescription, record.labName, record.labResult, record.treatment].filter(Boolean).join(" "),
-            icon: ({ "Прививка": "💉", "Лекарство": "💊", "Ветеринар": "🩺", "Обработка от паразитов": "🛡️", "Анализы": "🧪" })[record.type] || "❤️"
+            icon: entryIcon(record.type, "health")
         }));
     const weights = (appData.pet?.weightHistory || []).map(entry => ({
         id: `weight-${entry.id}`,
@@ -1689,7 +1691,7 @@ function buildPetEventHistory() {
         date: entry.date || getLocalDateInputValue(),
         title: `Взвешивание · ${entry.value} кг`,
         note: "Изменение веса",
-        icon: "⚖️"
+        icon: "scale"
     }));
     const scopedReminders = appData.reminders.filter(reminder => String(reminder.petId ?? petId) === petId);
     const activities = appData.activityHistory
@@ -1704,14 +1706,14 @@ function buildPetEventHistory() {
             title: event.title,
             note: [event.note, event.markedByName].filter(Boolean).join(" · "),
             reminderId: event.kind === "reminder" ? scopedReminders.find(reminder => String(event.id) === `reminder-${reminder.id}-${event.date}`)?.id : null,
-            icon: event.kind === "task" ? "✓" : "🔔"
+            icon: event.kind === "task" ? "check" : "reminders"
         }));
     const completedReminders = scopedReminders.filter(reminder => reminder.repeat === "once" ? Boolean(reminder.completed) : Boolean(reminder.completedForDate))
         .filter(reminder => !activities.some(event => String(event.reminderId) === String(reminder.id) && event.date === (reminder.completedForDate || reminder.date)))
         .map(reminder => ({
             id: `completed-reminder-${reminder.id}`, entryType: "reminder", entryId: reminder.id, reminderId: reminder.id, petId, kind: "reminder",
             date: reminder.completedForDate || reminder.date || getLocalDateInputValue(), title: `Выполнено: ${reminder.name}`,
-            note: [reminder.type, reminder.time, reminder.markedByName].filter(Boolean).join(" · "), icon: "✓"
+            note: [reminder.type, reminder.time, reminder.markedByName].filter(Boolean).join(" · "), icon: "check"
         }));
     return [...health, ...weights, ...activities, ...completedReminders].sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
@@ -1747,7 +1749,7 @@ function renderEventHistory() {
         card.className = "history-event";
         const icon = document.createElement("span");
         icon.className = "history-event-icon";
-        icon.textContent = event.icon;
+        icon.append(PetCareExperience.icon(event.icon));
         const content = document.createElement("div");
         content.className = "history-event-content";
         const title = document.createElement("strong");
@@ -2247,19 +2249,14 @@ function isReminderCompleted(reminder) {
     return reminder.completedForDate === dueDateKey || (Array.isArray(reminder.completedDates)&&reminder.completedDates.includes(dueDateKey));
 }
 
-function getReminderIcon(reminder) {
-    const icons = {
-        "Кормление": "🍖",
-        "Прогулка": "🚶",
-        "Лекарство": "💊",
-        "Прививка": "💉",
-        "Прививки": "💉",
-        "Ветеринар": "🩺",
-        "Обработка от паразитов и клещей": "🛡️",
-        "Уход": "🛁",
-        "Фото питомца": "📸"
-    };
-    return icons[reminder.type] || "🔔";
+const entryIcons = new Map([
+    ["Кормление","bowl"], ["Прогулка","walk"], ["Лекарство","pill"],
+    ["Прививка","vaccine"], ["Прививки","vaccine"], ["Ветеринар","stethoscope"],
+    ["Обработка от паразитов и клещей","shield"], ["Обработка от паразитов","shield"],
+    ["Уход","comb"], ["Анализы","lab"], ["Фото питомца","camera"]
+]);
+function entryIcon(type, fallback = "reminders") {
+    return entryIcons.get(type) || fallback;
 }
 
 function createReminderCompletionButton(reminder, completed) {
@@ -2291,7 +2288,7 @@ function addHomeReminderToScreen(reminder) {
 
     const icon = document.createElement("div");
     icon.className = "reminder-icon";
-    icon.textContent = getReminderIcon(reminder);
+    icon.append(PetCareExperience.icon(entryIcon(reminder.type)));
 
     const info = document.createElement("div");
     info.className = "record-info home-reminder-info";
@@ -2308,7 +2305,11 @@ function addHomeReminderToScreen(reminder) {
     ].filter(Boolean).join(" · ");
     info.append(title, detail);
 
-    card.append(icon, info, createReminderActions(reminder, false));
+    const actions = createReminderActions(reminder, false);
+    const remove = actions.querySelector(".entry-delete-button");
+    remove.title = "Удалить напоминание";
+    remove.replaceChildren(PetCareExperience.icon("trash"));
+    card.append(icon, info, actions);
     container.appendChild(card);
 }
 
@@ -2407,7 +2408,7 @@ function addReminderToScreen(reminder) {
 
     const iconElement = document.createElement("div");
     iconElement.className = "reminder-icon";
-    iconElement.textContent = getReminderIcon(reminder);
+    iconElement.append(PetCareExperience.icon(entryIcon(reminder.type)));
 
     const info = document.createElement("div");
     info.className = "record-info";
@@ -2509,7 +2510,7 @@ function renderCalendar() {
         if(reminder.endDate&&key>reminder.endDate)return;
         if(Array.isArray(reminder.completedDates)&&reminder.completedDates.includes(key))return;
         if (reminder.completedForDate === key || completedReminderIds.has(`reminder-${reminder.id}-${key}`)) return;
-        addEvent(date, reminder.name, getReminderIcon(reminder), "reminder");
+        addEvent(date, reminder.name, entryIcon(reminder.type), "reminder");
     };
     const monthStart = new Date(year, month, 1);
     const monthEnd = new Date(year, month + 1, 0);
@@ -2590,7 +2591,7 @@ function renderCalendar() {
         const row = document.createElement("div");
         row.className = "calendar-event-row";
         const icon = document.createElement("span");
-        icon.textContent = event.icon;
+        icon.append(PetCareExperience.icon(event.icon));
         const title = document.createElement("span");
         title.textContent = event.title;
         row.append(icon, title);
@@ -3967,17 +3968,8 @@ function setTodayDate() {
         return;
     }
 
-    const today = new Date();
-
-    const options = {
-        day: "numeric",
-        month: "long"
-    };
-
-    dateElement.textContent = today.toLocaleDateString(
-        "ru-RU",
-        options
-    );
+    const date = new Date().toLocaleDateString("ru-RU", {weekday: "long", day: "numeric", month: "long"});
+    dateElement.textContent = date[0].toUpperCase() + date.slice(1);
 }
 // ==============================
 // РЕГИСТРАЦИЯ И ВХОД
@@ -4568,6 +4560,7 @@ function formatAssistantMessage(content) {
 function addAssistantBubble(role, content, scroll = true) {
     const container = document.getElementById("assistantMessages");
     if (!container) return null;
+    container.querySelector(".assistant-welcome")?.remove();
 
     const bubble = document.createElement("div");
     bubble.className = `assistant-message ${role === "user" ? "user-message" : "bot-message"}`;
@@ -4588,6 +4581,34 @@ function addAssistantBubble(role, content, scroll = true) {
     return bubble;
 }
 
+function showAssistantWelcome(container) {
+    const welcome = document.createElement("div");
+    welcome.className = "assistant-welcome";
+    const portrait = document.createElement("div");
+    portrait.className = "assistant-portrait";
+    renderPetAvatar(portrait, appData.pet);
+    portrait.append(PetCareExperience.icon("assistant"));
+    const heading = document.createElement("h3");
+    heading.textContent = "Чем помочь?";
+    welcome.append(portrait, heading);
+    const input = document.getElementById("assistantQuestion");
+    for (const [icon, question] of [
+        ["calendar", "Что в планах на сегодня?"],
+        ["scale", "Как менялся вес питомца?"],
+        ["stethoscope", "Что взять на приём к врачу?"]
+    ]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.append(PetCareExperience.icon(icon), question, PetCareExperience.icon("forward"));
+        button.addEventListener("click", () => {
+            if (!input.value) input.value = question;
+            input.focus();
+        });
+        welcome.append(button);
+    }
+    container.append(welcome);
+}
+
 function renderAssistantConversation() {
     const container = document.getElementById("assistantMessages");
     if (!container) return;
@@ -4597,12 +4618,6 @@ function renderAssistantConversation() {
         ? appData.assistantConversation
         : [];
 
-    if (messages.length === 0) {
-        addAssistantBubble("assistant", `Привет! 🐾 Я ${ASSISTANT_DISPLAY_NAME}. Спроси меня о кормлении, уходе, прогулках или здоровье питомца.`, false);
-        scrollAssistantToBottom(true);
-        return;
-    }
-
     messages.forEach(message => {
         if (message && (!message.petId || String(message.petId) === getActivePetKey()) && ["user", "assistant"].includes(message.role) && typeof message.content === "string") {
             const bubble = addAssistantBubble(message.role, message.content, false);
@@ -4611,6 +4626,10 @@ function renderAssistantConversation() {
     });
     if (activeAssistantRequest?.phase === "waiting" && activeAssistantRequest.petId === getActivePetKey()) {
         activeAssistantRequest.typingBubble = addAssistantBubble("assistant", activeAssistantRequest.typingText, false);
+    }
+    if (!container.childElementCount) {
+        showAssistantWelcome(container);
+        return;
     }
     scrollAssistantToBottom(true);
 }

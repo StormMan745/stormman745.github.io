@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261217"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=3def2d6aef7e">
+    <link rel="stylesheet" href="app.bundle.css?v=f6a184a05948">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -364,6 +364,7 @@
                         <path d="M26 3A19 19 0 1 0 43 29Q15 33 26 3"/><use href="#twinkle" x="37" y="13"/>
                     </g>
                 </svg>
+                <span id="todayDate"></span>
             </div>
             <div class="header-actions">
                 <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span data-icon="history"></span>История</button>
@@ -425,8 +426,8 @@
                     </g>
                 </svg>
             </div>
+            <button type="button" id="coverOpen" aria-label="Изменить заставку" title="Изменить заставку" aria-haspopup="dialog" aria-controls="coverDialog"><span data-icon="photos"></span>Заставка</button>
             <div class="welcome-copy">
-                <button type="button" id="coverOpen" aria-haspopup="dialog" aria-controls="coverDialog"><span data-icon="palette"></span>Заставка</button>
                 <div class="pet-photo" id="homePetPhoto" hidden></div>
                 <div class="pet-identity">
                     <span class="welcome-tag" id="welcomeTitle">Мой питомец</span>
@@ -454,11 +455,11 @@
         <section class="today" aria-labelledby="todayTitle">
             <div class="section-heading">
                 <h2 id="todayTitle">Дела на сегодня</h2>
-                <span id="todayDate"></span>
+                <span id="routineProgressLabel" role="status"></span>
             </div>
-            <div class="routine-progress"><span id="routineProgressLabel" role="status"></span><progress id="routineProgress" max="3" value="0" aria-label="Выполнение ежедневных задач"></progress></div>
+            <div class="routine-progress"><progress id="routineProgress" max="3" value="0" aria-label="Выполнение ежедневных задач"></progress></div>
             <div id="dailyTaskList"></div>
-            <div class="routine-footer"><button type="button" class="routine-add" data-routine="add">＋ Добавить дело</button></div>
+            <div class="routine-footer"><button type="button" class="routine-add" data-routine="add"><span data-icon="plus"></span>Добавить дело</button></div>
             <p id="routineStatus" class="routine-status" role="status"></p>
             <div id="routinePushSettings" class="routine-push-settings">
                 <label class="routine-push-switch" for="routinePushEnabled"><input id="routinePushEnabled" type="checkbox"><span>Заранее напоминать о делах</span></label>
@@ -494,7 +495,7 @@
                         <path d="M63 58H53" stroke="#fff1cd" stroke-width="12" stroke-linecap="round"/>
                     </svg>
                     <p>Напоминаний пока нет</p>
-                    <button type="button" class="home-reminders-add" data-pc-click="reminder-add">+ Добавить напоминание</button>
+                    <button type="button" class="home-reminders-add" data-pc-click="reminder-add">Добавить напоминание</button>
                 </div>
             </template>
         </section>
@@ -534,7 +535,7 @@
             <div class="pet-big-photo" id="petPhoto">🐶</div>
             <h2 id="petName">Барни</h2>
             <p id="petBreed">Золотистый ретривер</p>
-            <button type="button" class="pet-photo-edit" data-pc-click="pet-edit" aria-label="Выбрать или изменить фото питомца"><span data-icon="camera"></span><span class="photo-edit-text">Выбрать / изменить фото</span></button>
+            <button type="button" class="pet-photo-edit" data-pc-click="pet-edit" aria-label="Выбрать или изменить фото питомца"><span data-icon="camera"></span><span class="photo-edit-text">Выбрать фото</span></button>
         </div>
 
         <div class="pet-data">
@@ -562,8 +563,8 @@
             <button class="primary-button" data-pc-click="pet-edit">
                 Изменить данные
             </button>
-            <button type="button" class="secondary-button" data-pc-click="guides-open">Инструкции для владельца ↗</button>
-            <button type="button" class="secondary-button" data-pc-click="documents-open">Документы питомца</button>
+            <button type="button" class="secondary-button" data-pc-click="guides-open"><span data-icon="book"></span>Инструкции для владельца</button>
+            <button type="button" class="secondary-button" data-pc-click="documents-open"><span data-icon="folder"></span>Документы питомца</button>
             <button class="danger-button" type="button" data-pc-click="pet-delete">
                 Удалить питомца
             </button>
@@ -662,7 +663,7 @@
         </div>
 
         <div class="health-header">
-            
+            <div id="healthAvatar" hidden></div>
             <svg class="health-icon stat-illustration" aria-hidden="true" viewBox="0 0 72 64"><use href="#artPulse"/></svg>
             <div>
                 <h2 id="healthPetName">Барни</h2>
@@ -679,7 +680,7 @@
             <select id="healthPetSwitcher" class="pet-switcher-select" data-pc-change="pet-switch" aria-label="Выбрать питомца для здоровья"></select>
         </div>
 
-        <button class="primary-button" data-pc-click="health-add">＋ Добавить запись</button>
+        <button class="primary-button" data-pc-click="health-add"><span data-icon="plus"></span>Добавить запись</button>
         <div class="phone-tools" role="group" aria-label="Быстрые действия со здоровьем">
             <button type="button" data-phone-open="documents"><span data-icon="folder"></span>Документы</button>
             <button type="button" data-phone-jump="weightSection"><span data-icon="scale"></span>Вес</button>
@@ -815,12 +816,12 @@
         </div>
         <label for="recordType">Тип записи</label>
         <select id="recordType">
-            <option value="Прививка">Прививка 💉</option>
-            <option value="Лекарство">Лекарство 💊</option>
-            <option value="Ветеринар">Ветеринар 🩺</option>
-            <option value="Обработка от паразитов">Обработка от паразитов 🛡️</option>
-            <option value="Анализы">Результаты анализов 🧪</option>
-            <option value="Уход">Уход 🛁</option>
+            <option value="Прививка">Прививка</option>
+            <option value="Лекарство">Лекарство</option>
+            <option value="Ветеринар">Ветеринар</option>
+            <option value="Обработка от паразитов">Обработка от паразитов</option>
+            <option value="Анализы">Результаты анализов</option>
+            <option value="Уход">Уход</option>
         </select>
 
         <label for="recordName">Название</label>
@@ -829,7 +830,7 @@
         <label for="recordDate">Дата</label>
         <input type="date" id="recordDate" aria-required="true">
 
-        <label for="recordNextDate">Дата следующего визита или процедуры (необязательно)</label>
+        <label for="recordNextDate">Следующий визит или процедура <span class="optional-field">Необязательно</span></label>
         <input type="date" id="recordNextDate">
 
         <div id="recordVisitFields" class="record-detail-fields" hidden>
@@ -850,9 +851,9 @@
 
         <div class="photo-attachment-field">
             <input class="photo-file-input" type="file" id="recordPhotoInput" accept="image/*" multiple>
-            <label class="photo-upload-button" for="recordPhotoInput">📷 Добавить фото</label>
+            <label class="photo-upload-button" for="recordPhotoInput"><span data-icon="camera"></span>Добавить фото</label>
             <div class="photo-preview" id="recordPhotoPreview"></div>
-            <small class="field-hint">Можно выбрать несколько фото до 10 МБ каждое. Они уменьшатся и сохранятся вместе с записью.</small>
+            <small class="field-hint">Можно выбрать несколько снимков до 10 МБ каждый. Сохраним их в сжатом виде.</small>
         </div>
 
         <div class="form-commit">
@@ -887,7 +888,7 @@
             <select id="reminderPetSwitcher" class="pet-switcher-select" data-pc-change="pet-switch" aria-label="Выбрать питомца для напоминаний"></select>
         </div>
 
-        <button class="primary-button" data-pc-click="reminder-add">＋ Добавить напоминание</button>
+        <button class="primary-button" data-pc-click="reminder-add"><span data-icon="plus"></span>Добавить напоминание</button>
         <div class="phone-tools" role="group" aria-label="Быстрые действия с напоминаниями">
             <button type="button" data-phone-jump="calendarSection"><span data-icon="calendar"></span>Календарь</button>
             <button type="button" data-care="medications"><span data-icon="pill"></span>Лекарства</button>
@@ -984,9 +985,9 @@
 
         <div class="photo-attachment-field">
             <input class="photo-file-input" type="file" id="reminderPhotoInput" accept="image/*" multiple>
-            <label class="photo-upload-button" for="reminderPhotoInput">📷 Добавить фото</label>
+            <label class="photo-upload-button" for="reminderPhotoInput"><span data-icon="camera"></span>Добавить фото</label>
             <div class="photo-preview" id="reminderPhotoPreview"></div>
-            <small class="field-hint">Можно выбрать несколько фото до 10 МБ каждое. Они уменьшатся и сохранятся вместе с напоминанием.</small>
+            <small class="field-hint">Можно выбрать несколько снимков до 10 МБ каждый. Сохраним их в сжатом виде.</small>
         </div>
 
         <div class="form-commit">
@@ -1474,6 +1475,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=c41097a855d4"></script>
+<script src="app.bundle.js?v=c03ce8d2917b"></script>
 </body>
 </html>
