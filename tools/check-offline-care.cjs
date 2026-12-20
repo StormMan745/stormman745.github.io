@@ -402,14 +402,17 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await buttons.first().scrollIntoViewIfNeeded();
     holdSync=true;
     const feedback=await buttons.evaluateAll(([feeding,first,second])=>{
-      const active=button=>button.isConnected&&button.disabled&&button.getAttribute('aria-pressed')==='true'&&
-        button.getAnimations().some(a=>a.animationName==='pc-marked'&&a.effect.getTiming().delay===0);
+      const active=button=>{
+        const pulse=button.getAnimations().find(a=>a.animationName==='pc-marked')?.effect.getTiming();
+        return button.isConnected&&button.disabled&&button.getAttribute('aria-pressed')==='true'&&
+          pulse?.delay===0&&pulse.duration>=350&&pulse.duration<=600;
+      };
       feeding.click();
       const immediate=active(feeding);
       first.click(); second.click(); second.click();
       return [immediate,active(feeding),active(first),active(second),document.getElementById('routineProgress').value];
     });
-    assert.deepEqual(feedback,[true,true,true,true,3],'All three pulses start on click and survive adjacent taps');
+    assert.deepEqual(feedback,[true,true,true,true,3],'Each pulse starts immediately, lasts 350–600 ms and survives adjacent taps');
     await page.waitForFunction(()=>pulses.length===3&&!document.querySelector('.just-marked'));
     assert(releaseSync,'Server response should still be pending');
     assert(await buttons.first().isDisabled());

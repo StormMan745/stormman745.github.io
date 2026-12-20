@@ -2862,8 +2862,8 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 @keyframes pc-sheet { from { transform: translateY(60%); opacity: .24; } }
 @keyframes pc-print { from { transform: translateY(8px) rotate(-5deg); opacity: .35; } }
 @keyframes pc-marked {
-    0% { transform: scale(.85); box-shadow: 0 0 0 0 #24655444; }
-    35% { transform: scale(1.09); }
+    0% { transform: scale(.9); box-shadow: 0 0 0 0 #24655444; }
+    42% { transform: scale(1.07); }
     100% { transform: scale(1); box-shadow: 0 0 0 10px #24655400; }
 }
 @keyframes pc-form { from { opacity: .15; translate: var(--form-offset) 0; } to { opacity: 1; translate: 0 0; } }
@@ -2933,9 +2933,9 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
         animation-play-state: paused;
     }
     body dialog[open]::backdrop { animation: pc-appear .19s ease; }
-    #routineProgress::-webkit-progress-value { transition: width .18s var(--ease-slide); }
+    #routineProgress::-webkit-progress-value { transition: width .36s ease; }
     #homePage .task .task-complete:enabled:active { transform: scale(.9); }
-    #homePage .task-complete.just-marked { animation: pc-marked .24s ease-out; }
+    #homePage .task-complete.just-marked { animation: pc-marked .44s ease-in-out; }
     #homePage .task-complete.just-marked::after {
         content: "";
         position: absolute;
@@ -2944,7 +2944,7 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
         border-radius: 50%;
         opacity: 0;
         pointer-events: none;
-        animation: pc-spark .22s ease-out;
+        animation: pc-spark .4s ease-out;
     }
     .app .page .assistant-privacy summary::after { transition: transform .25s var(--ease-slide); }
 }
