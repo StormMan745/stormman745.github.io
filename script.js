@@ -250,17 +250,18 @@ function normalizeAppData() {
 // СОХРАНЕНИЕ ДАННЫХ
 // ==============================
 
-async function saveData() {
+async function saveData(options = {}) {
     if (!activeUserId) return false;
-    updateHomeOverview();
+    if (!options.routineMark) updateHomeOverview();
     const userId=activeUserId;
-    const snapshot=JSON.parse(JSON.stringify(appData));
-    notifyAssistantLocalChange(snapshot,userId);
+    // PetCareSync captures the profile before its first await. Keep just the
+    // assistant's key here instead of cloning all photos and records twice.
+    const savedKey=notifyAssistantLocalChange(appData,userId);
     profilePendingWrites.set(userId,(profilePendingWrites.get(userId)||0)+1);
     try {
-        const synced=await PetCareSync.save(snapshot,userId);
-        if(activeUserId===userId && assistantLive.userId===userId){
-            const savedKey=getAssistantLocalProfileKey(snapshot,assistantLive.petId);
+        const synced=await PetCareSync.save(appData,userId,options);
+        if(activeUserId!==userId)return false;
+        if(savedKey && assistantLive.userId===userId && assistantLive.localKey===savedKey){
             const changed=synced&&savedKey!==assistantLive.cloudKey;
             if(synced)assistantLive.cloudKey=savedKey;
             assistantLive.localDirty=!synced;assistantLive.phase=synced?'ready':'error';updateAssistantProfileStatus();
@@ -4576,6 +4577,7 @@ function notifyAssistantLocalChange(snapshot, userId) {
         assistantLive.answerContext = null;
         updateAssistantProfileStatus();
     }
+    return key;
 }
 
 async function requestAssistantEndpoint(body, signal) {

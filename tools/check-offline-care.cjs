@@ -413,17 +413,30 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       return [immediate,active(feeding),active(first),active(second),document.getElementById('routineProgress').value];
     });
     assert.deepEqual(feedback,[true,true,true,true,3],'Each pulse starts immediately, lasts 350–600 ms and survives adjacent taps');
+    const locallyReady=()=>page.waitForFunction(()=>!document.querySelector('#dailyTaskList .task-complete:disabled'),null,{timeout:3500});
+    const stored=()=>page.evaluate(async()=>{
+      const state=await PetCareSync.get('profiles',activeUserId);
+      return [state.pending,state.data.completedTasks.length,state.data.activityHistory.filter(row=>row.kind==='task').length];
+    });
+    await locallyReady();
+    assert.deepEqual(await stored(),[true,3,3],'All three marks must be durable before the controls unlock');
     await page.waitForFunction(()=>pulses.length===3&&!document.querySelector('.just-marked'));
     assert(releaseSync,'Server response should still be pending');
-    assert(await buttons.first().isDisabled());
+    assert.equal(profiles.get(uid).data.completedTasks.length,0);
+    assert.equal(await page.evaluate(()=>PetCareSync.state.phase),'pending');
+    // Undo an individual mark while the older snapshot is still in flight.
+    await buttons.nth(1).click();
+    await locallyReady();
+    assert.deepEqual(await stored(),[true,2,2]);
+    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
     releaseSync();releaseSync=null;
-    await page.waitForFunction(()=>!document.querySelector('#dailyTaskList .task-complete:disabled'));
-    assert.equal(profiles.get(uid).data.completedTasks.length,3);
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    assert.deepEqual(await stored(),[false,2,2]);
+    assert.deepEqual(profiles.get(uid).data.completedTasks.map(row=>row.id).sort(),['feeding','walk::check:2']);
+    assert.equal(profiles.get(uid).data.activityHistory.filter(row=>row.kind==='task').length,2);
+    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
     assert.equal(await page.evaluate(()=>pulses.length),3,'No replay when sync completes');
     await page.emulateMedia({reducedMotion:'reduce'});
-    await buttons.nth(1).click();
-    await page.waitForFunction(()=>!document.querySelector('#dailyTaskList .task-complete:disabled'));
-    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
     await page.evaluate(()=>{
       const save=PetCareSync.save;
       PetCareSync.save=async()=>{PetCareSync.save=save;throw Error('test_storage_failure')};
@@ -433,7 +446,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
     assert.deepEqual(await page.evaluate(()=>[pulses.length,appData.completedTasks.length,document.getElementById('routineProgress').value]),[3,2,2]);
     assert.deepEqual(errors,[]);
-    console.log('PASS: immediate daily marks, delayed sync, concurrent taps, no replay, reduced motion and failure rollback.');
+    console.log('PASS: immediate feedback, unlock after local commit, undo before network acknowledgement, concurrent taps, no replay, reduced motion and rollback.');
     return;
   }
   if(process.argv.includes('--phone')){

@@ -12,7 +12,9 @@ module.exports=async({page,context,profiles,uid,base,setAvailable})=>{
  await page.locator('#routineSave').click();await page.waitForFunction(()=>!document.getElementById('routineDialog').open);
  assert.equal(saved().dailyRoutine.find(t=>t.id==='walk').pushEnabled,false);
  await page.locator('[data-routine="toggle"][data-task-id="walk"][data-step="2"]').click();
- await page.waitForFunction(()=>!document.querySelector('[data-task-id="walk"][data-step="2"]').disabled);
+ // A tap unlocks after local storage. Wait for the server before comparing cloud snapshots.
+ await page.waitForFunction(()=>!document.querySelector('[data-task-id="walk"][data-step="2"]').disabled && PetCareSync.state.phase==='saved');
+ assert.deepEqual(profiles.get(uid).data.completedTasks.map(row=>row.id),['walk::check:2']);
  const marks=JSON.stringify(profiles.get(uid).data.completedTasks);
  await page.evaluate(async()=>{appData.pets.push({id:'pet-two',name:'Кошка',animal:'🐱'});await saveData();switchPet('pet-two')});
  assert.equal(await master().isChecked(),false);await page.evaluate(()=>switchPet('pet-one'));assert.equal(await master().isChecked(),true);

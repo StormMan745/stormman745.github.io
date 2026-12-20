@@ -327,7 +327,23 @@
         const priorEvents = appData.activityHistory.filter(row => row.petId === petId && row.date === date && [historyId, `task-${completionId}-${date}`].includes(row.id));
         setMark(appData, petId, date, task, step, !previous);
         render(false, previous ? undefined : completionId);
-        try { await saveData(); }
+        // Lock only this occurrence until its local transaction finishes. An older
+        // network response must not unlock a newer edit or move focus to another pet.
+        const release = () => {
+            if (pendingTasks.get(pending) !== token) return;
+            pendingTasks.delete(pending);
+            if (activeUserId !== uid) return;
+            render();
+            renderEventHistory();
+            if ($('remindersPage')?.style.display === 'block') renderCalendar();
+            if (markedFocus?.token !== token) return;
+            markedFocus = null;
+            if (document.activeElement !== document.body || petId !== getActivePetKey() || date !== getLocalDateInputValue()) return;
+            const button = element?.isConnected ? element : [...$('dailyTaskList').querySelectorAll('[data-routine="toggle"]')]
+                .find(button => button.dataset.taskId === id && Number(button.dataset.step) === step);
+            if (button?.offsetParent) button.focus({ preventScroll: true });
+        };
+        try { await saveData({routineMark:true, onStored:release}); }
         catch {
             if (activeUserId === uid && pendingTasks.get(pending) === token) {
                 appData.completedTasks = appData.completedTasks.filter(row => !match(row));
@@ -336,17 +352,7 @@
                 for (const event of priorEvents) if (!appData.activityHistory.some(row => row.id === event.id && row.petId === petId)) appData.activityHistory.push(event);
                 $('routineStatus').textContent = 'Отметка не сохранена. Освободите место на устройстве и повторите попытку.';
             }
-        } finally {
-            if (pendingTasks.get(pending) === token) pendingTasks.delete(pending);
-            if (activeUserId === uid) {
-                render(); renderEventHistory(); renderCalendar();
-                if (markedFocus?.token === token && petId === getActivePetKey() && date === getLocalDateInputValue()) {
-                    markedFocus = null;
-                    const button = [...$('dailyTaskList').querySelectorAll('[data-routine="toggle"]')].find(button => button.dataset.taskId === id && Number(button.dataset.step) === step);
-                    if (document.activeElement === document.body && button?.offsetParent) button.focus({ preventScroll: true });
-                }
-            }
-        }
+        } finally { release(); }
     }
     $('dailyTaskList').addEventListener('animationend', event => {
         if (event.animationName === 'pc-marked') event.target.classList.remove('just-marked');

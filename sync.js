@@ -3,6 +3,7 @@
     const DB = 'petcare-offline-v1';
     let database;
     const queues = new Map(), flushing = new Map(), epochs = new Map(), timers = new Map(),seen=new Map();
+    const locallyRendered = new WeakSet();
     let retryDelay = 1000;
     let displayed = { phase: 'loading', pending: 0 };
     let realtime=null, accountGeneration=0;
@@ -195,22 +196,23 @@
         seen.set(uid,canonical(state.data));
         return clone(state.data);
     }
-    async function save(data,uid) {
+    async function save(data,uid,{onStored,routineMark}={}) {
         if(!uid || uid!==activeUserId)return false;
         const generation=accountGeneration, epoch=(epochs.get(uid)||0)+1;
         epochs.set(uid,epoch);
         const previous=seen.get(uid),snapshot=canonical(data);seen.set(uid,snapshot);
+        if(routineMark)locallyRendered.add(snapshot);
         try {
             await serial(uid,()=>mutate('profiles',uid,current=>{
                 const old=current||{userId:uid,base:null,revision:null};
-                const conflicts=[];const merged=previous&&old.data?canonical(merge(previous,snapshot,old.data,'',conflicts)):snapshot;
+                const conflicts=[];
+                // Only a concurrent local edit requires a three-way merge.
+                const merged=previous && old.data && !same(previous,old.data)
+                    ? canonical(merge(previous,snapshot,old.data,'',conflicts)) : snapshot;
                 const conflict=conflicts.length?{remote:old.data,base:old.base,revision:old.revision,peer:true,paths:conflicts}:old.conflict;
                 return {...old,data:merged,conflict,pending:true,savedAt:Date.now()};
             }));
             if(generation!==accountGeneration || uid!==activeUserId)return false;
-            signalSave(uid);
-            status(navigator.onLine?'pending':'offline',1);
-            window.PetCareNative?.syncReminders();
         } catch(error){
             if(generation===accountGeneration && uid===activeUserId){
                 if(epochs.get(uid)===epoch)seen.set(uid,previous);
@@ -218,8 +220,14 @@
             }
             throw error;
         }
-        if(!navigator.onLine)return false;
-        const synced=await flush(uid);
+        // The transaction has committed. Its cloud acknowledgement is a separate step.
+        signalSave(uid);
+        status(navigator.onLine?'pending':'offline',1);
+        const sending=navigator.onLine && flush(uid);
+        onStored?.();
+        window.PetCareNative?.syncReminders();
+        if(!sending)return false;
+        const synced=await sending;
         const latest=await get('profiles',uid);
         if(latest?.pending){if(!latest.conflict)schedule(uid);return false;}
         return synced;
@@ -251,14 +259,19 @@
                     }
                 }
                 // Normal writes use the server's revision check. A collision includes the newer profile.
-                const cloud=collision || (state.pending && state.base!=null && state.revision!=null
+                const directWrite=state.pending && !collision && state.base!=null && state.revision!=null;
+                const cloud=collision || (directWrite
                     ? {data:state.base,revision:state.revision} : await remote(uid));
                 collision=null;
                 if(!current())return false;
-                const base=state.base===null?{}:canonical(state.base),local=canonical(state.data),server=canonical(cloud.data);
+                const local=canonical(state.data),server=directWrite?state.base:canonical(cloud.data);
                 let conflicts=[];
-                let merged=state.pending?canonical(merge(base,local,server,'',conflicts)):server;
-                if(state.pending && state.base===null && Object.keys(server).length && !same(local,server))conflicts=['migration'];
+                let merged=local;
+                if(state.pending && !directWrite) {
+                    const base=state.base===null?{}:canonical(state.base);
+                    merged=canonical(merge(base,local,server,'',conflicts));
+                    if(state.base===null && Object.keys(server).length && !same(local,server))conflicts=['migration'];
+                }
                 if(conflicts.length) {
                     const recorded=await serial(uid,()=>mutate('profiles',uid,latest=>{
                         if(!current() || !latest || latest.revision!==state.revision || !same(latest.data,state.data))return;
@@ -289,8 +302,12 @@
                 }));
                 if(!current())return false;
                 if(!ack || ack.pending || (epochs.get(uid)||0)!==epoch)continue;
+                // Only checklist clicks already render their entire change locally.
+                // Other saves (notably attachment repairs) still need a full refresh.
+                const last=seen.get(uid);
+                const refresh=!locallyRendered.has(last) || !same(last,accepted);
                 seen.set(uid,accepted);
-                window.dispatchEvent(new CustomEvent('petcare:snapshot',{detail:{userId:uid,data:clone(accepted)}}));
+                if(refresh)window.dispatchEvent(new CustomEvent('petcare:snapshot',{detail:{userId:uid,data:clone(accepted)}}));
                 retryDelay=1000;status('saved');window.dispatchEvent(new Event('petcare:flush-files'));return true;
             }
             throw new Error('sync_busy');
