@@ -41,6 +41,11 @@ const context=()=>{const system=captured.at(-1).messages[0].content;return JSON.
 (async()=>{
   const response=await handler(request({userId:other,pet:{name:'FORGED_CLIENT_PROFILE'}}));assert.equal(response.status,200);const result=await response.json();
   const data=context(),encoded=JSON.stringify(data);
+  const instructions=captured.at(-1).messages[0].content;
+  assert.match(instructions,/обычным текстом без Markdown/);
+  assert.match(instructions,/только итог с единицами измерения/);
+  assert.match(instructions,/Не показывай формулы/);
+  assert.match(instructions,/Не ставь диагнозы, не назначай лекарства/);
   for(const marker of ['PRIVATE_OTHER_PET','PRIVATE_DIARY','PRIVATE_OTHER_ACCOUNT','PRIVATE_DOCUMENT_PET','PRIVATE_DELETED','PRIVATE_STORAGE_PATH','PRIVATE_PASSWORD','PRIVATE_CHAT_NOT_REQUESTED','FORGED_CLIENT_PROFILE'])assert(!encoded.includes(marker),'Excluded '+marker);
   for(const kind of ['Медицинская запись','Курс лекарства по назначению врача','Отметка приёма лекарства','Взвешивание','Напоминание','История ухода','Ежедневное дело','Выполненная задача','Дневник самочувствия','Расход','Запас корма','Медицинский документ','Фотоподборка'])assert(data.records.some(row=>row.kind===kind),'Included '+kind);
   assert.equal(result.profileContext.availableEntries,data.records.length);assert.equal(result.profileContext.partial,false);

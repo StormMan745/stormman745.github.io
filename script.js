@@ -4714,11 +4714,44 @@ function scrollAssistantToBottom(instant = false) {
     container.scrollTop = container.scrollHeight;
 }
 
+// Show the supplied result of a standalone calculation. Never evaluate model text
+// or remove numbers from ordinary sentences, dates, ranges or prescriptions.
+function assistantResultLine(line) {
+    const equation = line.match(/^(?:([^:\d=≈]+):\s*)?(.+)\s*([=≈])\s*([+-]?\d.*)$/u);
+    if (!equation) return line;
+    const [, label = "", expression, sign, result] = equation;
+    const numbers = expression.replace(/(?:ккал|кг|г|мл|л|раза?|дней|день|сутки|в день|в сутки|руб\.?|₽)(?!\p{L})/giu, "");
+    if (!/^[\d.,\s()^%+×÷*/−=-]+$/u.test(numbers) ||
+        !/\d[\d.,%()\s]*[+×÷*/^−-]\s*\(?\d/u.test(numbers)) return line;
+    const prefix = label && !/^(?:расч[её]т|формула|вычисление)$/iu.test(label) ? label + ": " : "";
+    return prefix + (sign === "≈" ? "около " : "") + result;
+}
+
 function formatAssistantMessage(content) {
-    return content
-        .replace(/^[ \t]{0,3}#{1,6}[ \t]+([^\r\n]*?)(?:[ \t]+#+)?[ \t]*(?=\r?$)/gm, "$1")
-        .replace(/^([ \t]*)\*[ \t]+/gm, "$1- ")
-        .replace(/\*/g, "");
+    return content.replace(/\r\n?/g, "\n")
+        .replace(/\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)*/gu, "")
+        .replace(/\\(?:times|cdot)(?![a-z])/gi, "×").replace(/\\div(?![a-z])/gi, "÷").replace(/\\approx(?![a-z])/gi, "≈")
+        .replace(/\\[,;!]/g, " ").replace(/\^\{([\d.,+-]+)\}/g, "^$1")
+        .replace(/\\(?:text|mathrm)\{([^{}\n]*)\}/g, "$1")
+        .replace(/\\frac\{([^{}\n]+)\}\{([^{}\n]+)\}/g, "($1) / ($2)")
+        .replace(/\\[\[\]()]|\$\$/g, "").replace(/\$([^$\n]+)\$/g, "$1")
+        .split("\n").map(raw => {
+            let line = raw.trim();
+            if (/^(?:[-*_]{3,}|[| :\t-]*\|[| :\t-]*|~{3,}.*|\x60{3,}.*)$/.test(line)) return "";
+            line = line.replace(/^#{1,6}\s+|\s+#+$/g, "")
+                .replace(/^(?:[-+*•▪–]|>(?!\s*\d))\s+/, "")
+                .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1 ($2)")
+                .replace(/(\d)\*\*(?=\d)/g, "$1^")
+                .replace(/([*_~])\1{1,}|\x60/g, "")
+                .replace(/(^|[\s(])([*_])([^\s*_][^*_]*?)\2(?=$|[\s.,!?;:)])/g, "$1$3")
+                .replace(/(\d)\s*\*\s*(?=\d)/g, "$1 × ")
+                .replace(/[ \t]{2,}/g, " ").trim();
+            if (line.startsWith("|") && line.endsWith("|")) {
+                line = line.slice(1,-1).split("|").map(cell => cell.trim()).join(" — ");
+            }
+            return assistantResultLine(line);
+        }).join("\n").replace(/^(?:расч[её]т|формула|вычисление):?\s*\n(?=\s*(?:около )?\d)/gimu, "")
+        .replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function addAssistantBubble(role, content, scroll = true) {
@@ -4854,7 +4887,7 @@ async function sendAssistantMessage(event) {
     const conversation = Array.isArray(accountData.assistantConversation) ? accountData.assistantConversation : [];
     accountData.assistantConversation = [...conversation, { id: createEntryId("chat"), role: "user", content: question, petId, createdAt: new Date().toISOString() }].slice(-30);
     const messages = accountData.assistantConversation.filter(message => message.petId === petId && ["user", "assistant"].includes(message.role))
-        .slice(-12).map(message => ({ role: message.role, content: message.content }));
+        .slice(-12).map(({role, content}) => ({role, content: role === "assistant" ? formatAssistantMessage(content) : content}));
     addAssistantBubble("user", question);
     input.value = "";
     input.blur();

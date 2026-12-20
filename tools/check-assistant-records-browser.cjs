@@ -1,12 +1,14 @@
 const assert=require('node:assert/strict');
 module.exports=async({page,uid})=>{
   let statusCalls=0,holdStatus=false,pending=[],chats=[];
+  const answer='### Тестовый ответ 🐾\n\n**Запас:** 3000 г / 200 г = 15 дней.\n* _Проверка_ в 09:30.';
+  const plain='Тестовый ответ\n\nЗапас: 15 дней.\nПроверка в 09:30.';
   await page.route('https://qexiyikdmdbdxgusqnee.supabase.co/functions/v1/petcare-assistant',async route=>{
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'POST, OPTIONS'}});
     const body=route.request().postDataJSON();
     if(body.action==='profile-status'){statusCalls++;if(holdStatus)await new Promise(resolve=>pending.push(resolve));}
     else chats.push(body);
-    await route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},contentType:'application/json',body:JSON.stringify({profileContext:{source:'account',petId:'pet-one',petName:'Барни',signature:'test-signature-'+statusCalls,availableEntries:14,includedEntries:14,partial:false},...(body.action==='profile-status'?{}:{answer:'Тестовый ответ по актуальным записям'})})}).catch(()=>{});
+    await route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},contentType:'application/json',body:JSON.stringify({profileContext:{source:'account',petId:'pet-one',petName:'Барни',signature:'test-signature-'+statusCalls,availableEntries:14,includedEntries:14,partial:false},...(body.action==='profile-status'?{}:{answer})})}).catch(()=>{});
   });
   await page.evaluate(()=>{showAssistant();return refreshAssistantProfile();});await page.waitForFunction(()=>assistantLive.snapshot?.availableEntries===14);
   const prompt = page.locator('.assistant-welcome button').first();
@@ -43,11 +45,28 @@ module.exports=async({page,uid})=>{
   await page.evaluate(async()=>{appData.wellbeingEntries=[{id:'well-new',petId:getActivePetKey(),date:getLocalDateInputValue(),appetite:0,activity:1,mood:2,note:'Новая запись'}];await saveData();});
   await page.waitForFunction(()=>assistantLiveRefresh!==null);
   const ask=async text=>{await page.locator('#assistantQuestion').fill(text);await page.locator('#assistantForm').evaluate(form=>form.requestSubmit());await page.waitForFunction(()=>activeAssistantRequest===null);};
-  await ask('Какие наблюдения записаны о питомце?');
+  const question='**Запас** 3000 / 200 = ?';
+  await ask(question);
   assert.equal(await page.locator('.assistant-welcome').count(),0);
   assert.equal(chats.length,1,'Background profile refresh must not delay an answer');
   assert.equal(chats[0].petId,'pet-one');assert(!('pet' in chats[0])&&!('userId' in chats[0]),'The client cannot choose another account profile');
-  assert.match(await page.locator('#assistantMessages').innerText(),/Тестовый ответ/);
+  assert.equal(await page.locator('#assistantMessages .user-message').last().textContent(),question);
+  assert.equal(chats[0].messages.at(-1).content,question);
+  assert.equal(await page.locator('#assistantMessages .assistant-message-content').last().textContent(),plain);
+  assert.equal(await page.evaluate(()=>appData.assistantConversation.at(-1).content),plain);
+  const unchanged='1/2, 0,5 мг/кг, 08:30, 2–3 дня, 38,5 °C, < 5%, −1. Дата 20.12.2026.';
+  const cases=[
+    [unchanged,unchanged],
+    [answer,plain],
+    ['Расчёт:\n\\[ \\frac{3000 \\text{ г}}{200 \\text{ г}} = 15 \\text{ дней} \\]','15 дней'],
+    ['\\(100\\times2=200\\text{ г}\\)','200 г'],
+    ['**Запас:** 250 × 2 ≈ 500 г','Запас: около 500 г'],
+    ['200 г × 2 раза в день = 400 г в день','400 г в день'],
+    ['2*3','2 × 3'],['2**3=8','8'],
+    ['**Важно:** не меняйте назначение.','Важно: не меняйте назначение.']
+  ];
+  const formatted=await page.evaluate(rows=>rows.map(([text])=>formatAssistantMessage(formatAssistantMessage(text))),cases);
+  assert.deepEqual(formatted,cases.map(([,expected])=>expected));
   holdStatus=false;pending.splice(0).forEach(resolve=>resolve());
   await page.evaluate(()=>{
     window.originalAssistantAll=PetCareSync.all;window.originalAssistantFlush=PetCareFiles.flush;window.pendingDocJobs=[];window.docFlushes=0;
