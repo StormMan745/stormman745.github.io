@@ -616,55 +616,127 @@ function renderPetAvatar(element, pet) {
 }
 
 
-function compressPetPhoto(file, maxSide = 720, quality = 0.78) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Не удалось прочитать файл фотографии."));
-        reader.onload = () => {
-            const image = new Image();
-            image.onerror = () => reject(new Error("Не удалось открыть изображение."));
-            image.onload = () => {
-                const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-                const canvas = document.createElement("canvas");
-                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-                const context = canvas.getContext("2d");
-                if (!context) {
-                    reject(new Error("Не удалось обработать изображение."));
-                    return;
-                }
-                context.fillStyle = "#ffffff";
-                context.fillRect(0, 0, canvas.width, canvas.height);
-                context.drawImage(image, 0, 0, canvas.width, canvas.height);
-                resolve(canvas.toDataURL("image/jpeg", quality));
-            };
-            image.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-    });
+async function compressPetPhoto(file, maxSide = 720, quality = 0.78) {
+    const image = new Image();
+    const canvas = document.createElement("canvas");
+    const url = URL.createObjectURL(file);
+    try {
+        image.src = url;
+        await image.decode();
+        const { naturalWidth: width, naturalHeight: height } = image;
+        if (!width || !height) throw new Error("Не удалось открыть изображение.");
+        const scale = Math.min(1, maxSide / Math.max(width, height));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Не удалось обработать изображение.");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const jpeg = canvas.toDataURL("image/jpeg", quality);
+        if (!jpeg.startsWith("data:image/jpeg;base64,")) throw new Error("Не удалось сохранить изображение.");
+        return jpeg;
+    } finally {
+        URL.revokeObjectURL(url);
+        canvas.width = canvas.height = 0;
+    }
+}
+
+function attachmentSources(item) {
+    return Array.isArray(item?.photos) && item.photos.length
+        ? item.photos
+        : (item?.photoData ? [item.photoData] : []);
+}
+
+function isAttachmentPhoto(photo) {
+    return typeof photo === "string" && photo.startsWith("data:image/");
 }
 
 function getAttachmentPhotos(item) {
-    const photos = Array.isArray(item?.photos) && item.photos.length
-        ? item.photos
-        : (item?.photoData ? [item.photoData] : []);
-    return photos.filter(photo => typeof photo === "string" && photo.startsWith("data:image/"));
+    return attachmentSources(item).filter(isAttachmentPhoto);
 }
 
-function appendAttachmentPhotos(container, item, altText) {
-    const photos = getAttachmentPhotos(item);
+// Older versions shrank the first attachments to one or two pixels. The
+// original can only be supplied again by the person editing the entry.
+function offerPhotoReplacement(image, collection, item, index, original) {
+    const user = activeUserId, token = activeDataLoadToken, pet = getActivePetKey();
+    const current = () => user && user === activeUserId && token === activeDataLoadToken && pet === getActivePetKey();
+    const gallery = image.parentElement;
+    if (!gallery.querySelector(".repair-note")) {
+        const note = document.createElement("small");
+        note.className = "repair-note";
+        note.textContent = "Повреждённые снимки можно выбрать заново из галереи.";
+        gallery.prepend(note);
+    }
+    const label = document.createElement("label");
+    label.className = "photo-upload-button repair-photo";
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.className = "photo-file-input";
+    const caption = document.createElement("span");
+    const title = `Заменить фото ${index + 1}`;
+    caption.textContent = title;
+    input.setAttribute("aria-label", title + ". Снимок повреждён.");
+    label.append(input, caption);
+    image.replaceWith(label);
+    input.addEventListener("change", async () => {
+        const file = input.files[0];
+        input.value = "";
+        if (!file || !current() || input.disabled) return;
+        input.disabled = true;
+        caption.textContent = "Сохранение…";
+        try {
+            const photo = await prepareAttachmentPhoto(file);
+            if (!current()) return;
+            const entry = appData[collection].find(row => row.id === item.id && String(row.petId) === pet);
+            if (!entry || attachmentSources(entry)[index] !== original) {
+                return alert("Запись изменилась. Откройте её ещё раз.");
+            }
+            const key = entry.photos?.length ? "photos" : "photoData";
+            const previous = entry[key];
+            const replacement = key === "photos" ? previous.map((src,i) => i === index ? photo : src) : photo;
+            entry[key] = replacement;
+            try { await saveData(); }
+            catch {
+                if (entry[key] === replacement) entry[key] = previous;
+                if (current()) alert("Не удалось сохранить снимок. Проверьте свободное место и повторите попытку.");
+                return;
+            }
+            if (current()) {
+                renderEventHistory();
+                if (collection === "reminders") renderReminders();
+            }
+        } catch {
+            if (current()) alert("Не удалось открыть снимок. Выберите JPG или PNG до 10 МБ.");
+        } finally {
+            input.disabled = false;
+            caption.textContent = title;
+        }
+    });
+}
+
+function appendAttachmentPhotos(container, item, collection) {
+    const photos = attachmentSources(item);
     if (!photos.length) return;
 
     const gallery = document.createElement("div");
     gallery.className = "record-attachments";
+    const type = collection === "reminders" ? "напоминанию" : "записи";
     photos.forEach((photoData, index) => {
+        if (!isAttachmentPhoto(photoData)) return;
         const image = document.createElement("img");
         image.className = "record-attachment";
+        const repair = () => offerPhotoReplacement(image, collection, item, index, photoData);
+        image.addEventListener("error", repair, { once: true });
+        image.addEventListener("load", () => {
+            if (Math.max(image.naturalWidth, image.naturalHeight) <= 8) repair();
+        }, { once: true });
         image.src = photoData;
-        image.alt = `${altText}, фото ${index + 1}`;
+        image.alt = `Фото к ${type} «${item.name}», фото ${index + 1}`;
         gallery.appendChild(image);
     });
-    container.appendChild(gallery);
+    if (gallery.childElementCount) container.appendChild(gallery);
 }
 
 function renderAttachmentPreview(containerId, photos, altText, onRemove) {
@@ -695,40 +767,38 @@ function renderAttachmentPreview(containerId, photos, altText, onRemove) {
     });
 }
 
-async function handleAttachmentPhotoSelection(event, section, token) {
-    const files = Array.from(event.target.files || []);
+function prepareAttachmentPhoto(file) {
+    const supported = file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(file.name);
+    if (!supported || !file.size || file.size > 10 * 1024 * 1024) throw new Error("invalid_photo");
+    return compressPetPhoto(file);
+}
+
+function queueAttachmentPhotoSelection(event, section) {
+    const input = event.target;
+    const files = Array.from(input.files || []);
+    input.value = "";
     if (!files.length) return;
-    event.target.value = "";
-
-    const validFiles = files.filter(file => file.type.startsWith("image/") && file.size <= 10 * 1024 * 1024);
-    if (validFiles.length !== files.length) {
-        alert("Добавлены только изображения размером до 10 МБ.");
-    }
-    if (!validFiles.length) {
-        event.target.value = "";
-        return;
-    }
-
-    try {
-        const photos = await Promise.all(validFiles.map(compressPetPhoto));
+    const token = photoSelectionTokens[section];
+    // Decode one camera image at a time. Never pass the file index as maxSide.
+    photoSelectionTasks[section] = photoSelectionTasks[section].then(async () => {
+        const photos = [];
+        for (const file of files) {
+            if (token !== photoSelectionTokens[section]) return;
+            try { photos.push(await prepareAttachmentPhoto(file)); }
+            catch { /* Keep the readable images in their original order. */ }
+        }
         if (token !== photoSelectionTokens[section]) return;
         if (section === "health") {
             pendingHealthPhotos.push(...photos);
             renderAttachmentPreview("recordPhotoPreview", pendingHealthPhotos, "Фото к записи о здоровье", removeHealthPhoto);
-        } else if (section === "reminder") {
+        } else {
             pendingReminderPhotos.push(...photos);
             renderAttachmentPreview("reminderPhotoPreview", pendingReminderPhotos, "Фото к напоминанию", removeReminderPhoto);
         }
-    } catch (error) {
-        console.error("Ошибка обработки вложенного фото:", error);
-        alert("Не удалось подготовить фотографии. Попробуйте выбрать другие файлы.");
-    }
-}
-
-function queueAttachmentPhotoSelection(event, section) {
-    const token = photoSelectionTokens[section];
-    const task = handleAttachmentPhotoSelection(event, section, token);
-    photoSelectionTasks[section] = Promise.all([photoSelectionTasks[section], task]).then(() => {});
+        if (photos.length !== files.length) {
+            PetCareExperience.entryError(input.id, `Добавлено фото: ${photos.length} из ${files.length}. Для остальных выберите JPG или PNG до 10 МБ.`);
+        }
+    });
 }
 
 async function waitForPhotoSelection(section) {
@@ -766,6 +836,11 @@ function clearReminderPhotos() {
     if (input) input.value = "";
     renderAttachmentPreview("reminderPhotoPreview", pendingReminderPhotos, "Фото к напоминанию", removeReminderPhoto);
 }
+
+window.addEventListener("petcare:account-reset", () => {
+    clearHealthPhotos();
+    clearReminderPhotos();
+});
 
 
 async function handlePetPhotoSelection(event) {
@@ -1379,7 +1454,10 @@ async function submitPetEntry(button, section, save) {
     button.setAttribute('aria-busy','true');
     try {
         await waitForPhotoSelection(section);
-        if (current()) await save(current);
+        if (!current()) return;
+        if (form.querySelector('.photo-file-input[aria-invalid=true]') &&
+            !confirm("Не все фотографии добавлены. Сохранить запись без недостающих снимков?")) return;
+        await save(current);
     } finally {
         button.disabled = picker.disabled = false;
         button.removeAttribute('aria-busy');
@@ -1502,7 +1580,7 @@ function addHealthRecordToScreen(record) {
         info.appendChild(note);
     }
     appendHealthRecordDetails(info, record);
-    appendAttachmentPhotos(info, record, `Фото к записи «${record.name}»`);
+    appendAttachmentPhotos(info, record, "healthRecords");
     recordElement.append(iconElement, info, createEntryDeleteButton(
         "health-delete", record.id, record.petId ?? getActivePetKey(), `Удалить запись «${record.name}»`
     ));
@@ -1681,7 +1759,7 @@ function renderEventHistory() {
             const record = appData.healthRecords.find(item => String(item.id) === String(event.entryId) && String(item.petId ?? event.petId) === event.petId);
             if (record) {
                 appendHealthRecordDetails(content, record);
-                appendAttachmentPhotos(content, record, `Фото к записи «${record.name}»`);
+                appendAttachmentPhotos(content, record, "healthRecords");
                 const documentsButton = document.createElement("button");
                 documentsButton.type = "button";
                 documentsButton.className = "document-button";
@@ -1692,7 +1770,7 @@ function renderEventHistory() {
             }
         }
         const reminder = event.reminderId == null ? null : appData.reminders.find(item => String(item.id) === String(event.reminderId) && String(item.petId ?? event.petId) === event.petId);
-        if (reminder) appendAttachmentPhotos(content, reminder, `Фото к напоминанию «${reminder.name}»`);
+        if (reminder) appendAttachmentPhotos(content, reminder, "reminders");
         card.append(icon, content);
         if (reminder && isReminderCompleted(reminder) && event.date === (reminder.completedForDate || reminder.date)) {
             card.appendChild(createReminderActions(reminder, true));
@@ -2343,7 +2421,7 @@ function addReminderToScreen(reminder) {
         .filter(Boolean)
         .join(" · ");
     info.append(title, detail);
-    appendAttachmentPhotos(info, reminder, `Фото к напоминанию «${reminder.name}»`);
+    appendAttachmentPhotos(info, reminder, "reminders");
 
     reminderElement.append(iconElement, info, createReminderActions(reminder, completed));
 

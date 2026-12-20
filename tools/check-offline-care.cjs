@@ -131,6 +131,74 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--attachments')){
+    page.setDefaultTimeout(10000);
+    const control=selector=>page.locator(selector);
+    const picture=async(width,height,color)=>{
+      const data=await page.evaluate(([w,h,fill])=>{
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        const ctx=c.getContext('2d');ctx.fillStyle=fill;ctx.fillRect(0,0,w,h);
+        return c.toDataURL('image/png').split(',')[1];
+      },[width,height,color]);
+      return {name:color+'.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')};
+    };
+    const photos=[await picture(1440,960,'red'),await picture(300,600,'lime'),await picture(240,240,'blue')];
+    const expected=[[720,480,0],[300,600,1],[240,240,2]];
+    // Test actual decoded pixels, including the first image of each batch.
+    const check=async(selector,sizes)=>{
+      const images=control(selector);
+      await images.nth(sizes.length-1).waitFor();
+      const result=await images.evaluateAll(nodes=>Promise.all(nodes.map(async img=>{
+        await img.decode();
+        const c=document.createElement('canvas'),ctx=c.getContext('2d');
+        ctx.drawImage(img,0,0,1,1);
+        const rgb=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);
+        return [img.naturalWidth,img.naturalHeight,rgb.findIndex(v=>v>220)];
+      })));
+      assert.deepEqual(result,sizes);
+    };
+    const history='#eventHistory',active='#remindersList';
+    const open=section=>page.evaluate(s=>s==='health'?openHealthForm():openReminderForm(),section);
+    const show=section=>page.evaluate(s=>s==='health'?openEntryHistory():showReminders(),section);
+    for (const [section,id,list,area] of [['health','record','healthRecords',history],['reminder','reminder','reminders',active]]) {
+      await open(section);
+      const input=control('#'+id+'PhotoInput');
+      await input.setInputFiles([photos[0],{name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('bad')}]);
+      await control('#'+id+'PhotoInputError').waitFor();
+      await check('#'+id+'PhotoPreview img',expected.slice(0,1));
+      await control('#'+id+'PhotoPreview button').click();
+      await input.setInputFiles(photos.slice(0,2));
+      await check('#'+id+'PhotoPreview img',expected.slice(0,2));
+      await control('#'+id+'Name').fill('Снимки');
+      if(section==='reminder')await control('#reminderType').fill('Уход');
+      await input.setInputFiles(photos[2]);
+      await control('[data-pc-click="'+section+'-save"]').click();
+      await control('#'+section+'Form').waitFor({state:'hidden'});
+      assert.equal(profiles.get(uid).data[list].length,1);
+      const saved=await page.evaluate(list=>appData[list][0],list);
+      assert.deepEqual(profiles.get(uid).data[list][0].photos,saved.photos);
+      assert.equal(saved.photos.length,3);
+      await show(section);
+      await check(area+' .record-attachment', expected);
+      // Simulate a damaged old attachment and replace just that slot.
+      await page.evaluate(async list=>{
+        const c=document.createElement('canvas');c.width=c.height=1;
+        appData[list][0].photos[1]=c.toDataURL('image/jpeg');
+        await saveData();
+      },list);
+      await control(area+' .repair-photo input').setInputFiles(photos[1]);
+      await check(area+' .record-attachment',expected);
+      assert.deepEqual(profiles.get(uid).data[list][0],saved);
+    }
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    available=false;await context.setOffline(true);
+    await page.reload();await control('#homePage').waitFor();
+    await show('health');await check(history+' .record-attachment',expected);
+    await show('reminder');await check(active+' .record-attachment',expected);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: health and reminder attachment pixels, mixed files, removal, multiple batches, replacement and reload.');
+    return;
+  }
   if(process.argv.includes('--support')){
     page.setDefaultTimeout(7500);
     await page.waitForFunction(()=>navigator.serviceWorker.controller);
