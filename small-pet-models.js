@@ -411,9 +411,9 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
     function buildCrocodile() {
         pet.position.x=-.075;
         const pine=0x27826c, jade=0x46b786, mint=0x9fe48e, butter=0xfff3d9;
-        const mink=0x834638, sable=0x542c2a, ivory=0xfff1de;
-        const wool=0x406ccb, knit=0x699ef7, ice=0xe6faff;
-        const light=new T.Color(0xbf7661), moss=new T.Color(mint);
+        const {look='frost',mink=0x834638,trim:ivory=0xfff1de,wool=0x406ccb,knit=0x699ef7}=s;
+        const sable=0x542c2a, ice=0xe6faff, lab=look==='labrador';
+        const light=new T.Color(s.light || 0xbf7661), moss=new T.Color(mint), accent=new T.Color(knit);
         const body=group(pet,0,0,-.08);
         const head=group(body,0,1.505,.012);
         const tint=(p,c,u,v)=>c.lerp(moss,.13+.27*Math.max(0,v)+.12*Math.max(0,p.y));
@@ -442,6 +442,9 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
         const fur=(p,c,u,v)=>{
             const streak=Math.cos(19*Math.atan2(u,v)+p.y*1.6);
             c.lerp(light,.13+.12*streak+.1*v).multiplyScalar(.92+.055*Math.sin(p.y*40+u*5));
+            if(s.plaid) c.multiplyScalar(.62+.19*Math.cos(p.y*37)+.19*Math.cos(16*Math.atan2(u,v)));
+            if(look==='sailor' && p.y<.59) c.lerp(snow,clamp(2*Math.cos(p.y*58)));
+            if(look==='dj') c.lerp(accent,.7*falloff((p.y-.57-.1*Math.abs(u))/.033));
         };
         function fleece(parent,x,y,z,w,h,d,color=ivory){
             const trim=sculpt(parent,[[-h,0,0],[-h*.78,w*.76,d*.76],[0,w,d],
@@ -457,7 +460,7 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             [.93,.47,.358],[1.119,.454,.31],[1.21,.23,.22],[1.23,0,0]],mink,fur,60,6);
         coat(jacket,.034);
         fleece(body,0,.288,0,.596,.118,.461);
-        curve(body,sable,[[0,.315,.409],[0,.58,.422],[0,.81,.39],[0,1,.335]],.018);
+        curve(body,look==='frost' ? sable : wool,[[0,.315,.409],[0,.58,.422],[0,.81,.39],[0,1,.335]],.015);
         ball(body,wool,0,1.124,.122,.41,.191,.329);
         curve(body,knit,[[-.27,1.19,.347],[.04,1.137,.451],[.3,1.176,.328]],.032);
         for(const y of [.505,.713]){
@@ -484,16 +487,25 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             const arm=group(body,side*.45,.972,.012);
             arms.push(arm);
             const sleeve=sculpt(arm,[[-.467,0,0],[-.42,.19,.19],[-.281,.193,.19],
-                [-.03,.187,.178],[.095,.138,.14],[.143,0,0]],mink,fur,30,4);
+                [-.03,.187,.178],[.095,.138,.14],[.143,0,0]],look==='panda'?wool:mink,fur,30,4);
             coat(sleeve,.04);
             fleece(arm,0,-.422,0,.212,.113,.211);
             ball(arm,jade,0,-.54,.014,.134,.152,.147);
             for(const i of [-1,0,1])ball(arm,0x72be74,i*.067,-.634+.021*i*i,.066,.049,.091,.063);
             ball(arm,mint,-side*.11,-.543,.103,.057,.086,.058);
         }
-        // The folded brim stays behind the brows even while the pompom bobs.
+        // Accessories are attached to the head and wrist joints, so the pose stays coherent.
         const hat=group(head,0,.393,-.135);
         hat.rotation.set(-.365,0,.206);
+        const trims=[];
+        function pom(parent,x,y,z,r,color) {
+            const pivot=group(parent,x,y,z);
+            fleece(pivot,0,r*.73,0,r,r,r,color);
+            trims.push(pivot);
+        }
+        function glint(parent,x,y,z,r,color) {
+            for(let i=0;i<3;i++) ball(parent,color,x,y,z,r*.17,r,.012).rotation.z=i*Math.PI/3;
+        }
         const stitch=(p,c,u,v)=>{
             const a=Math.atan2(u,v);
             const rib=Math.cos(38*a+.28*Math.sin(52*p.y));
@@ -501,62 +513,271 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             p.x*=k;p.z*=k;
             c.multiplyScalar(.94+.114*rib+.023*Math.sin(92*p.y));
         };
-        sculpt(hat,[[-.063,0,0],[.008,.455,.385],[.151,.472,.399],
-            [.292,.374,.337,0,-.047],[.389,.215,.206,-.02,-.124],
-            [.423,0,0,-.025,-.18]],wool,stitch,114,6);
-        const brim=sculpt(hat,[[-.07,0,0],[-.069,.424,.347],[-.042,.522,.423],
-            [.07,.533,.439],[.124,.506,.426],[.137,.457,.398],[.14,0,0]],knit,stitch,114,4);
-        coat(brim,.012);
-        const bobble=group(hat,-.153,.379,-.022);
-        fleece(bobble,-.043,.141,.04,.181,.177,.176,ice);
-        // A stitched snowflake follows the knit cap as the head tilts.
-        const patch=group(hat,.234,.039,.398);
-        patch.rotation.y=.432;
-        for(let i=0;i<3;i++)ball(patch,ice,0,0,0,.012,.074,.012).rotation.z=i*Math.PI/3;
-        sculpt(head,[[-.353,0,0],[-.325,.352,.32],[-.189,.561,.444],[.022,.608,.485],
-            [.263,.521,.414],[.427,.345,.317],[.479,0,0]],jade,tint,44,5,.59);
-        for(let i=0;i<3;i++)ball(head,pine,0,.132-i*.083,-.418-i*.017,.065,.091,.092);
-        const jaw=group(head,0,-.11,.115);
-        const chin=group(jaw,0,0,0);
-        chin.rotation.x=Math.PI/2;
-        sculpt(chin,[[-.181,0,0],[0,.41,.107,.033],[.23,.447,.116,.071],
-            [.444,.412,.098,.081],[.604,.369,.092,.072],[.722,.257,.081,.055],[.799,0,0,.026]],butter,null,36,4,.58);
-        ball(jaw,0x592036,0,.022,.399,.399,.087,.367);
-        const tongue=group(jaw,0,.023,.564);
-        sculpt(tongue,[[-.05,0,0],[-.023,.128,.213,.04],[.012,.151,.225,.046],
-            [.04,.107,.188,.038],[.053,0,0,.025]],0xfa828c,p=>{p.y-=1.57*Math.max(0,p.z-.116)**2;},28,4,.42);
-        curve(tongue,0xe25873,[[0,.054,.047],[0,.05,.106],[0,.035,.186]],.006);
-        const muzzle=group(head,0,0,0);
-        muzzle.rotation.x=Math.PI/2;
-        sculpt(muzzle,[[.02,0,0],[.195,.524,.179,-.05],[.372,.51,.151,-.013],
-            [.536,.441,.136,.013],[.704,.448,.158,.016],[.825,.414,.16,-.016],
-            [.894,.339,.142,-.037],[.958,0,0,-.025]],jade,tint,44,5,.56);
-        for(const side of sides){
-            ball(head,jade,side*.27,.26,.169,.286,.311,.265);
-            eye(head,side,.26,.29,.376,.196,.183,0x5daac5);
-            const blush=ball(head,0xf39786,side*.486,.033,.316,.104,.051,.035);
-            blush.rotation.y=side*.828;
-            ball(head,0x83d988,side*.211,.127,.805,.104,.074,.113);
-            ball(head,0x23634c,side*.211,.173,.855,.045,.036,.043);
-            curve(head,0x245440,[[side*.515,-.047,.315],[side*.491,-.093,.393],
-                [side*.413,-.118,.514],[side*.375,-.101,.617]],.011);
-            ball(head,pine,side*.515,-.047,.315,.024);
-            for(const [x,y,z,r] of [[.581,.094,.084,.044],[.588,.032,.011,.029],[.55,.122,-.096,.036],
-                [.573,.002,-.112,.024],[.441,.012,.607,.018],[.441,.065,.706,.022]]){
-                ball(head,0x368561,side*x,y,z,r*.55,r,r);
-            }
-            sculpt(head,[[-.09,0,0],[-.082,.021,.022],[-.037,.044,.04],[.042,.04,.034],
-                [.049,0,0]],0xfff9ef,null,16,3,.42).position.set(side*.29,-.091,.883);
+        function beanie(){
+            sculpt(hat,[[-.063,0,0],[.008,.455,.385],[.151,.472,.399],
+                [.292,.374,.337,0,-.047],[.389,.215,.206,-.02,-.124],
+                [.423,0,0,-.025,-.18]],wool,stitch,114,6);
+            const brim=sculpt(hat,[[-.07,0,0],[-.069,.424,.347],[-.042,.522,.423],
+                [.07,.533,.439],[.124,.506,.426],[.137,.457,.398],[.14,0,0]],knit,stitch,114,4);
+            coat(brim,.012);
+            pom(hat,-.169,.379,.012,.178,ice);
+            // A stitched snowflake follows the knit cap as the head tilts.
+            const patch=group(hat,.234,.039,.398);
+            patch.rotation.y=.432;
+            glint(patch,0,0,0,.074,ice);
         }
+        function roundCap(color,depth=.34) {
+            const crown=sculpt(hat,[[-.081,0,0],[.008,.48,.434],[depth*.49,.485,.42],
+                [depth*.86,.336,.324],[depth,0,0]],color,stitch,80,5);
+            coat(crown,.012);
+        }
+        function trapper() {
+            hat.rotation.z=.034;
+            roundCap(wool,.37);
+            for(const side of sides){
+                const flap=fleece(head,side*.541,.174,-.046,.117,.354,.266,look==='aviator'?wool:knit);
+                flap.rotation.z=side*-.22;
+                ball(head,ivory,side*.64,.098,-.034,.058,.176,.173);
+            }
+            if(look==='earflaps'){
+                fleece(hat,0,.131,.333,.504,.179,.156);
+                ball(hat,wool,0,.137,.482,.103,.101,.031);
+                glint(hat,0,.137,.514,.074,ice);
+            } else {
+                ball(hat,sable,0,.124,0,.517,.077,.466);
+                for(const side of sides){
+                    const lens=group(hat,side*.225,.135,.385);
+                    lens.rotation.y=side*.38;
+                    ball(lens,0x372a30,0,0,0,.222,.187,.091);
+                    ball(lens,ivory,0,0,.038,.201,.165,.078);
+                    ball(lens,0x14798a,0,0,.062,.17,.138,.074);
+                    ball(lens,knit,0,.022,.079,.153,.103,.061);
+                    ball(lens,ice,-.064,.058,.135,.017,.05,.009).rotation.z=-.49;
+                }
+                ball(hat,ivory,0,.118,.433,.061,.039,.037);
+            }
+        }
+        function sailor() {
+            hat.rotation.z=-.128;
+            const navy=0x203254;
+            ball(hat,navy,0,.019,.269,.483,.05,.344);
+            sculpt(hat,[[-.065,0,0],[.015,.471,.403],[.148,.506,.422],[.217,.592,.51],
+                [.298,.556,.469],[.368,.379,.304],[.39,0,0]],0xfffaf0,null,56,4);
+            ball(hat,navy,0,.109,0,.522,.091,.448);
+            ball(hat,navy,0,.18,.458,.133,.122,.043);
+            curve(hat,ice,[[-.077,.163,.499],[0,.103,.499],[.077,.163,.499]],.014);
+            ball(hat,ice,0,.173,.504,.014,.078,.013);
+            ball(hat,ice,0,.229,.502,.029);
+            ball(hat,ice,0,.193,.501,.046,.01,.01);
+        }
+        function mushroom() {
+            hat.rotation.z=.12;
+            ball(hat,butter,0,.068,0,.73,.147,.645);
+            sculpt(hat,[[.036,0,0],[.039,.589,.532],[.073,.743,.663],[.138,.719,.65],
+                [.316,.562,.524],[.434,.373,.347],[.517,.194,.168],[.535,0,0]],wool,null,56,5,.57);
+            for(let i=0;i<9;i++){
+                const a=i*Math.PI*2/9;
+                const spot=group(hat,.627*Math.sin(a),.233,.567*Math.cos(a));
+                spot.rotation.y=a;
+                ball(spot,0xfff1d8,0,0,0,i%2?.078:.108,.039,i%2?.094:.127).rotation.x=.84;
+            }
+            for(let i=0;i<5;i++){
+                const a=i*Math.PI*.4+.32;
+                const spot=group(hat,.34*Math.sin(a),.446,.311*Math.cos(a));
+                spot.rotation.y=a;
+                ball(spot,butter,0,0,0,.076,.028,.098).rotation.x=.419;
+            }
+        }
+        function hood() {
+            const panda=look==='panda';
+            hat.rotation.z=.02;
+            roundCap(panda ? 0xfff9f0 : knit,.424);
+            fleece(hat,0,.035,0,.522,.087,.445,panda ? 0xfff9f0 : ivory);
+            for(const side of sides){
+                if(panda){
+                    fleece(hat,side*.378,.301,0,.159,.154,.124,wool);
+                    ball(hat,wool,side*.164,.212,.374,.084,.096,.043).rotation.z=side*.53;
+                    ball(hat,0xffffff,side*.158,.237,.415,.019);
+                }else{
+                    const ear=group(hat,side*.184,.274,-.049);
+                    const shell=group(ear,0,0,0);
+                    shell.rotation.z=-side*(side>0?.77:.38);
+                    fleece(shell,0,.181,0,.127,.319,.08);
+                    ball(shell,knit,0,.188,.072,.062,.219,.026);
+                    trims.push(ear);
+                    ball(hat,ivory,side*.046,.107,.444,.067,.042,.034).rotation.z=-side*.55;
+                }
+            }
+            ball(hat,wool,0,panda?.13:.105,.46,.05,.031,.028);
+        }
+        function wizard() {
+            hat.rotation.z=.09;
+            ball(hat,mink,0,.047,-.051,.674,.082,.611);
+            sculpt(hat,[[0,0,0],[.028,.493,.438],[.186,.398,.359],[.372,.284,.265,-.04,-.055],
+                [.565,.155,.145,-.079,-.194],[.639,.083,.086,-.086,-.35],[.651,0,0,-.074,-.507]],wool,null,48,5);
+            ball(hat,knit,0,.128,0,.446,.065,.406);
+            glint(hat,-.462,.615,-.03,.128,ice);
+            glint(hat,.151,.288,.27,.078,ice);
+            glint(hat,-.14,.42,.202,.048,knit);
+            for(const side of sides)glint(body,side*.348,.592,.321,.071,ice);
+        }
+        function citrus() {
+            const fruit=0xff8527;
+            ball(hat,fruit,0,.157,0,.552,.267,.488);
+            ball(hat,0xffaf39,0,.011,0,.51,.074,.461);
+            curve(hat,wool,[[0,.401,0],[.013,.493,-.022],[.044,.558,-.018]],.031);
+            for(const side of sides){
+                const leaf=ball(hat,side>0?knit:wool,side*.181,.49,.022,.222,.068,.134);
+                leaf.rotation.z=side*.364;
+                leaf.rotation.x=.39;
+            }
+            for(let i=0;i<5;i++)ball(hat,0xe9601a,-.25+i*.06,.135+(i%2)*.059,.488-.014*(i-4)**2*.36,.013);
+        }
+        function headphones() {
+            hat.rotation.set(0,0,0);
+            const arc=[[-.62,.17,0],[-.512,.495,-.04],[0,.681,-.066],[.512,.495,-.04],[.62,.17,0]];
+            curve(head,mink,arc,.074);
+            curve(head,knit,arc.map(([x,y,z])=>[x,y,z+.064]),.019);
+            for(const side of sides){
+                const cup=group(head,side*.598,.16,.008);
+                cup.rotation.z=side*.16;
+                ball(cup,ivory,0,0,0,.116,.242,.233);
+                ball(cup,mink,side*.097,0,0,.092,.218,.204);
+                ball(cup,knit,side*.158,0,0,.049,.153,.152);
+                ball(cup,mink,side*.177,0,0,.043,.125,.126);
+                for(const i of [-1,0,1])ball(cup,knit,side*.218,0,i*.05,.01,i?.039:.078,.012);
+            }
+        }
+        function chef() {
+            hat.rotation.z=-.153;
+            sculpt(hat,[[-.044,0,0],[.003,.461,.403],[.19,.456,.415],
+                [.33,.468,.415],[.381,0,0]],0xfff8eb,stitch,86,4);
+            for(let i=0;i<7;i++){
+                const a=i*Math.PI*2/7;
+                ball(hat,0xfff8eb,.336*Math.sin(a),.339,.284*Math.cos(a),.243,.209+.029*Math.cos(3*a),.215);
+            }
+            ball(hat,0xfff8eb,0,.391,0,.354,.22,.33);
+        }
+        const hats={earflaps:trapper,aviator:trapper,sailor,toadstool:mushroom,panda:hood,bunny:hood,
+            orange:citrus,dj:headphones,wizard,chef};
+        (hats[look] || beanie)();
+        if(['wizard','chef','dj','bunny'].includes(look)){
+            const prop=group(arms[0],-.032,-.563,.138);
+            prop.rotation.z=.71;
+            const stick=look==='bunny'?pine:look==='chef'?0xbf6834:look==='dj'?ink:knit;
+            ball(prop,stick,0,.097,0,.034,.372,.036);
+            if(look==='chef') ball(prop,stick,0,.468,0,.118,.172,.051);
+            if(look==='wizard'){
+                glint(prop,0,.478,0,.171,ice);
+                ball(prop,knit,0,.478,0,.082);
+            }
+            if(look==='dj'){
+                ball(prop,ivory,0,.416,0,.121,.154,.123);
+                ball(prop,knit,0,.38,0,.127,.023,.127);
+            }
+            if(look==='bunny'){
+                for(let i=0;i<6;i++)ball(prop,ivory,.107*Math.sin(i*Math.PI/3),.414+.107*Math.cos(i*Math.PI/3),0,.068);
+                ball(prop,wool,0,.414,.021,.078);
+            }
+        }
+        function reptileFace(){
+            sculpt(head,[[-.353,0,0],[-.325,.352,.32],[-.189,.561,.444],[.022,.608,.485],
+                [.263,.521,.414],[.427,.345,.317],[.479,0,0]],jade,tint,44,5,.59);
+            for(let i=0;i<3;i++)ball(head,pine,0,.132-i*.083,-.418-i*.017,.065,.091,.092);
+            const jaw=group(head,0,-.11,.115);
+            const chin=group(jaw,0,0,0);
+            chin.rotation.x=Math.PI/2;
+            sculpt(chin,[[-.181,0,0],[0,.41,.107,.033],[.23,.447,.116,.071],
+                [.444,.412,.098,.081],[.604,.369,.092,.072],[.722,.257,.081,.055],[.799,0,0,.026]],butter,null,36,4,.58);
+            ball(jaw,0x592036,0,.022,.399,.399,.087,.367);
+            const tongue=group(jaw,0,.023,.564);
+            sculpt(tongue,[[-.05,0,0],[-.023,.128,.213,.04],[.012,.151,.225,.046],
+                [.04,.107,.188,.038],[.053,0,0,.025]],0xfa828c,p=>{p.y-=1.57*Math.max(0,p.z-.116)**2;},28,4,.42);
+            curve(tongue,0xe25873,[[0,.054,.047],[0,.05,.106],[0,.035,.186]],.006);
+            const muzzle=group(head,0,0,0);
+            muzzle.rotation.x=Math.PI/2;
+            sculpt(muzzle,[[.02,0,0],[.195,.524,.179,-.05],[.372,.51,.151,-.013],
+                [.536,.441,.136,.013],[.704,.448,.158,.016],[.825,.414,.16,-.016],
+                [.894,.339,.142,-.037],[.958,0,0,-.025]],jade,tint,44,5,.56);
+            for(const side of sides){
+                ball(head,jade,side*.27,.26,.169,.286,.311,.265);
+                eye(head,side,.26,.29,.376,.196,.183,0x5daac5);
+                const blush=ball(head,0xf39786,side*.486,.033,.316,.104,.051,.035);
+                blush.rotation.y=side*.828;
+                ball(head,0x83d988,side*.211,.127,.805,.104,.074,.113);
+                ball(head,0x23634c,side*.211,.173,.855,.045,.036,.043);
+                curve(head,0x245440,[[side*.515,-.047,.315],[side*.491,-.093,.393],
+                    [side*.413,-.118,.514],[side*.375,-.101,.617]],.011);
+                ball(head,pine,side*.515,-.047,.315,.024);
+                for(const [x,y,z,r] of [[.581,.094,.084,.044],[.588,.032,.011,.029],[.55,.122,-.096,.036],
+                    [.573,.002,-.112,.024],[.441,.012,.607,.018],[.441,.065,.706,.022]]){
+                    ball(head,0x368561,side*x,y,z,r*.55,r,r);
+                }
+                sculpt(head,[[-.09,0,0],[-.082,.021,.022],[-.037,.044,.04],[.042,.04,.034],
+                    [.049,0,0]],0xfff9ef,null,16,3,.42).position.set(side*.29,-.091,.883);
+            }
+            return (t,breath,hello)=>{
+                jaw.rotation.x=.165+.029*breath+.074*hello;
+                tongue.rotation.x=.05+.099*Math.sin(t*5.2);
+            };
+        }
+        // A broad retriever muzzle, hinged lower jaw and hanging ears on a crocodile body.
+        function labradorFace() {
+            const biscuit=0xf0bc77, caramel=0xb36a37, pale=0xffebc3;
+            const skull=sculpt(head,[[-.39,0,0,.037],[-.335,.351,.322,.058],[-.169,.535,.447,.031],
+                [.071,.569,.49],[.278,.518,.449,-.021],[.463,.346,.322,-.047],[.532,0,0,-.071]],
+                biscuit,(p,c,u,v)=>c.lerp(cream,clamp((v-.23)*.51+(.12-p.y)*.65)),54,6);
+            coat(skull,.018);
+            const ears=[];
+            for(const side of sides){
+                const ear=group(head,side*.415,.308,-.008);
+                ears.push(ear);
+                const flap=sculpt(ear,[[-.688,0,0,.173,side*.232],[-.638,.091,.092,.183,side*.226],
+                    [-.472,.13,.177,.167,side*.215],[-.266,.138,.212,.12,side*.19],
+                    [-.063,.154,.193,.054,side*.133],[.049,.127,.146,.039,side*.065],[.081,0,0,.027]],
+                    caramel,(p,c,u,v)=>c.lerp(light,.055*(v+1)).multiplyScalar(.93+p.y*.34+.062*Math.cos(u*11)),32,5);
+                coat(flap,.021);
+                eye(head,side,.264,.14,.407,.138,.32,0xad6332);
+                ball(head,0xf5c580,side*.258,.32,.334,.094,.035,.038).rotation.z=side*.035;
+            }
+            const mouth=group(head,0,-.15,.326);
+            ball(mouth,pale,0,-.091,.211,.284,.138,.244);
+            ball(mouth,0x572536,0,-.017,.232,.305,.131,.255);
+            const tongue=group(mouth,0,-.04,.347);
+            sculpt(tongue,[[-.06,0,0,.066],[-.034,.112,.156,.064],[.016,.134,.18,.061],
+                [.048,.093,.149,.06],[.057,0,0,.046]],0xff7c91,p=>{p.y-=2.2*Math.max(0,p.z-.053)**2;},36,4,.46);
+            curve(tongue,0xc84864,[[0,.057,.064],[0,.047,.119],[0,.015,.174]],.006);
+            ball(head,0xffd798,0,.017,.503,.218,.153,.196);
+            for(const side of sides){
+                ball(head,pale,side*.14,-.066,.564,.219,.172,.208);
+                for(const [x,y,z] of [[.18,-.087,.767],[.244,-.06,.742],[.215,-.129,.745]]) {
+                    ball(head,0xb06c49,side*x,y,z,.012);
+                }
+                curve(head,0x572536,[[side*.287,-.193,.541],[side*.332,-.155,.481],[side*.362,-.095,.373]],.014);
+            }
+            const nose=sculpt(head,[[-.102,0,0,.754],[-.056,.116,.068,.745],[.024,.173,.104,.736],
+                [.081,.149,.083,.716],[.112,0,0,.702]],0x33262b,null,36,5,.36);
+            nose.position.y=.045;
+            for(const side of sides) ball(head,0x151218,side*.088,.057,.819,.04,.027,.018).rotation.z=side*.3;
+            return (t,breath,hello)=>{
+                mouth.rotation.x=.24+.08*breath+.066*Math.sin(t*5.7);
+                tongue.rotation.x=.09*Math.sin(t*5.7+.6);
+                ears.forEach((ear,i)=>{
+                    ear.rotation.x=.038*Math.sin(t*3.1+i)+.09*hello;
+                    ear.rotation.z=sides[i]*(.043+.04*Math.sin(t*2.7+i)+.09*hello);
+                });
+            };
+        }
+        const facePose=lab ? labradorFace() : reptileFace();
         return t=>{
             const breath=Math.sin(t*2.35), glance=Math.sin(t*1.14);
             const hello=pulse(t%7.5,1.1,2.52);
             body.scale.y=1+.01*breath;
             head.rotation.set(.013+.042*breath-.036*hello,.013+.146*glance,.065*Math.sin(t*1.65)+.116*hello);
-            bobble.rotation.z=.174*Math.sin(t*2.7)+.39*hello*Math.sin(t*8);
-            jaw.rotation.x=.165+.029*breath+.074*hello;
-            tongue.rotation.x=.05+.099*Math.sin(t*5.2);
-            tail.rotation.y=.097*Math.sin(2*t);
+            trims.forEach((pivot,i)=>pivot.rotation.z=.16*Math.sin(t*2.7+i)+.32*hello*Math.sin(t*8+i));
+            facePose(t,breath,hello);
+            if(look==='dj')head.rotation.x+=.105*Math.sin(t*6.8);
+            tail.rotation.y=lab ? .218*Math.sin(5.5*t) : .097*Math.sin(2*t);
             arms[0].rotation.set(-.27+.041*glance,0,-.264);
             arms[1].rotation.set(-.37-.27*hello,0,.34+hello*(1.71+.25*Math.sin(t*11)));
         };

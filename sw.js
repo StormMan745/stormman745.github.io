@@ -1,8 +1,8 @@
-const CACHE_NAME = "petcare-shell-9561d0079c58bb74";
+const CACHE_NAME = "petcare-shell-b1de19e0f16f4ff1";
 const SHELL_FILES = [
     "/index.html",
-    "/app.bundle.js?v=53c1dadfc100",
-    "/app.bundle.css?v=51bbade44316",
+    "/app.bundle.js?v=5da19bb82877",
+    "/app.bundle.css?v=f657e8127e9f",
     "/memories.bundle.js",
     "/vet.html",
     "/vet.js",
@@ -30,13 +30,13 @@ const SHELL_FILES = [
     "/assets/dog-models.webp?v=2",
     "/assets/cat-models.webp?v=1",
     "/assets/small-pets.webp?v=1",
-    "/assets/winter-companion.webp",
+    "/assets/winter-companion.webp?v=2",
     "/assets/petcare-192.png",
     "/assets/petcare-512.png",
     "/assets/apple-touch-icon.png"
 ];
 // Generated alongside the versioned app bundles by tools/build-app.cjs.
-const BUNDLE_INTEGRITY = {"/app.bundle.js?v=53c1dadfc100":"sha384-JzBLk4QOUxeUq/U2g9D5amxOp8A8fxoTulomjmbQKKzsthe5DyADe7fHxazPTAQ+","/app.bundle.css?v=51bbade44316":"sha384-M0T6HgBVwEWMW1ERutc+1GlYCJtsf803BjUCy11+xdiRdUT4W42Ll6H3wfo6GP1z"};
+const BUNDLE_INTEGRITY = {"/app.bundle.js?v=5da19bb82877":"sha384-oUQLMy90kArkQYaIEpdJAZapJoxL7SUHOmdmLL4rToVUs5p/cPPEjpNKWrjBOaPN","/app.bundle.css?v=f657e8127e9f":"sha384-hMT3kcBdgZvHaLEgJF9F8cz+fpesO4/e8n9dzHBZsNniwrBprdEELSizos/L4QLd"};
 const shellKeys = new Map(SHELL_FILES.map(key => [key.split("?")[0], key]));
 const publicPages = new Set(["/", "/index.html", "/vet.html", "/collar.html", "/document-print.html"]);
 const isAppUrl = url => url.origin === self.location.origin && (url.pathname === "/" || url.pathname === "/index.html");

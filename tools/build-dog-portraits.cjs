@@ -6,6 +6,7 @@ const root = path.join(__dirname,'..');
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const cats = process.argv.includes('--cats');
 const small = process.argv.includes('--small');
+const winter = process.argv.includes('--winter');
 
 (async () => {
     const browser = await chromium.launch({executablePath:fs.existsSync(chrome) ? chrome : undefined,
@@ -24,9 +25,10 @@ const small = process.argv.includes('--small');
             .replace('alpha: true','preserveDrawingBuffer: true, alpha: true')
             .replace('scene.add(floor);','scene.add(floor); floor.visible = false;')
             .replace('const head = group(pet,','torso.visible = false; const head = group(pet,');
+        if (winter) await page.evaluate(()=>window.PetCareExperience = {hasWinterPet:()=>true});
         await page.addScriptTag({content:scene});
-        const data = await page.evaluate(async ({cats,small}) => {
-            const catalog = cats ? PetCareCats : PetCareDogs, size = 128;
+        const data = await page.evaluate(async ({cats,small,winter}) => {
+            const catalog = winter ? PetCareWinter : cats ? PetCareCats : PetCareDogs, size = winter ? 256 : 128;
             const columns = small ? 6 : catalog.columns;
             const models = small ? [...PetCareSmall.values()].flatMap(({models,kind,animal,row})=>
                 models.map(m=>({...m,kind,animal,index:row*columns+m.index}))) : catalog.models;
@@ -37,14 +39,14 @@ const small = process.argv.includes('--small');
             const ctx = sample.getContext('2d',{willReadFrequently:true});
             const frame = () => new Promise(requestAnimationFrame);
             for (const {id,index,animal,kind=cats?'cat':'dog'} of models) {
-                if(small) slot.dataset.animal = animal;
-                slot.dataset[small?'smallPetModel':kind+'Model'] = id;
+                if(small || winter) slot.dataset.animal = winter ? catalog.animal : animal;
+                slot.dataset[small || winter?'smallPetModel':kind+'Model'] = id;
                 const start = performance.now();
                 let canvas;
                 do {
                     if (performance.now()-start>8000) throw Error('Missing model '+id);
                     await frame();
-                    canvas = slot.querySelector('canvas[data-model="'+kind+':'+id+'"]');
+                    canvas = slot.querySelector('canvas[data-model="'+(winter?catalog.kind:kind)+':'+id+'"]');
                 } while (!canvas);
                 sample.width = canvas.width;
                 sample.height = canvas.height;
@@ -61,9 +63,9 @@ const small = process.argv.includes('--small');
                     index%columns*size,Math.floor(index/columns)*size,size,size);
             }
             return sheet.toDataURL('image/webp',.88);
-        },{cats,small});
+        },{cats,small,winter});
         if (!data.startsWith('data:image/webp;')) throw Error('WebP encoding unavailable');
-        const target = small ? 'small-pets' : cats ? 'cat-models' : 'dog-models';
+        const target = winter ? 'winter-companion' : small ? 'small-pets' : cats ? 'cat-models' : 'dog-models';
         fs.writeFileSync(path.join(root,'assets',target+'.webp'),Buffer.from(data.split(',')[1],'base64'));
     } finally { await browser.close(); }
 })().catch(error => {console.error(error);process.exitCode=1;});

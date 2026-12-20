@@ -1074,7 +1074,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 .dog-portrait { background-image: url(assets/dog-models.webp?v=2); }
 .cat-portrait { background-image: url(assets/cat-models.webp?v=1); }
 .small-portrait { background-image: url(assets/small-pets.webp?v=1); }
-.small-portrait.winter-portrait { background: url(assets/winter-companion.webp) center / contain no-repeat; }
+.small-portrait.winter-portrait { background-image: url(assets/winter-companion.webp?v=2); }
 .pet-scene-fallback :is(.dog-portrait,.cat-portrait,.small-portrait) { width: auto; height: 77%; max-width: 100%; aspect-ratio: 1; }
 #coverModes {
     flex: 1; display: grid; grid-template-columns: 2fr 3fr; background: var(--canvas);
@@ -1491,6 +1491,11 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage .hero-pet-scene :is(.pet-scene-canvas,.pet-scene-fallback), #homePage .hero-pet-scene.has-model::before {
         translate: -7% 0;
     }
+    /* Leave room for the curled tail beside the rotation control. */
+    #homePage .hero-pet-scene[data-animal="🐊"] :is(.pet-scene-canvas,.pet-scene-fallback),
+    #homePage .hero-pet-scene[data-animal="🐊"].has-model::before {
+        translate: -14% -3px;
+    }
     #homePage .studio-welcome.park-sky .pet-landscape::after {
         background: linear-gradient(95deg,#082d25d4,#0c2b21a8 39%,transparent 73%);
     }
@@ -1502,6 +1507,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePetPhoto { width: 42px; height: 42px; }
     #homePage .hero-pet-scene { height: min(46vw,205px); }
     #homePage .scene-rotate { height: 40px; width: 40px; right: 6px; bottom: 10px; }
+    #homePage .hero-pet-scene[data-animal="🐊"] .scene-rotate { right: 0; bottom: 5px; }
     #homePage .care-overview { grid-column: 1; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0; padding: 4px 0; border-radius: 20px; }
     #homePage .overview-item + .overview-item::before { inset: 12px auto 12px 0; width: 1px; height: auto; }
     #homePage .overview-item {

@@ -60,3 +60,26 @@ const PetCareSmall = (() => {
     ]);
     return catalogs;
 })();
+
+// Separate atlas and account-gated selector. A costume never changes the recorded breed.
+const PetCareWinter = (() => {
+    const catalog = createBreedCatalog(4, add => {
+        function look(id,name,keywords,mink,trim,wool,knit,light,extra) {
+            add(id,name,keywords,{look:id,coatOnly:true,mink,trim,wool,knit,light,...extra});
+        }
+        look('frost','Синий помпон','классика|синяя шапка|коричневая шуба');
+        look('labrador','Лабрадор в белом','лабрадор в белой шубе|пёс|лабрадор ретривер|labrador',0xf3f6ff,0xffffff,0x437fb4,0x89c9e8,0xc0d9fc);
+        look('earflaps','Ушанка','клетка|красная шуба',0xaf303a,0xe7dcd5,0x583944,0x9d8585,0xff8a66,{plaid:true});
+        look('sailor','Морской волк','капитан|матрос|якорь',0x1d3b6b,0xf5ebd7,0xcb3945,0xf5f2e7,0x2d99c4);
+        look('toadstool','Мухомор','лес|гриб|зелёная шуба',0x386443,0xd6e69b,0xda393b,0xf57757,0x87be64);
+        look('bunny','Зефирный заяц','зайчик|кролик|розовая шуба',0xf098b1,0xffedeb,0xd83869,0xffabc3,0xffd5ec);
+        look('aviator','Полярный пилот','авиатор|очки|лётчик',0x985032,0xf4cb99,0x573635,0x57d6dc,0xd68758);
+        look('wizard','Звездочёт','маг|волшебник|звёзды|фиолетовая шуба',0x413480,0xbfb5fc,0x7354ca,0x65e5ff,0x9071e4);
+        look('panda','Панда','медвежонок|чёрно-белая шуба',0xf0f0ef,0x353144,0x282534,0xc5b7df,0xe9e9ff);
+        look('orange','Мандаринка','мандарин|апельсин|оранжевая шуба',0xf06e25,0xffdfb2,0x137866,0x72c445,0xffb458);
+        look('dj','Диджей','музыка|наушники|меломан',0x282052,0x8c65eb,0x147889,0x60ffe0,0x4a54bf);
+        look('chef','Шеф-повар','кулинар|поварёнок|ложка',0xf5efe4,0xc94147,0x982e45,0xff807b,0xffe6d6);
+    });
+    return {...catalog, animal:'🐊',kind:'crocodile',field:'smallPetModel',label:'крокодила',
+        example:'нильский крокодил',defaultId:catalog.models[0].id,alphabetic:catalog.models};
+})();
