@@ -1131,6 +1131,10 @@ async function savePet() {
     const breed = breedInput ? breedInput.value.trim() : "";
     const weight = weightInput ? weightInput.value : "";
     const animal = animalInput ? animalInput.value : "🐶";
+    if (!animal || (animal === "🐊" && !PetCareExperience.hasWinterPet())) {
+        alert("Выберите доступный тип животного.");
+        return;
+    }
     const chipNumber = chipInput?.value.trim() || "";
 
     if (!name) {
@@ -4249,7 +4253,7 @@ async function getPetCareUser(redirect = false) {
 
 async function openMainAfterLogin(user, token = ++activeDataLoadToken) {
     const userId = user.id;
-    await loadDataFromDatabase(userId, token);
+    await Promise.all([loadDataFromDatabase(userId, token), window.PetCareExperience?.prepareAnimals(user)]);
     if (token !== activeDataLoadToken || activeUserId !== userId) return;
 
     clearAuthFields();
@@ -4394,6 +4398,11 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
         return;
     }
 
+    if (event === "USER_UPDATED" && activeUserId && session?.user?.id === activeUserId) {
+        window.PetCareExperience?.prepareAnimals(session.user).then(() => {
+            if (activeUserId === session.user.id) updatePetOnScreen();
+        });
+    }
     if (event === "SIGNED_OUT") showSignedOut();
 });
 

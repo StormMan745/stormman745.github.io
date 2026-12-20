@@ -1074,6 +1074,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 .dog-portrait { background-image: url(assets/dog-models.webp?v=2); }
 .cat-portrait { background-image: url(assets/cat-models.webp?v=1); }
 .small-portrait { background-image: url(assets/small-pets.webp?v=1); }
+.small-portrait.winter-portrait { background: url(assets/winter-companion.webp) center / contain no-repeat; }
 .pet-scene-fallback :is(.dog-portrait,.cat-portrait,.small-portrait) { width: auto; height: 77%; max-width: 100%; aspect-ratio: 1; }
 #coverModes {
     flex: 1; display: grid; grid-template-columns: 2fr 3fr; background: var(--canvas);

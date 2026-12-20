@@ -408,7 +408,161 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
         };
     }
 
-    const pose=kind==='fish' ? buildFish() : kind==='turtle' ? buildTurtle()
+    function buildCrocodile() {
+        pet.position.x=-.075;
+        const pine=0x27826c, jade=0x46b786, mint=0x9fe48e, butter=0xfff3d9;
+        const mink=0x834638, sable=0x542c2a, ivory=0xfff1de;
+        const wool=0x406ccb, knit=0x699ef7, ice=0xe6faff;
+        const light=new T.Color(0xbf7661), moss=new T.Color(mint);
+        const body=group(pet,0,0,-.08);
+        const head=group(body,0,1.505,.012);
+        const tint=(p,c,u,v)=>c.lerp(moss,.13+.27*Math.max(0,v)+.12*Math.max(0,p.y));
+        // Tapered cross sections follow the spine through the rounded tail tip.
+        const tail=group(pet,.05,.27,-.32);
+        const path=new T.CatmullRomCurve3([[0,0,0],[.17,-.08,-.28],[.51,-.14,-.38],
+            [.83,-.16,-.28],[.982,-.064,-.04],[1.062,.087,.075],[1.077,.244,.09]].map(v=>new T.Vector3(...v)));
+        const tailSkin=sculpt(tail,[[0,0,0],[.05,.26,.23],[.28,.197,.18],[.57,.14,.131],
+            [.82,.08,.08],[.96,.038,.045],[1,0,0]],jade,(p,c,u,v)=>{
+            const pos=path.getPoint(p.y), tangent=path.getTangent(p.y);
+            const outward=new T.Vector3(tangent.z,0,-tangent.x).normalize();
+            const up=new T.Vector3().crossVectors(tangent,outward);
+            const width=p.x, height=p.z;
+            p.copy(pos.addScaledVector(outward,-width).addScaledVector(up,height));
+            c.lerp(moss,clamp(-v*.95));
+        },24,7,.54);
+        tailSkin.name='curled-tail';
+        for(let i=0;i<8;i++){
+            const t=.18+i*.102, point=path.getPoint(t), r=.099*(1-t)+.017;
+            const crest=sculpt(tail,[[-r,0,0],[-.32*r,r,r],[.38*r,.76*r,.72*r],
+                [1.12*r,.31*r,.37*r],[1.23*r,0,0]],pine,null,12,2);
+            crest.position.set(point.x,point.y+.218*(1-t)+.013,point.z);
+            crest.rotation.z=.38;
+        }
+        // A plush coat with vertical fur locks, a turned hem and a pair of lapels.
+        const fur=(p,c,u,v)=>{
+            const streak=Math.cos(19*Math.atan2(u,v)+p.y*1.6);
+            c.lerp(light,.13+.12*streak+.1*v).multiplyScalar(.92+.055*Math.sin(p.y*40+u*5));
+        };
+        function fleece(parent,x,y,z,w,h,d,color=ivory){
+            const trim=sculpt(parent,[[-h,0,0],[-h*.78,w*.76,d*.76],[0,w,d],
+                [h*.77,w*.76,d*.76],[h,0,0]],color,(p,c,u,v)=>{
+                const k=1+.026*Math.sin(13*Math.atan2(u,v)+9*p.y);
+                p.x*=k;p.z*=k;c.multiplyScalar(.94+.09*v+.07*Math.sin(35*u+22*p.y));
+            },36,4);
+            trim.position.set(x,y,z);
+            coat(trim,.039);
+            return trim;
+        }
+        const jacket=sculpt(body,[[.273,0,0],[.304,.47,.343],[.395,.544,.418],[.62,.534,.417],
+            [.93,.47,.358],[1.119,.454,.31],[1.21,.23,.22],[1.23,0,0]],mink,fur,60,6);
+        coat(jacket,.034);
+        fleece(body,0,.288,0,.596,.118,.461);
+        curve(body,sable,[[0,.315,.409],[0,.58,.422],[0,.81,.39],[0,1,.335]],.018);
+        ball(body,wool,0,1.124,.122,.41,.191,.329);
+        curve(body,knit,[[-.27,1.19,.347],[.04,1.137,.451],[.3,1.176,.328]],.032);
+        for(const y of [.505,.713]){
+            const z=y<.6?.423:.414;
+            ball(body,sable,0,y,z,.092,.092,.029);
+            ball(body,wool,0,y,z+.017,.078,.078,.031);
+            for(const sign of sides)ball(body,0x1d3255,sign*.026,y,z+.046,.013);
+            curve(body,ice,[[-.026,y,z+.048],[0,y,z+.055],[.026,y,z+.048]],.008);
+        }
+        const arms=[];
+        for(const side of sides){
+            const foot=group(pet,side*.294,.088,.144);
+            foot.rotation.y=side*.19;
+            ball(foot,jade,0,0,0,.215,.136,.308);
+            for(const i of [-1,0,1]){
+                const z=.226-.034*i*i;
+                ball(foot,0x6abf78,.103*i,-.028,z,.083,.086,.131);
+                ball(foot,butter,.105*i,-.034,z+.108,.037,.031,.051);
+            }
+            const lapel=fleece(body,side*.264,1.073,.323,.162,.369,.137);
+            lapel.rotation.z=-side*.773;
+            lapel.rotation.x=-.48;
+            fleece(body,side*.325,1.188,-.079,.229,.148,.343).rotation.z=side*.09;
+            const arm=group(body,side*.45,.972,.012);
+            arms.push(arm);
+            const sleeve=sculpt(arm,[[-.467,0,0],[-.42,.19,.19],[-.281,.193,.19],
+                [-.03,.187,.178],[.095,.138,.14],[.143,0,0]],mink,fur,30,4);
+            coat(sleeve,.04);
+            fleece(arm,0,-.422,0,.212,.113,.211);
+            ball(arm,jade,0,-.54,.014,.134,.152,.147);
+            for(const i of [-1,0,1])ball(arm,0x72be74,i*.067,-.634+.021*i*i,.066,.049,.091,.063);
+            ball(arm,mint,-side*.11,-.543,.103,.057,.086,.058);
+        }
+        // The folded brim stays behind the brows even while the pompom bobs.
+        const hat=group(head,0,.393,-.135);
+        hat.rotation.set(-.365,0,.206);
+        const stitch=(p,c,u,v)=>{
+            const a=Math.atan2(u,v);
+            const rib=Math.cos(38*a+.28*Math.sin(52*p.y));
+            const k=1+.016*rib;
+            p.x*=k;p.z*=k;
+            c.multiplyScalar(.94+.114*rib+.023*Math.sin(92*p.y));
+        };
+        sculpt(hat,[[-.063,0,0],[.008,.455,.385],[.151,.472,.399],
+            [.292,.374,.337,0,-.047],[.389,.215,.206,-.02,-.124],
+            [.423,0,0,-.025,-.18]],wool,stitch,114,6);
+        const brim=sculpt(hat,[[-.07,0,0],[-.069,.424,.347],[-.042,.522,.423],
+            [.07,.533,.439],[.124,.506,.426],[.137,.457,.398],[.14,0,0]],knit,stitch,114,4);
+        coat(brim,.012);
+        const bobble=group(hat,-.153,.379,-.022);
+        fleece(bobble,-.043,.141,.04,.181,.177,.176,ice);
+        // A stitched snowflake follows the knit cap as the head tilts.
+        const patch=group(hat,.234,.039,.398);
+        patch.rotation.y=.432;
+        for(let i=0;i<3;i++)ball(patch,ice,0,0,0,.012,.074,.012).rotation.z=i*Math.PI/3;
+        sculpt(head,[[-.353,0,0],[-.325,.352,.32],[-.189,.561,.444],[.022,.608,.485],
+            [.263,.521,.414],[.427,.345,.317],[.479,0,0]],jade,tint,44,5,.59);
+        for(let i=0;i<3;i++)ball(head,pine,0,.132-i*.083,-.418-i*.017,.065,.091,.092);
+        const jaw=group(head,0,-.11,.115);
+        const chin=group(jaw,0,0,0);
+        chin.rotation.x=Math.PI/2;
+        sculpt(chin,[[-.181,0,0],[0,.41,.107,.033],[.23,.447,.116,.071],
+            [.444,.412,.098,.081],[.604,.369,.092,.072],[.722,.257,.081,.055],[.799,0,0,.026]],butter,null,36,4,.58);
+        ball(jaw,0x592036,0,.022,.399,.399,.087,.367);
+        const tongue=group(jaw,0,.023,.564);
+        sculpt(tongue,[[-.05,0,0],[-.023,.128,.213,.04],[.012,.151,.225,.046],
+            [.04,.107,.188,.038],[.053,0,0,.025]],0xfa828c,p=>{p.y-=1.57*Math.max(0,p.z-.116)**2;},28,4,.42);
+        curve(tongue,0xe25873,[[0,.054,.047],[0,.05,.106],[0,.035,.186]],.006);
+        const muzzle=group(head,0,0,0);
+        muzzle.rotation.x=Math.PI/2;
+        sculpt(muzzle,[[.02,0,0],[.195,.524,.179,-.05],[.372,.51,.151,-.013],
+            [.536,.441,.136,.013],[.704,.448,.158,.016],[.825,.414,.16,-.016],
+            [.894,.339,.142,-.037],[.958,0,0,-.025]],jade,tint,44,5,.56);
+        for(const side of sides){
+            ball(head,jade,side*.27,.26,.169,.286,.311,.265);
+            eye(head,side,.26,.29,.376,.196,.183,0x5daac5);
+            const blush=ball(head,0xf39786,side*.486,.033,.316,.104,.051,.035);
+            blush.rotation.y=side*.828;
+            ball(head,0x83d988,side*.211,.127,.805,.104,.074,.113);
+            ball(head,0x23634c,side*.211,.173,.855,.045,.036,.043);
+            curve(head,0x245440,[[side*.515,-.047,.315],[side*.491,-.093,.393],
+                [side*.413,-.118,.514],[side*.375,-.101,.617]],.011);
+            ball(head,pine,side*.515,-.047,.315,.024);
+            for(const [x,y,z,r] of [[.581,.094,.084,.044],[.588,.032,.011,.029],[.55,.122,-.096,.036],
+                [.573,.002,-.112,.024],[.441,.012,.607,.018],[.441,.065,.706,.022]]){
+                ball(head,0x368561,side*x,y,z,r*.55,r,r);
+            }
+            sculpt(head,[[-.09,0,0],[-.082,.021,.022],[-.037,.044,.04],[.042,.04,.034],
+                [.049,0,0]],0xfff9ef,null,16,3,.42).position.set(side*.29,-.091,.883);
+        }
+        return t=>{
+            const breath=Math.sin(t*2.35), glance=Math.sin(t*1.14);
+            const hello=pulse(t%7.5,1.1,2.52);
+            body.scale.y=1+.01*breath;
+            head.rotation.set(.013+.042*breath-.036*hello,.013+.146*glance,.065*Math.sin(t*1.65)+.116*hello);
+            bobble.rotation.z=.174*Math.sin(t*2.7)+.39*hello*Math.sin(t*8);
+            jaw.rotation.x=.165+.029*breath+.074*hello;
+            tongue.rotation.x=.05+.099*Math.sin(t*5.2);
+            tail.rotation.y=.097*Math.sin(2*t);
+            arms[0].rotation.set(-.27+.041*glance,0,-.264);
+            arms[1].rotation.set(-.37-.27*hello,0,.34+hello*(1.71+.25*Math.sin(t*11)));
+        };
+    }
+
+    const pose=kind==='crocodile' ? buildCrocodile() : kind==='fish' ? buildFish() : kind==='turtle' ? buildTurtle()
         : kind==='bird' || kind==='parrot' ? buildBird() : buildMammal();
     return ms=>{
         const t=ms*.001;
@@ -416,6 +570,7 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
         if(kind!=='fish'){
             const blink=Math.max(pulse(t%5.8,1.06,.194),pulse(t%5.8,4.31,.246));
             for(const lid of eyes) lid.scale.y=1-.961*blink;
+            if(kind==='crocodile')eyes[1].scale.y*=1-.964*pulse(t%7.5,2.1,.42);
         }
     };
 }

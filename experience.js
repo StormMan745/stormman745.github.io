@@ -93,6 +93,33 @@
     }
 
     const labels = { '🐶': 'Собака', '🐕': 'Щенок', '🐱': 'Кошка', '🐰': 'Кролик', '🐹': 'Хомяк', '🐦': 'Птица', '🦜': 'Попугай', '🐢': 'Черепаха', '🐠': 'Рыбка' };
+    // A cosmetic option for one confirmed account. No address or user ID in the public build.
+    const winterAnimal = '🐊', winterTitle = 'Крокодил в шубе';
+    const winterOption = new Option(winterTitle+' '+winterAnimal, winterAnimal);
+    let winterOwner = null, accountRevision = 0;
+    const hasWinterPet = () => !!winterOwner && winterOwner === activeUserId;
+    async function prepareAnimals(user) {
+        const revision = ++accountRevision;
+        let matches = false;
+        if (user?.id && user.email_confirmed_at && user.email) {
+            try {
+                const bytes = new TextEncoder().encode('petcare:winter:'+user.id+':'+user.email.trim().toLowerCase());
+                const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+                matches = Array.from(digest,byte=>byte.toString(16).padStart(2,'0')).join('') === '380575d9c9188bc93bffbe28f4f5acf38d7312048142a7691f054b1eb4fc7305';
+            } catch { /* Missing Web Crypto must never block login. */ }
+        }
+        if (revision !== accountRevision || (user && activeUserId !== user.id)) return;
+        winterOwner = matches ? user.id : null;
+        if (matches) {
+            labels[winterAnimal] = winterTitle;
+            if (!winterOption.isConnected) document.getElementById('animalInput').add(winterOption);
+        } else {
+            delete labels[winterAnimal];
+            winterOption.remove();
+            for (const slot of document.querySelectorAll('.pet-scene[data-animal="🐊"]')) setScene(slot,null);
+            if (document.getElementById('petModelName').textContent === winterTitle) previewPet();
+        }
+    }
     // Keep the visual choice separate from the breed used in the pet's records.
     const dogs = {...PetCareDogs, kind:'dog', field:'dogModel', label:'собаки', example:'корги'};
     const cats = {...PetCareCats, kind:'cat', field:'catModel', label:'кошки', example:'мейн-кун'};
@@ -111,11 +138,19 @@
         return node;
     }
     function petPortrait(pet) {
+        if (pet?.animal === winterAnimal) {
+            if (!hasWinterPet()) return '🐾';
+            const node = document.createElement('span');
+            node.className = 'small-portrait winter-portrait';
+            node.setAttribute('aria-hidden', 'true');
+            return node;
+        }
         const catalog = catalogFor(pet?.animal);
         return catalog && portrait(modelFor(pet,catalog),catalog);
     }
     function setScene(element, pet) {
         if (!element) return;
+        if (pet?.animal === winterAnimal && !hasWinterPet()) pet = null;
         const animal = pet?.animal || '🐶';
         const catalog = catalogFor(pet?.animal);
         const selected = catalog && modelFor(pet,catalog);
@@ -128,7 +163,7 @@
         const caption = [labels[pet?.animal] || 'питомец',selected?.name].filter(Boolean).join(' · ');
         element.setAttribute('aria-label', 'Объёмная модель · '+caption);
         const fallback = element.querySelector('.pet-scene-fallback');
-        if (fallback) fallback.replaceChildren(selected ? portrait(selected,catalog) : pet?.animal || '🐾');
+        if (fallback) fallback.replaceChildren(petPortrait(pet) || pet?.animal || '🐾');
     }
     const welcome = document.querySelector('.studio-welcome');
     const greetings = { morning: 'Доброе утро!', day: 'Добрый день!', dusk: 'Добрый вечер!', night: 'Доброй ночи!' };
@@ -469,6 +504,7 @@
         coverDialog.querySelectorAll('.cover-photo').forEach(image => image.removeAttribute('src'));
     });
     window.addEventListener('petcare:account-reset', () => {
+        prepareAnimals(null);
         coverDialog.close();
         hasPet = false;
         showCover(null);
@@ -528,7 +564,8 @@
         setScene(document.querySelector('[data-pet-scene="preview"]'), draft);
         const selected = catalog && modelFor(draft,catalog);
         document.getElementById('petModelName').textContent = selected ? selected.name : labels[animal];
-        document.getElementById('petModelHint').textContent = !catalog ? 'Фото останется в профиле.'
+        document.getElementById('petModelHint').textContent = animal === winterAnimal && hasWinterPet() ? 'Поверните крокодила, чтобы рассмотреть шубу и хвост.'
+            : !catalog ? 'Фото останется в профиле.'
             : modelInput.value ? 'Модель меняет только вид заставки.'
             : catalog.animal ? 'Подбираем по виду или породе. Можно выбрать вручную.'
             : selected !== catalog.models[0] ? 'Подобрали по породе. Можно выбрать другую модель.'
@@ -941,5 +978,5 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', connectMotion, { once: true });
     else queueMicrotask(connectMotion);
-    window.PetCareExperience = { updatePet, previewPet, petPortrait, animalName: animal => labels[animal], updateSummary, hidePasswords, icon, slide, navigate, prepareEntry, entryError };
+    window.PetCareExperience = { updatePet, previewPet, petPortrait, prepareAnimals, hasWinterPet, animalName: animal => labels[animal], updateSummary, hidePasswords, icon, slide, navigate, prepareEntry, entryError };
 })();

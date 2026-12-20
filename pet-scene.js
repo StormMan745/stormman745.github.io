@@ -866,7 +866,7 @@ async function createEngine() {
         tail = companion = null;
         const domestic = ['dog','puppy','cat'].includes(kind);
         const catalog = domestic ? (kind === 'cat' ? PetCareCats : PetCareDogs) : PetCareSmall.get(activeSlot.dataset.animal);
-        const style = catalog.byId.get(breed)?.style || (domestic ? {} : catalog.models[0].style);
+        const style = catalog?.byId.get(breed)?.style || (domestic ? {} : catalog?.models[0].style || {});
         const top = kind === 'cat' ? .25+.43*((style.flap || 1)-1)+(style.lynx ? .12 : 0)
             : earProfiles[style.ears]?.[0] || (style.curls || style.crest || style.topknot ? .37 : .25);
         const rise = (style.height || 1) - 1 + (top-.25)*1.12;
@@ -957,7 +957,7 @@ async function chooseSlot() {
     const slot = slots.find(item => !item.hidden && (!coverDialog?.open || item.dataset.petScene === 'cover')
         && item.getClientRects().length && item.closest('.page')?.style.display !== 'none');
     if (!slot) { activeSlot = null; visible = false; resume(); return; }
-    const kind = kinds[slot.dataset.animal] || 'dog';
+    const kind = slot.dataset.animal === '🐊' && PetCareExperience.hasWinterPet() ? 'crocodile' : kinds[slot.dataset.animal] || 'dog';
     const breed = PetCareSmall.has(slot.dataset.animal) ? slot.dataset.smallPetModel
         : kind === 'cat' ? slot.dataset.catModel : slot.dataset.dogModel;
     const animal = kind + (breed ? ':' + breed : '');
