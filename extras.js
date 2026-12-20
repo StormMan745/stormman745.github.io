@@ -106,7 +106,7 @@
         ['Профиль владельца', 'Имя, фото и контакты', 'аватар фотография имя телефон город', () => showProfile()],
         ['Семейный уход', 'Участники и приглашения к уходу за питомцем', 'приглас приглашен семья доступ совместный уход близкие', () => PetCareCare.openMembers()],
         ['Мои данные', 'Архив, резервные копии и настройки приватности', 'архив выгруз скач экспорт резерв синхрон аккаунт', () => PetCareCare.openPrivacy()],
-        ['Сообщить о проблеме', 'Свяжитесь с поддержкой PetCare', 'поддержк жалоб баг ошибк проблем обратн', () => $('profilePage').querySelector('[data-care="support"]').click()]
+        ['Сообщить о проблеме', 'Поддержка и мои обращения', 'поддержк жалоб баг ошибк проблем обратн обращен входящ', () => $('profilePage').querySelector('[data-care="support"]').click()]
     ].map(([title, detail, aliases, activate]) => ({
         title, detail, activate, nameWords: featureWords(title), keywords: featureWords(detail + ' ' + aliases)
     }));

@@ -146,7 +146,9 @@
             let hasJobs=false,documentsChanged=false;
             do {
                 checkedVersion=queueVersion;
-                const jobs=(await sync.all('outbox',uid)).sort((a,b)=>a.createdAt-b.createdAt);
+                // Small support requests can be sent even when a large upload is stuck.
+                const jobs=(await sync.all('outbox',uid)).sort((a,b)=>
+                    Number(b.type==='support-report')-Number(a.type==='support-report') || a.createdAt-b.createdAt);
                 guard();
                 if(!jobs.length)break;
                 hasJobs=true;
@@ -155,6 +157,10 @@
                     guard();
                     try{await process(job,client);}catch(error){
                         guard();
+                        if(job.type==='support-report'){
+                            window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'support_send_failed'}}));
+                            continue;
+                        }
                         if(['document_conflict','document_deleted','care_conflict','care_access_denied'].includes(error.message)){await updateJob(job,current=>({...current,errorCode:error.message}));window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:error.message}}));continue;}
                         throw error;
                     }

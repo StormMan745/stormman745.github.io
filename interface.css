@@ -2797,6 +2797,69 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     border-color: #ede3d2;
 }
 #profilePage .family-link .pc-icon { width: 28px; height: 28px; flex-shrink: 0; color: #96623e; margin: 0 6px; }
+#profilePage .support-link {
+    display:flex; width:100%; margin:14px 0; background:var(--accent-soft); border-color:#cfe4d8;
+}
+#profilePage .support-link .pc-icon { flex:none; width:26px; height:26px; margin:0 7px; color:var(--accent-text); }
+#supportPage [hidden], #supportPageStatus:empty, #supportHint:empty { display:none; }
+#supportPageContent { max-width:760px; margin:auto; grid-template-columns:minmax(0,1fr); gap:18px; }
+#supportPageStatus:not(:empty) { max-width:760px; margin:0 auto 14px; padding:12px 16px; border-radius:14px; background:var(--accent-soft); color:var(--accent-text); }
+#supportPageStatus[data-error=true] { background:#fff0e7; color:#8d4326; }
+#supportPage .support-tabs { display:flex; gap:4px; background:var(--canvas); border-radius:18px; padding:5px; }
+#supportPage .support-tabs button {
+    flex:1 1 0; min-width:0; min-height:46px; padding:7px; border:0; border-radius:14px;
+    background:transparent; color:var(--secondary); font:inherit; font-size:14px; font-weight:650;
+    line-height:1.25; box-shadow:none; cursor:pointer;
+}
+#supportPage .support-tabs button[aria-pressed=true] {
+    color:var(--accent-text); background:white; box-shadow:0 2px 6px #1f492319,inset 0 0 0 1px #3152460f;
+}
+#supportPage .support-form, #supportPage .support-ticket {
+    margin:0; background:var(--paper); border:1px solid var(--field-line); border-radius:22px; min-width:0;
+}
+#supportPage .support-form { padding:clamp(15px,3vw,26px); }
+#supportPage label { margin:0 0 9px; color:var(--ink); font-size:15px; }
+#supportPage .support-label, #supportPage .ticket-line, #supportPage .support-history-heading {
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+}
+#supportPage .support-label { margin:21px 0 9px; }
+#supportPage .support-label label, #supportPage :is(select,textarea,input), #supportPage .support-history-heading h3 { margin:0; }
+#supportPage :is(select,textarea,input[type=search]) { display:block; min-height:48px; border-radius:14px; font-size:16px; }
+#supportPage textarea { min-height:134px; line-height:1.5; resize:vertical; }
+#supportPage .support-consent { display:flex; align-items:center; gap:10px; min-height:44px; margin:12px 0 0; font-size:14px; font-weight:550; cursor:pointer; }
+#supportPage .support-consent input { flex:none; width:20px; height:20px; min-height:0; padding:0; }
+#supportPage .support-device { background:none; padding:0; box-shadow:none; border:none; font-size:14px; }
+#supportPage .support-device summary { min-height:38px; padding:7px 0; color:var(--accent-text); font-weight:550; }
+#supportPage .support-device p, #supportHint, #supportOffline, #supportLength, #supportPage .ticket-meta, #supportPage .support-ticket p { color:var(--secondary); font-size:13px; line-height:1.5; }
+#supportPage .support-form .primary-button { display:flex; width:100%; align-items:center; justify-content:center; gap:10px; min-height:51px; margin:16px 0 0; }
+#supportPage .support-form .primary-button:disabled { opacity:.62; }
+#supportFind { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px; }
+#supportPage .secondary-button { min-height:44px; margin:0; padding:10px 16px; font-size:14px; }
+#supportPage .support-history-heading { margin:14px 0 6px; }
+#supportReload { min-height:44px; background:none; border:0; color:var(--accent-text); font:inherit; font-size:14px; font-weight:650; cursor:pointer; }
+#supportList { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+#supportPage .support-ticket { padding:0; overflow-wrap:anywhere; }
+#supportPage .support-ticket summary { display:grid; gap:11px; padding:17px; list-style:none; font-weight:450; }
+#supportPage .support-ticket summary::-webkit-details-marker { display:none; }
+#supportPage .ticket-line { flex-wrap:wrap; gap:5px; }
+#supportPage .ticket-line strong { color:var(--ink); font-size:16px; }
+#supportPage .ticket-state { padding:5px 10px; color:var(--accent-text); background:var(--accent-soft); font-size:12px; font-weight:650; border-radius:20px; }
+#supportPage .is-pending .ticket-state { background:#fcf0d7; color:#795219; }
+#supportPage .ticket-preview { display:block; min-width:0; font-size:15px; line-height:1.5; white-space:pre-wrap; }
+#supportPage .support-ticket:not([open]) .ticket-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+#supportPage .ticket-meta { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-variant-numeric:tabular-nums; }
+#supportPage .ticket-meta .pc-icon { margin-left:auto; width:18px; height:18px; }
+#supportPage .support-ticket[open] .ticket-meta .pc-icon { transform:rotate(180deg); }
+#supportPage .support-ticket :is(p,button) { margin:0 17px 15px; }
+#supportPage .ticket-info { white-space:pre-line; }
+#supportPage .ticket-number { user-select:all; font-variant-numeric:tabular-nums; font-size:12px; }
+#supportPage .support-empty { text-align:center; color:var(--secondary); padding:28px 15px; background:var(--canvas); border-radius:16px; }
+#supportPage #supportNext { margin-top:14px; width:100%; }
+@media(max-width:400px) {
+    #supportPage .support-tabs button { font-size:12px; padding:5px 2px; }
+    #supportPage .ticket-meta { font-size:11px; gap:4px 7px; }
+    #supportPage .support-ticket summary { padding:14px; }
+}
 #ownerPreview { width: 88px; height: 88px; flex: none; }
 #ownerPreview svg { width: 32px; height: 32px; }
 #ownerForm [hidden] { display: none; }

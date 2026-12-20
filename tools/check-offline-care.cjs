@@ -104,7 +104,18 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     }
     if(body.action==='share-list')return reply([]);
     if(body.action?.startsWith('clinic-'))throw Error('Unexpected request from retired clinic import UI');
-    if(body.action==='support'){reports.push(body);return reply({id:'test-report'});}
+    if(body.action==='support'){
+     if(!reports.some(row=>row.id===body.id))reports.push({...body,actor});
+     return reply({id:body.id,created_at:new Date().toISOString()});
+    }
+    if(body.action==='support-history'){
+     const canReview=actor===uid,staff=body.scope==='inbox';
+     if(staff&&!canReview)return reply({error:'forbidden'},403);
+     if(body.scope==='access')return reply({canReview});
+     const items=reports.filter(row=>staff||row.actor===actor).filter(row=>!body.search||row.id.startsWith(body.search)||row.message.includes(body.search))
+       .map(({id,message,topic,diagnostics})=>({id,message,topic,createdAt:new Date().toISOString(),diagnostics:staff?diagnostics:null})).reverse();
+     return reply({items:items.slice(body.offset,body.offset+20),canReview,more:items.length>body.offset+20});
+    }
     if(body.action==='export-manifest')return reply({format:'petcare-export-v1',profile:profiles.get(actor),documents,files:[...objects.keys()].map(name=>({bucket_id:name.split('/')[0],name:name.split('/').slice(1).join('/')})),backups:[]});
     if(body.action==='export-file'){const bytes=objects.get(body.bucket+'/'+body.path);return route.fulfill({status:200,headers:{'Content-Type':'application/octet-stream','Access-Control-Allow-Origin':'*'},body:bytes});}
     if(body.action==='backups')return reply([]);
@@ -120,6 +131,58 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--support')){
+    page.setDefaultTimeout(7500);
+    await page.waitForFunction(()=>navigator.serviceWorker.controller);
+    const control=selector=>page.locator(selector);
+    const tab=name=>control('[data-support="'+name+'"]');
+    const send=control('#careSupportForm button[type=submit]');
+    const field=control('#careSupportMessage');
+    const cards=control('#supportList .support-ticket');
+    const capture=async name=>{
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'No page overflow: '+name);
+      await page.screenshot({path:path.join(root,'.tools/support-'+name+'.png')});
+    };
+    for(let n=0;n<22;n++)reports.push({actor:other,message:'Ошибка '+n+' <img onerror=alert(1)> '+'д'.repeat(90),id:crypto.randomUUID(),topic:'records'});
+    await control('.care-nav-more').click();
+    await control('#careMoreMenu [data-target="support"]').click();
+    await tab('inbox').waitFor();
+    await capture('form');
+    await field.fill('   ');await send.click();assert.equal(reports.length,22);
+    await field.fill('Черновик');await tab('inbox').click();
+    await cards.first().waitFor();assert.equal(await cards.count(),20);
+    await cards.first().locator('summary').click();assert.equal(await control('#supportList img').count(),0);
+    await page.setViewportSize({width:320,height:790});await capture('inbox');
+    await control('#supportNext').click();await page.waitForFunction(()=>document.querySelectorAll('.support-ticket').length===22);
+    await control('#supportFind input').fill('Ошибка 17 ');await control('#supportFind button').click();
+    await page.waitForFunction(()=>document.querySelectorAll('.support-ticket').length===1);
+    await tab('mine').click();await control('.support-empty').waitFor();
+    await tab('write').click();assert.equal(await field.inputValue(),'Черновик');
+    await control('#supportAttach').uncheck();
+    await control('#supportTopic').selectOption('reminders');
+    await field.fill('Моё обращение');
+    available=false;await context.setOffline(true);
+    await send.evaluate(button=>{button.click();button.click()});
+    await control('.support-ticket.is-pending').waitFor();
+    assert.equal(await cards.count(),1);
+    await page.reload();await page.waitForFunction(()=>activeUserId&&document.getElementById('homePage').style.display==='block');
+    await page.evaluate(()=>showProfile());await control('#profilePage [data-care="support"]').click();await tab('mine').click();
+    await control('.support-ticket.is-pending').waitFor();assert.equal(await tab('inbox').isVisible(),false);
+    available=true;await context.setOffline(false);
+    await page.waitForFunction(()=>document.querySelector('.ticket-state')?.textContent==='Доставлено');
+    assert.equal(reports.length,23);assert.equal(reports.at(-1).diagnostics,null);assert.equal(reports.at(-1).topic,'reminders');
+    await page.setViewportSize({width:1280,height:940});await capture('desktop');
+    await tab('inbox').click();await cards.first().waitFor();
+    await page.evaluate(auth=>supabaseClient.auth.setSession({access_token:auth.access_token,refresh_token:auth.refresh_token}),session(other));
+    await page.waitForFunction(id=>activeUserId===id&&document.getElementById('homePage').style.display==='block',other);
+    assert.equal(await control('#supportPageContent').textContent(),'');
+    await page.evaluate(()=>showProfile());await control('#profilePage [data-care="support"]').click();await tab('mine').click();
+    await cards.first().waitFor();assert.equal(await tab('inbox').isVisible(),false);
+    assert(!(await control('#supportList').textContent()).includes('Моё обращение'));
+    assert.deepEqual(errors,[]);
+    console.log('PASS: support entry, personal reports, staff inbox and search, pagination, draft, offline queue, privacy, reconnect, account isolation and layouts.');
+    return;
+  }
   if(process.argv.includes('--instant-start')){
     await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
     const key='sb-qexiyikdmdbdxgusqnee-auth-token';
@@ -875,7 +938,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   await page.evaluate(()=>PetCareCare.openMembers());await page.locator('[data-care="shared-open"]').click();await page.waitForFunction(()=>document.getElementById('sharedCarePageContent').textContent.includes('Shared visit'));assert(!await page.locator('#sharedCarePageContent').innerText().then(s=>s.includes('Never shared visit')));
   await page.locator('[data-care="shared-pet-edit"]').click();await page.locator('#sharedName').fill('Edited by helper');await page.locator('#sharedEditForm button[type="submit"]').click();await page.waitForFunction(()=>!document.getElementById('careDialog').open);assert.equal(profiles.get(other).data.pet.name,'Edited by helper');assert.equal(profiles.get(other).data.pets.find(p=>p.id==='pet-b-private').name,'Never shared');
   await page.evaluate(()=>PetCareCare.openPrivacy());const download=page.waitForEvent('download');await page.locator('[data-care="export-all"]').click();const archive=await download;const zipBuffer=fs.readFileSync(await archive.path());const entries=zipEntries(zipBuffer);assert(entries.some(e=>e.name==='account.json'));assert(entries.some(e=>e.name.endsWith('original.png')));assert(JSON.parse(entries.find(e=>e.name==='account.json').bytes).profile.data.healthRecords.some(r=>r.id==='offline-visit'));
-  await page.locator('[data-care="support"]').first().evaluate(e=>e.click());await page.locator('#careSupportMessage').fill('Тестовое описание проблемы');await page.locator('#careSupportForm button[type="submit"]').click();await page.waitForFunction(()=>document.getElementById('supportPageStatus').textContent.includes('test-report'));assert.equal(reports.length,1);assert.deepEqual(Object.keys(reports[0].diagnostics).sort(),['browser','errorCodes','online','pending','version']);assert(!JSON.stringify(reports[0]).includes('Офлайн запись'));
+  await page.locator('[data-care="support"]').first().evaluate(e=>e.click());await page.locator('#careSupportMessage').fill('Тестовое описание проблемы');await page.locator('#careSupportForm button[type="submit"]').click();await page.waitForFunction(()=>document.getElementById('supportPageStatus').textContent.includes('Отправлено'));assert.equal(reports.length,1);assert.deepEqual(Object.keys(reports[0].diagnostics).sort(),['browser','errorCodes','online','pending','version']);assert(!JSON.stringify(reports[0]).includes('Офлайн запись'));
   for(const width of [320,390,1440]){
    await page.setViewportSize({width,height:900});
    for(const screen of ['Pet','Health','Reminders','Stories','Profile','Assistant']){

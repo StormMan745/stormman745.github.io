@@ -9,17 +9,25 @@
     let consentVersion=0;
     const root=document.querySelector('.app');
     root.insertAdjacentHTML('afterbegin',`<div class="sync-status-bar" id="syncStatusBar" hidden><span role="status" aria-live="polite">Проверяю сохранение…</span><button type="button" data-care="sync-retry">Повторить</button><small id="fileQueueStatus"></small></div>`);
-    const panels=[['medicationPage','Курсы лекарств'],['vetSharePage','Карточка для ветеринара'],['careMembersPage','Семейный уход'],['sharedCarePage','Записи питомца'],['privacyPage','Мои данные'],['supportPage','Сообщить о проблеме']];
+    const panels=[['medicationPage','Курсы лекарств'],['vetSharePage','Карточка для ветеринара'],['careMembersPage','Семейный уход'],['sharedCarePage','Записи питомца'],['privacyPage','Мои данные'],['supportPage','Поддержка']];
     for(const [id,title] of panels){const section=E('section',null,'page care-page');section.id=id;section.style.display='none';section.innerHTML=`<div class="page-header"><button type="button" data-care="home" aria-label="Вернуться на главную">←</button><h2>${title}</h2></div><p class="care-status" id="${id}Status" role="status" aria-live="polite"></p><div class="care-content" id="${id}Content"></div>`;root.append(section);}
     root.insertAdjacentHTML('beforeend',`<dialog class="care-dialog" id="careDialog"><form method="dialog"><button class="care-close" aria-label="Закрыть">×</button></form><div id="careDialogContent"></div></dialog>`);
     const links=E('section',null,'care-hub');links.innerHTML='<div class="care-hub-heading"><span class="care-eyebrow">ВСЁ ПОД РУКОЙ</span><h3>Забота и ваши данные</h3><p>Ежедневные дела, помощь близких и сохранность записей.</p></div>';
-    for(const [label,action,icon,hint] of [['Курсы лекарств','medications','✚','Расписание приёмов и остаток препарата'],['Карточка для ветеринара','vet-share','▤','Передайте выбранные записи по временной ссылке'],['Мои данные','privacy','↓','Архив, резервные копии и управление доступом'],['Знакомство с PetCare','onboarding','✦','Три простых шага для начала'],['Сообщить о проблеме','support','?','Помощь и состояние уведомлений']]){const link=button('',''+action);link.classList.add('care-hub-link');const mark=E('span',icon,'care-hub-icon');mark.setAttribute('aria-hidden','true');const text=E('span',null,'care-hub-text');text.append(E('strong',label),E('small',hint));const arrow=E('span','↗','care-hub-arrow');arrow.setAttribute('aria-hidden','true');link.append(mark,text,arrow);links.append(link);}
+    for(const [label,action,icon,hint] of [['Курсы лекарств','medications','✚','Расписание приёмов и остаток препарата'],['Карточка для ветеринара','vet-share','▤','Передайте выбранные записи по временной ссылке'],['Мои данные','privacy','↓','Архив, резервные копии и управление доступом'],['Знакомство с PetCare','onboarding','✦','Три простых шага для начала']]){const link=button('',''+action);link.classList.add('care-hub-link');const mark=E('span',icon,'care-hub-icon');mark.setAttribute('aria-hidden','true');const text=E('span',null,'care-hub-text');text.append(E('strong',label),E('small',hint));const arrow=E('span','↗','care-hub-arrow');arrow.setAttribute('aria-hidden','true');link.append(mark,text,arrow);links.append(link);}
     const familyLink = button('', 'members');
     familyLink.classList.add('care-hub-link', 'family-link');
     const familyText = E('span', null, 'care-hub-text');
     familyText.append(E('strong','Семейный уход'), E('small','Пригласить близких или открыть общие дела'));
     familyLink.append(window.PetCareExperience.icon('pet'), familyText, E('span','↗','care-hub-arrow'));
-    $('profilePage').querySelector('.owner-card').after(familyLink);
+    const supportLink = button('', 'support');
+    supportLink.classList.add('care-hub-link','support-link');
+    const supportText = E('span', null, 'care-hub-text');
+    supportText.append(E('strong','Поддержка'),E('small','Отправить жалобу или посмотреть обращения'));
+    supportLink.append(window.PetCareExperience.icon('mail'),supportText,E('span','↗','care-hub-arrow'));
+    $('profilePage').querySelector('.owner-card').after(supportLink,familyLink);
+    const supportBack = $('supportPage').querySelector('.page-header button');
+    supportBack.dataset.care='support-back';
+    supportBack.setAttribute('aria-label','Вернуться в профиль');
     $('profilePage').insertBefore(links,$('profilePage').querySelector('.logout-button'));
     $('healthPage').querySelector('.health-passport').append(button('Курсы лекарств и приёмы →','medications'));
     $('remindersPage')?.querySelector('.push-settings-card')?.before(button('Курсы лекарств →','medications'));
@@ -230,7 +238,8 @@
             for(const {title,target,icon} of [
                 ...tabs.filter(t=>t.link.hasAttribute('data-in-more')),
                 {title:'Карта мест',target:'places',icon:'pin'},
-                {title:'Документы',target:'documents',icon:'folder'}
+                {title:'Документы',target:'documents',icon:'folder'},
+                {title:'Поддержка',target:'support',icon:'mail'}
             ]){
                 const control=button('','navigation-open',{target});
                 control.append(window.PetCareExperience.icon(icon),E('strong',target==='nav-stories'?'Фото и видео':title));
@@ -241,7 +250,7 @@
             const target=control.dataset.target;
             const open={'nav-vethelp':showVetHelp,'nav-stories':showStories,'nav-profile':showProfile,'nav-assistant':showAssistant,
                 'nav-pet':showPet,'nav-health':showHealth,'nav-reminders':showReminders,'nav-shops':showShops,
-                places:()=>showClinics(),documents:()=>window.PetCareDocuments?.open(''),
+                support:openSupport,places:()=>showClinics(),documents:()=>window.PetCareDocuments?.open(''),
                 'new-health':openHealthForm,'new-reminder':openReminderForm}[target];
             closeDialog();
             if(!activeUserId)return;
@@ -260,7 +269,7 @@
     const familyBack = $('sharedCarePage').querySelector('.page-header button');
     familyBack.dataset.care = 'members';
     familyBack.setAttribute('aria-label','Вернуться к семейному уходу');
-    const careScreens=new Set(['home','medications','vet-share','members','privacy','support','shared-open','setup-pet','setup-reminder','setup-document']);
+    const careScreens=new Set(['home','support-back','medications','vet-share','members','privacy','support','shared-open','setup-pet','setup-reminder','setup-document']);
     document.addEventListener('click',async event=>{
         const control=event.target.closest?.('[data-care]');
         if(!control||!actions[control.dataset.care])return;
@@ -282,7 +291,6 @@
     window.addEventListener('petcare:account-ready',()=>{initialiseCourses(appData);renderOnboarding();refreshQueue();if(navigator.onLine)recordEvent('active');queueMicrotask(checkInvitation);});
     function recordEvent(event){if(analyticsEnabled&&activeUserId&&['pet_added','reminder_created','active'].includes(event))files.queue({key:`${activeUserId}:analytics:${event}:${today()}`,userId:activeUserId,type:'analytics',event,day:today()}).catch(()=>{});}
     files.register('analytics',async job=>{await files.platform('analytics-event',{event:job.event,day:job.day},job.userId);});
-    files.register('support-report',async job=>{const result=await files.platform('support',{id:job.id,message:job.message,diagnostics:job.diagnostics},job.userId);if(activeUserId===job.userId&&$('supportPage').style.display!=='none')message('supportPage','Сообщение сохранено. Номер обращения: '+result.id);});
     const reportedErrors=new Set();
     function recordError(code){if(!analyticsEnabled||!activeUserId)return;const key=`${activeUserId}:error:${code}:${today()}`;if(reportedErrors.has(key))return;reportedErrors.add(key);files.queue({key,userId:activeUserId,type:'client-error',code,version:sync.version}).catch(()=>{});}
     files.register('client-error',job=>files.platform('client-error',{code:job.code,version:job.version},job.userId));
@@ -820,12 +828,270 @@
             }catch{$('deleteAccountPassword').value='';$('deleteAccountError').textContent='Не удалось завершить удаление. Проверьте пароль и интернет. Если связь прервалась, повторите: сервер продолжит очистку.';}finally{control.disabled=false;}
         });
     }
-    function diagnostics(){const ua=navigator.userAgent;const browser=ua.match(/(Firefox|Edg|Chrome|Version)\/(\d+)/);return {version:sync.version,browser:browser?browser[1]+' '+browser[2]:'unknown',online:navigator.onLine,pending:sync.state.pending,errorCodes:[...new Set(reportErrors)].slice(-20)};}
-    function openSupport(){page('supportPage');const content=$('supportPageContent');content.innerHTML='<p>Опишите, какое действие не получилось. К сообщению будут приложены только сведения, показанные ниже. Личные записи, чат, фото и документы автоматически не прикладываются.</p><form id="careSupportForm"><label for="careSupportMessage">Описание проблемы</label><textarea id="careSupportMessage" maxlength="3000" required rows="6"></textarea><details open><summary>Технические сведения</summary><pre id="careSupportDiagnostics"></pre></details><button class="primary-button" type="submit">Отправить сообщение в поддержку</button></form>';
-        const info=diagnostics();$('careSupportDiagnostics').textContent=JSON.stringify(info,null,2);
-        $('careSupportForm').addEventListener('submit',async event=>{event.preventDefault();try{await files.queue({userId:activeUserId,type:'support-report',id:crypto.randomUUID(),message:$('careSupportMessage').value.trim(),diagnostics:info});message('supportPage','Сообщение сохранено на устройстве. Отправка — при наличии связи.');$('careSupportMessage').value='';}catch{message('supportPage','Сохранить не удалось. Скачайте отчёт и проверьте место на устройстве.',true)}});
-        content.append(button('Скачать отчёт без отправки','download-diagnostics'));}
-    Object.assign(actions,{privacy:openPrivacy,support:openSupport,'export-all':exportArchive,'export-local':()=>saveJSON({format:'petcare-local-v1',exportedAt:new Date().toISOString(),data:appData},`PetCare-local-${today()}.json`),
+    function diagnostics(){
+        const browser=navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/(\d+)/);
+        const bundle=document.querySelector('script[src*="app.bundle.js"]')?.src;
+        const version=bundle&&new URL(bundle).searchParams.get('v');
+        return {version:version||sync.version,browser:browser?browser[1]+' '+browser[2]:'unknown',
+            online:navigator.onLine,pending:sync.state.pending,errorCodes:[...new Set(reportErrors)].slice(-20)};
+    }
+    const topics = new Map([['account','Вход и профиль'],['reminders','Напоминания'],['records','Записи и фото'],['other','Другое']]);
+    const reportNumber = id => '№ '+(id.length===36?id.slice(0,8).toUpperCase():id);
+    const historyKey = uid => 'support-history:'+uid;
+    const historyDate = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    let supportView;
+    function describeDevice(info) {
+        const lines=['Версия PetCare · '+info.version,'Браузер · '+info.browser,'Сеть · '+(info.online?'онлайн':'офлайн'),
+            'Ожидают отправки · '+info.pending];
+        if(info.errorCodes?.length) lines.push('Коды ошибок · '+info.errorCodes.join(', '));
+        return lines.join('\n');
+    }
+    function cacheOwnReports(uid,rows) {
+        // Only the last personal reports are available offline. The staff inbox stays in memory.
+        const guard=sync.accountGuard(uid);
+        return sync.mutate('preferences',historyKey(uid),previous=>{
+            guard();
+            const unique=new Map([...(previous?.items||[]),...rows].map(row=>[row.id,row]));
+            return {userId:uid,items:[...unique.values()].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,20)};
+        });
+    }
+    files.register('support-report',async job=>{
+        const guard=sync.accountGuard(job.userId);
+        const result=await files.platform('support',{id:job.id,topic:job.topic,message:job.message,diagnostics:job.diagnostics},job.userId);
+        guard();
+        if(!result?.id)throw Error('support_send_failed');
+        const row={id:result.id,message:job.message,topic:job.topic,createdAt:result.created_at||new Date(job.createdAt).toISOString()};
+        await cacheOwnReports(job.userId,[row]).catch(()=>{});
+        guard();
+        supportView?.delivered(row);
+    });
+    function reportCard(row,inbox) {
+        const card=E('details',null,'support-ticket');
+        const summary=E('summary');
+        const line=E('span',null,'ticket-line');
+        const state=row.pending?'В очереди':inbox?'Получено':'Доставлено';
+        line.append(E('strong',topics.get(row.topic)||'Обращение'),E('span',state,'ticket-state'));
+        const preview=E('span',row.message,'ticket-preview');
+        const time=E('time',historyDate.format(new Date(row.createdAt)));
+        const meta=E('span',null,'ticket-meta');
+        meta.append(time,E('span',reportNumber(row.id)),window.PetCareExperience.icon('down'));
+        summary.append(line,preview,meta);
+        card.append(summary);
+        if(row.pending) {
+            card.classList.add('is-pending');
+            card.append(E('p',navigator.onLine?'Отправка ещё не подтверждена.':'Отправим автоматически, когда появится связь.'));
+            if(navigator.onLine){
+                const retry=E('button','Повторить отправку','secondary-button');
+                retry.type='button';
+                retry.onclick=async()=>{retry.disabled=true;try{await files.flush()}finally{retry.disabled=false}};
+                card.append(retry);
+            }
+        } else {
+            const id=E('p',row.id,'ticket-number');
+            id.title='Номер обращения';
+            card.append(id);
+        }
+        if(row.diagnostics)card.append(E('p',describeDevice(row.diagnostics),'ticket-info'));
+        return card;
+    }
+    function openSupport(){
+        if(!activeUserId)return;
+        page('supportPage');
+        if(supportView){supportView.resume();return;}
+        const uid=activeUserId,content=$('supportPageContent');
+        content.innerHTML=`
+            <div class="support-tabs" role="group" aria-label="Поддержка">
+                <button type="button" data-support="write" aria-pressed="true">Написать</button>
+                <button type="button" data-support="mine" aria-pressed="false">Мои обращения</button>
+                <button type="button" data-support="inbox" aria-pressed="false" hidden>Входящие</button>
+            </div>
+            <form id="careSupportForm" class="support-form">
+                <label for="supportTopic">Тема</label>
+                <select id="supportTopic"><option value="">Выберите тему, если хотите</option></select>
+                <div class="support-label"><label for="careSupportMessage">Что случилось?</label><small id="supportLength">0 / 3000</small></div>
+                <textarea id="careSupportMessage" maxlength="3000" required rows="5" placeholder="Например, отметила прогулку, но напоминание пришло снова"></textarea>
+                <label class="support-consent"><input type="checkbox" id="supportAttach" checked>Приложить технические сведения</label>
+                <details class="support-device">
+                    <summary>Какие данные получит поддержка?</summary>
+                    <p>Личные записи, чат, фото и документы автоматически не прикладываются. Не указывайте пароли и коды в сообщении.</p>
+                    <p id="careSupportDiagnostics" class="ticket-info"></p>
+                    <button class="secondary-button" type="button" data-care="download-diagnostics">Скачать отчёт без отправки</button>
+                </details>
+                <button class="primary-button" type="submit">Отправить</button>
+                <p id="supportOffline" hidden>Сообщение сохранится на устройстве и отправится при подключении к сети.</p>
+            </form>
+            <section id="supportHistory" hidden>
+                <form id="supportFind" role="search">
+                    <input type="search" maxlength="100" aria-label="Поиск по тексту или номеру обращения" placeholder="Текст или номер">
+                    <button class="secondary-button" type="submit">Найти</button>
+                </form>
+                <div class="support-history-heading"><h3 id="supportHeading"></h3><button type="button" id="supportReload">Обновить</button></div>
+                <p id="supportHint" role="status"></p>
+                <div id="supportList"></div>
+                <button id="supportNext" type="button" class="secondary-button" hidden>Показать ещё</button>
+            </section>`;
+        const controls=content.querySelectorAll('[data-support]'), inbox=controls[2], form=$('careSupportForm');
+        const field=$('careSupportMessage'),topic=$('supportTopic'),attach=$('supportAttach'),search=$('supportFind').querySelector('input');
+        const list=$('supportList'),hint=$('supportHint'),next=$('supportNext'),submit=form.querySelector('button[type=submit]');
+        for(const [key,name] of topics)topic.add(new Option(name,key));
+        submit.prepend(window.PetCareExperience.icon('mail'));
+        let tab='write',rows=[],queued=[],offset=0,request=0,queueRead=0,query='',info;
+        const arrivals=new Map();
+        const live=()=>activeUserId===uid && supportView===view && $('supportPage').style.display!=='none';
+        const notice=(text,error=false)=>message('supportPage',text,error);
+        function updateForm(){
+            field.setCustomValidity('');
+            $('supportLength').textContent=field.value.length+' / 3000';
+            $('supportOffline').hidden=navigator.onLine;
+            info=diagnostics();
+            $('careSupportDiagnostics').textContent=attach.checked?describeDevice(info):'Будут отправлены только тема и ваше сообщение.';
+        }
+        function draw() {
+            if(!live() || tab==='write')return;
+            const key=query.toLowerCase().replace(/^№\s*/,'');
+            const matches=item=>item.message.toLowerCase().includes(key)||item.id.toLowerCase().startsWith(key);
+            const ids=new Set(rows.map(row=>row.id));
+            const waiting=tab==='mine'?queued.filter(row=>!ids.has(row.id)&&matches(row)):[];
+            const items=[...waiting,...rows];
+            const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.id));
+            list.replaceChildren();
+            for(const item of items) {
+                const card=reportCard(item,tab==='inbox');
+                card.dataset.id=item.id;card.open=opened.has(item.id);list.append(card);
+            }
+            if(!items.length&&!hint.textContent) list.append(E('p',query?'Ничего не найдено. Попробуйте другой запрос.':
+                tab==='mine'?'Здесь появятся ваши обращения.':'Входящих обращений пока нет.','support-empty'));
+        }
+        async function readQueue(){
+            const seq=++queueRead;
+            const jobs=await sync.all('outbox',uid).catch(()=>[]);
+            if(!live()||seq!==queueRead||tab!=='mine')return;
+            queued=jobs.filter(job=>job.type==='support-report').map(job=>({...job,pending:true})).sort((a,b)=>b.createdAt-a.createdAt);
+            draw();
+        }
+        async function loadHistory(append=false){
+            if(!live()||tab==='write')return;
+            const seq=++request,scope=tab,term=search.value.trim();
+            if(!append){offset=0;rows=[];query=term;}
+            const current=()=>live() && seq===request;
+            next.hidden=true;
+            hint.textContent='Загружаем обращения…';
+            draw();
+            if(scope==='mine')readQueue();
+            try{
+                if(!navigator.onLine)throw Error('offline');
+                const result=await files.platform('support-history',{scope,offset,search:query},uid);
+                if(!current())return;
+                inbox.hidden=!result.canReview;
+                if(scope==='inbox'&&!result.canReview)return select('mine');
+                offset+=result.items.length;
+                // A report may arrive after this list query started but before its response.
+                const recent=scope==='mine'&&!query?[...arrivals.values()].reverse():[];
+                rows=[...new Map([...recent,...rows,...result.items].map(r=>[r.id,r])).values()];
+                for(const row of result.items)arrivals.delete(row.id);
+                next.hidden=!result.more;
+                hint.textContent='';
+                if(scope==='mine'&&!query&&!append)cacheOwnReports(uid,result.items).catch(()=>{});
+            }catch(error){
+                if(!current())return;
+                if(scope==='inbox'){
+                    rows=[];
+                    if(['sync_http_403','authentication_required'].includes(error.message)){
+                        inbox.hidden=true;select('mine');notice('Нет доступа к входящим обращениям.',true);return;
+                    }
+                    hint.textContent='Для просмотра входящих нужно подключение. Проверьте сеть и нажмите «Обновить».';
+                }else{
+                    const cached=await sync.get('preferences',historyKey(uid)).catch(()=>null);
+                    if(!current())return;
+                    const key=query.toLowerCase().replace(/^№\s*/,'');
+                    if(!append&&cached?.userId===uid)rows=cached.items.filter(row=>row.message.toLowerCase().includes(key)||row.id.toLowerCase().startsWith(key));
+                    hint.textContent='Не удалось обновить список. Показаны обращения, сохранённые на устройстве.';
+                }
+            }
+            if(current())draw();
+        }
+        async function checkAccess(){
+            if(!navigator.onLine)return;
+            try{
+                const result=await files.platform('support-history',{scope:'access'},uid);
+                if(live())inbox.hidden=!result.canReview;
+            }catch{/* The local form and the personal outbox remain available. */}
+        }
+        function select(section){
+            if(!live()||section==='inbox'&&inbox.hidden)return;
+            request++;queueRead++;
+            tab=section;rows=[];queued=[];query='';search.value='';
+            notice('');list.replaceChildren();
+            controls.forEach(control=>control.setAttribute('aria-pressed',String(control.dataset.support===tab)));
+            form.hidden=tab!=='write';
+            $('supportHistory').hidden=tab==='write';
+            $('supportHeading').textContent=tab==='mine'?'Мои обращения':'Все входящие';
+            if(tab!=='write')loadHistory();
+            else updateForm();
+        }
+        const view={
+            resume(){updateForm();if(tab==='write')checkAccess();else loadHistory()},
+            delivered(row){
+                if(!live()||tab!=='mine')return;
+                arrivals.set(row.id,row);
+                if(!query){
+                    rows=[row,...rows.filter(existing=>existing.id!==row.id)];
+                    notice('Отправлено · '+reportNumber(row.id));
+                    draw();
+                }
+            },
+            refresh(){if(live()&&tab==='mine')readQueue()},
+            suspend(){
+                request++;queueRead++;rows=[];queued=[];list.replaceChildren();arrivals.clear();notice('');
+                search.value='';query='';
+                if(tab==='inbox'){tab='write';inbox.hidden=true;form.hidden=false;$('supportHistory').hidden=true;
+                    controls.forEach(control=>control.setAttribute('aria-pressed',String(control.dataset.support===tab)));}
+            }
+        };
+        supportView=view;
+        controls.forEach(control=>control.onclick=()=>select(control.dataset.support));
+        $('supportFind').onsubmit=event=>{event.preventDefault();loadHistory()};
+        search.oninput=()=>{if(!search.value&&query)loadHistory()};
+        $('supportReload').onclick=()=>loadHistory();
+        next.onclick=()=>loadHistory(true);
+        field.oninput=()=>{field.setCustomValidity('');$('supportLength').textContent=field.value.length+' / 3000'};
+        attach.onchange=updateForm;
+        form.onsubmit=async event=>{
+            event.preventDefault();
+            if(!live()||submit.disabled)return;
+            const text=field.value.trim();
+            if(!text){field.setCustomValidity('Опишите проблему в сообщении.');field.reportValidity();return;}
+            submit.disabled=true;field.readOnly=true;topic.disabled=true;attach.disabled=true;
+            try{
+                const id=crypto.randomUUID();
+                await files.queue({userId:uid,type:'support-report',id,message:text,topic:topic.value,diagnostics:attach.checked?info:null});
+                if(supportView!==view)return;
+                field.value='';topic.value='';updateForm();
+                if(live()&&tab==='write'){
+                    select('mine');
+                    notice(navigator.onLine?'Отправляем обращение…':'Сохранено на устройстве. Отправим, когда появится связь.');
+                }
+            }catch{
+                if(live())notice('Не удалось сохранить обращение. Текст остался в форме. Проверьте свободное место и повторите.',true);
+            }finally{submit.disabled=false;field.readOnly=false;topic.disabled=false;attach.disabled=false}
+        };
+        view.resume();
+    }
+    new MutationObserver(()=>{
+        if($('supportPage').style.display==='none')supportView?.suspend();
+    }).observe($('supportPage'),{attributes:true,attributeFilter:['style']});
+    window.addEventListener('petcare:account-reset',()=>{supportView=null;message('supportPage','')});
+    window.addEventListener('petcare:files-changed',()=>supportView?.refresh());
+    window.addEventListener('petcare:files-error',event=>{
+        if(event.detail?.code==='support_send_failed'&&$('supportPage').style.display!=='none'){
+            message('supportPage','Отправить не удалось. Обращение осталось в очереди.',true);
+            supportView?.refresh();
+        }
+    });
+    for(const event of ['online','offline'])window.addEventListener(event,()=>{
+        if($('supportPage').style.display!=='none')supportView?.resume();
+    });
+    Object.assign(actions,{privacy:openPrivacy,support:openSupport,'support-back':showProfile,'export-all':exportArchive,'export-local':()=>saveJSON({format:'petcare-local-v1',exportedAt:new Date().toISOString(),data:appData},`PetCare-local-${today()}.json`),
         'push-health':async()=>{const result=await rpc('push-health');alert(`Подключено устройств: ${result.devices}. За 7 дней push-служба приняла: ${result.accepted}, ошибок: ${result.failed}. Принятие службой не подтверждает показ на телефоне: проверьте разрешение уведомлений, связь, звук и режим «Не беспокоить».`);},
         'show-backups':showBackups,'cache-documents':cacheDocuments,'account-delete':deleteAccountDialog,
         'export-local-archive':exportLocalArchive,'show-pending':showPending,

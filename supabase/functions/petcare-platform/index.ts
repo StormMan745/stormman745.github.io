@@ -243,11 +243,36 @@ Deno.serve(async request => {
             check(await admin.auth.admin.deleteUser(uid));
             return reply({ok:true});
         }
+        if (action === 'support-history') {
+            // Read permissions from the current Auth user, never from a client-supplied role.
+            const canReview = auth.user.app_metadata?.petcare_support === true && !!auth.user.email_confirmed_at && !auth.user.is_anonymous;
+            if (body.scope === 'access') return reply({canReview});
+            const inbox = body.scope === 'inbox';
+            if (inbox && !canReview) return reply({error:'forbidden'},403);
+            const offset = Number.isSafeInteger(body.offset) && body.offset > 0 ? body.offset : 0;
+            const search = String(body.search || '').trim().slice(0,100);
+            let query = admin.from('petcare_support_reports').select('id,created_at,message,diagnostics');
+            if (!inbox) query = query.eq('user_id',uid);
+            const number = search.replace(/^№\s*/, '');
+            if (/^[0-9a-f]{8}$/i.test(number)) {
+                query = query.gte('id',number+'-0000-0000-0000-000000000000').lte('id',number+'-ffff-ffff-ffff-ffffffffffff');
+            } else if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(number)) {
+                query = query.eq('id',number);
+            } else if (search) query = query.ilike('message','%'+search.replace(/[\\%_]/g,'\\$&')+'%');
+            const rows = check(await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+20));
+            const items = rows.slice(0,20).map((row:any) => ({
+                id:row.id, createdAt:row.created_at, message:row.message, topic:row.diagnostics?.topic,
+                ...(inbox && row.diagnostics?.version ? {diagnostics:safeDiagnostics(row.diagnostics)} : {})
+            }));
+            return reply({items,canReview,more:rows.length>20});
+        }
         if (action === 'support') {
             const message=String(body.message||'').trim();if(!message || message.length>3000)return reply({error:'invalid_message'},400);
             const id=typeof body.id==='string'&&/^[a-f0-9-]{36}$/i.test(body.id)?body.id:crypto.randomUUID();
-            const result=await admin.from('petcare_support_reports').insert({id,user_id:uid,message,diagnostics:safeDiagnostics(body.diagnostics)}).select('id').single();
-            if(result.error){const existing=check(await admin.from('petcare_support_reports').select('id').eq('id',id).eq('user_id',uid).maybeSingle());if(existing)return reply(existing);throw new Error('database_error');}
+            const topic = ['account','reminders','records','other'].includes(body.topic) ? body.topic : null;
+            const diagnostics = {...(body.diagnostics ? safeDiagnostics(body.diagnostics) : {}), ...(topic ? {topic} : {})};
+            const result=await admin.from('petcare_support_reports').insert({id,user_id:uid,message,diagnostics}).select('id,created_at').single();
+            if(result.error){const existing=check(await admin.from('petcare_support_reports').select('id,created_at').eq('id',id).eq('user_id',uid).maybeSingle());if(existing)return reply(existing);throw new Error('database_error');}
             return reply(result.data);
         }
         if (action === 'analytics-status') return reply(check(await admin.from('petcare_analytics_consent').select('enabled').eq('user_id',uid).maybeSingle()) || {enabled:false});
