@@ -389,6 +389,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     return;
   }
   if(process.argv.includes('--routine-feedback')){
+    if(process.argv.includes('--desktop'))await page.setViewportSize({width:1440,height:940});
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.evaluate(()=>{
       appData.pet.dailyRoutine=PetCareRoutine.items().map(task=>task.id==='walk'?{...task,checks:2}:task);
@@ -399,7 +400,18 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       });
     });
     const buttons=page.locator('#dailyTaskList .task-complete');
-    await buttons.first().scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      document.querySelector('#homePage section.today').scrollIntoView({block:'center',behavior:'instant'});
+    });
+    // Measure layout, not the intentional transform of a pulsing check.
+    const layout=()=>buttons.evaluateAll(list=>({
+      scroll:window.scrollY,top:document.querySelector('#homePage section.today').offsetTop,
+      height:document.getElementById('dailyTaskList').offsetHeight,
+      checks:list.map(b=>[b.offsetLeft,b.offsetTop])
+    }));
+    const before=await layout();
     holdSync=true;
     const feedback=await buttons.evaluateAll(([feeding,first,second])=>{
       const active=button=>{
@@ -424,6 +436,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert(releaseSync,'Server response should still be pending');
     assert.equal(profiles.get(uid).data.completedTasks.length,0);
     assert.equal(await page.evaluate(()=>PetCareSync.state.phase),'pending');
+    assert.deepEqual(await layout(),before,'Saving and showing authors should not move the page or checks');
     // Undo an individual mark while the older snapshot is still in flight.
     await buttons.nth(1).click();
     await locallyReady();
@@ -436,6 +449,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(profiles.get(uid).data.activityHistory.filter(row=>row.kind==='task').length,2);
     assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
     assert.equal(await page.evaluate(()=>pulses.length),3,'No replay when sync completes');
+    assert.deepEqual(await layout(),before,'Undo and server acknowledgement should keep the same layout');
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.evaluate(()=>{
       const save=PetCareSync.save;

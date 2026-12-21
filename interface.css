@@ -587,7 +587,8 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     font-size: 13px;
     box-shadow: none;
 }
-.app .sync-status-bar[data-phase=saved] {
+/* Routine background saves stay in the same space. Keep file queues and errors expanded. */
+.app .sync-status-bar:is([data-phase=saved], [data-phase=pending]:has(#fileQueueStatus:empty)) {
     color: var(--secondary);
     background: transparent;
     border: 0;
@@ -595,6 +596,7 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     font-weight: 500;
     font-size: 13px;
 }
+.app .sync-status-bar[data-phase=pending]:has(#fileQueueStatus:empty) button { display: none; }
 .app .sync-status-bar[data-phase=saved] [role=status]::before { background: #568061; box-shadow: 0 0 0 4px #5680611f; }
 #fileQueueStatus:empty { display: none; }
 @media (min-width: 900px) {
@@ -630,7 +632,7 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
             height: auto; pointer-events: none;
         }
     }
-    .app #syncStatusBar[data-phase=saved]:has(#fileQueueStatus:empty) {
+    .app #syncStatusBar:is([data-phase=saved], [data-phase=pending]):has(#fileQueueStatus:empty) {
         position: fixed;
         z-index: 21;
         left: max(0px, (100vw - 1540px) / 2);
@@ -1297,10 +1299,14 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 .app .page .clinic-entry strong { color: var(--ink); font-size: 16px; font-weight: 625; }
 .app .page .clinic-entry small { display: block; color: var(--secondary); margin-top: 4px; font-size: 14px; line-height: 1.45; }
 .app .page .clinic-entry-arrow { color: #6d8378; font-size: 20px; box-shadow: none; background: none; }
+#homePage section.today { container-type: inline-size; }
 #homePage .today .section-heading { align-items: center; flex-wrap: wrap; margin-bottom: 15px; }
+@container (max-width: 460px) {
+    #homePage #todayTitle { flex-basis: 100%; }
+}
 #homePage .routine-progress { display: block; margin: 0 0 10px; }
 #homePage .routine-progress:has(progress[hidden]) { display: none; }
-#homePage #routineProgressLabel { font-size: 13px; font-weight: 530; color: var(--accent-text); background: var(--accent-soft); padding: 6px 11px; border-radius: 99px; }
+#homePage #routineProgressLabel { font-size: 13px; font-weight: 530; font-variant-numeric: tabular-nums; color: var(--accent-text); background: var(--accent-soft); padding: 6px 11px; border-radius: 99px; }
 #homePage #routineProgressLabel:empty { display: none; }
 #homePage #routineProgress { width: 100%; display: block; height: 6px; background: #edf1ed; max-width: none; }
 #routineProgress::-webkit-progress-bar { background: #edf1ed; }
@@ -1471,7 +1477,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     }
     .app .bottom-menu .pc-icon { width: 23px; height: 23px; }
     .app .nav-brand { display: none; }
-    .app #syncStatusBar[data-phase=saved] { margin: 0 0 9px 4px; font-size: 12px; }
+    .app #syncStatusBar:is([data-phase=saved], [data-phase=pending]):has(#fileQueueStatus:empty) { margin: 0 0 9px 4px; font-size: 12px; }
     #homePage[style*="display: block"] { gap: 16px; }
     .app .page-header { margin-bottom: 18px; }
 }
@@ -1570,7 +1576,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     html { scroll-padding-block: calc(12px + env(safe-area-inset-top)) calc(88px + env(safe-area-inset-bottom)); }
     body .app { padding-block: calc(10px + env(safe-area-inset-top)) calc(88px + env(safe-area-inset-bottom)); }
     .app :is(a,button,summary,label) { touch-action: manipulation; }
-    .app #syncStatusBar[data-phase=saved] { margin-bottom: 4px; }
+    .app #syncStatusBar:is([data-phase=saved], [data-phase=pending]):has(#fileQueueStatus:empty) { margin-bottom: 4px; }
     #homePage[style*="display: block"] { gap: 11px; }
     #homePage .top-header { padding-top: 0; gap: 7px; margin: 0; }
     #homePage .extras-search-shortcuts { padding: 0; border-radius: 15px; }
@@ -1595,7 +1601,6 @@ body:has(#coverDialog[open]) { overflow: hidden; }
         align-items: start; gap: 10px 4px; padding: 9px 5px;
     }
     #homePage .routine-check-slot { min-width: 0; gap: 4px; }
-    #homePage .routine-check-slot .care-byline { max-width: 100%; font-size: 11px; }
 }
 @media (max-width: 389px) {
     #homePage .task.task-multiple .routine-checks { column-gap: 2px; padding-inline: 3px; }
@@ -2466,7 +2471,7 @@ body .app:has(#assistantPage[style*="display: block"]) { margin-block: 0; height
         position: relative; top: var(--phone-top); height: var(--phone-height);
         padding-block: max(6px,env(safe-area-inset-top)) 8px;
     }
-    .phone-keyboard .app:has(#assistantQuestion:focus) #syncStatusBar[data-phase=saved]:has(#fileQueueStatus:empty) { display: none; }
+    .phone-keyboard .app:has(#assistantQuestion:focus) #syncStatusBar:is([data-phase=saved], [data-phase=pending]):has(#fileQueueStatus:empty) { display: none; }
     .phone-keyboard #assistantPage[style*="display: block"] { gap: 7px; }
     .phone-keyboard #assistantPage .assistant-info-panel { max-height: calc(var(--phone-height) - 128px); }
     .phone-keyboard body :is(#routineDialog,#careDialog,#extrasDialog,#coverDialog)[open] {
@@ -2481,7 +2486,7 @@ body .app:has(#assistantPage[style*="display: block"]) { margin-block: 0; height
         padding-block: max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom));
     }
     .app:has(#assistantQuestion:focus) .bottom-menu { display: none !important; }
-    .app:has(#assistantQuestion:focus) #syncStatusBar[data-phase=saved]:has(#fileQueueStatus:empty) { display: none; }
+    .app:has(#assistantQuestion:focus) #syncStatusBar:is([data-phase=saved], [data-phase=pending]):has(#fileQueueStatus:empty) { display: none; }
 }
 body dialog[open] {
     font-family: inherit;
@@ -3170,10 +3175,23 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 .family-routine .family-slots button[aria-pressed=true] { color: var(--accent-text); background: var(--accent-soft); }
 .family-history summary { cursor: pointer; font-weight: 650; color: var(--accent-text); padding: 12px 0; }
 .family-history div { overflow-wrap: anywhere; }
-#homePage .routine-check-slot:has(.care-byline) { flex-basis: 84px; }
-#homePage .routine-check-slot .care-byline { text-align: center; margin: 0; }
-@media (min-width: 760px) {
-    #homePage .routine-check-slot .care-byline { max-width: 84px; font-size: 12px; }
+/* Author names must not move this check or the next tap target. */
+#homePage .task:not(.task-multiple) .task-info p {
+    display: flex; align-items: baseline; gap: 4px; white-space: nowrap;
 }
-#homePage .task-info .care-byline { white-space: normal; }
-#homePage .routine-checks:has(.care-byline) { align-items: flex-start; }
+#homePage .task.done .routine-frequency { display: none; }
+#homePage .task .care-byline, #homePage .task .routine-frequency {
+    min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+#homePage .task-info .care-byline { font-size: inherit; line-height: inherit; }
+#homePage .task-info .care-byline::before { content: "· "; }
+#homePage .routine-check-slot {
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 16px;
+    justify-items: center; min-width: 0; flex-basis: 84px;
+}
+#homePage .routine-check-slot .care-byline {
+    width: 100%; text-align: center; line-height: 16px; font-size: 12px;
+}
+@media (max-width: 759px) {
+    #homePage .routine-check-slot .care-byline { font-size: 11px; }
+}

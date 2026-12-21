@@ -117,9 +117,13 @@
                 button.setAttribute('aria-pressed', String(marked));
                 button.setAttribute('aria-label', `${marked ? 'Снять отметку' : 'Отметить выполнение'}: ${task.name}, ${step} из ${task.checks}, ${time}` + (author ? ', ' + author : ''));
                 button.title = title;
-                const holder = task.checks > 1 ? button.parentElement : row.querySelector('.task-info');
+                const holder = task.checks > 1 ? button.parentElement : row.querySelector('.task-info p');
                 holder.querySelector('.care-byline')?.remove();
-                if (author) holder.append(node('span', author, 'care-byline'));
+                if (author) {
+                    const byline = node('span', author, 'care-byline');
+                    byline.title = author;
+                    holder.append(byline);
+                }
                 button.classList.toggle('just-marked', marked && id === animateId && !matchMedia('(prefers-reduced-motion: reduce)').matches);
             });
             if (count === task.checks) done++;
@@ -127,7 +131,7 @@
             checked += count;
             row.classList.toggle('done', count === task.checks);
             const counter = row.querySelector('.routine-count');
-            const text = ` · ${count} из ${task.checks}`;
+            const text = ` · ${String(count).padStart(String(task.checks).length, '\u2007')} из ${task.checks}`;
             if (counter && counter.textContent !== text) counter.textContent = text;
         });
         let progress = `Выполнено ${done} из ${tasks.length}`;
