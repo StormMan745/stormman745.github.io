@@ -10,6 +10,15 @@
     const isPetCareInstalled = () => installedThisVisit || displayMode.matches || navigator.standalone === true;
     const platform = () => isAppleMobileDevice() ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android' : 'desktop';
 
+    // An existing mobile install can still have the previous manifest cached.
+    window.addEventListener('pageshow', async () => {
+        if (platform() === 'desktop') return;
+        if (!displayMode.matches && navigator.standalone !== true && !window.matchMedia('(display-mode: minimal-ui)').matches) return;
+        try {
+            await window.screen.orientation?.lock?.('portrait-primary');
+        } catch { /* Some browsers only support the manifest preference. */ }
+    });
+
     function showInstallButtons() {
         const installed = isPetCareInstalled();
         document.querySelectorAll('.install-app-button').forEach(button => {
