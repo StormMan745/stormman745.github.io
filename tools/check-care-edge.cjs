@@ -32,7 +32,7 @@ const runtime={Request,Response,Headers,URL,TextEncoder,TextDecoder,Uint8Array,c
  Deno:{env:{get:name=>({SUPABASE_URL:'https://database.invalid',SUPABASE_SERVICE_ROLE_KEY:'server-test-secret'}[name])},serve:fn=>handler=fn},
  require:name=>{assert.equal(name,'@supabase/supabase-js');return {createClient:(_url,key,options)=>key==='server-test-secret'?admin:{rpc:async name=>({data:name==='petcare_account_active'?active:{allowed:quota,retryAfter:20},error:null})}}}};
 vm.runInNewContext(transformSync(fs.readFileSync('supabase/functions/petcare-platform/index.ts','utf8'),{loader:'ts',format:'cjs'}).code,runtime);
-const request=(data,jwt='',headers={})=>new Request('https://app.invalid',{method:'POST',headers:{origin:'https://stormman745.github.io',apikey:'public-test-key','content-type':'application/json',...(jwt?{authorization:'Bearer '+credential(jwt)}:{}),...headers},body:typeof data==='string'?data:JSON.stringify(data)});
+const request=(data,jwt='',headers={})=>new Request('https://app.invalid',{method:'POST',headers:{origin:'https://my-petcare.ru',apikey:'public-test-key','content-type':'application/json',...(jwt?{authorization:'Bearer '+credential(jwt)}:{}),...headers},body:typeof data==='string'?data:JSON.stringify(data)});
 (async()=>{
  assert.equal((await handler(new Request('https://app.invalid',{method:'PUT'}))).status,405);
  const before=authCalls;assert.equal((await handler(request({action:'backups'},'alice',{origin:'https://evil.invalid'}))).status,403);assert.equal(authCalls,before);

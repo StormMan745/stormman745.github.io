@@ -274,10 +274,10 @@ async function testPush(request: Request, reply: (body: Record<string, unknown>,
 
 Deno.serve(async request => {
   const origin = request.headers.get("origin");
-  const allowed = !origin || ["https://stormman745.github.io", "https://www.stormman745.github.io", "null", "capacitor://localhost", "petcare://localhost"].includes(origin)
+  const allowed = !origin || ["https://my-petcare.ru", "https://stormman745.github.io", "https://www.stormman745.github.io", "null", "capacitor://localhost", "petcare://localhost"].includes(origin)
     || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   if (!allowed) return jsonResponse({ error: "forbidden" }, 403);
-  const cors = { "Access-Control-Allow-Origin": origin || "https://stormman745.github.io", "Vary": "Origin",
+  const cors = { "Access-Control-Allow-Origin": origin || "https://my-petcare.ru", "Vary": "Origin",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS" };
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });

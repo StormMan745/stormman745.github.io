@@ -127,10 +127,56 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    }
    return reply({error:'unhandled '+url.pathname},404);
   });
+  if(process.argv.includes('--cloud-sync')){
+    // Keep Realtime silent so tests also exercise the HTTP fallback.
+    await context.routeWebSocket('**/realtime/v1/websocket**',()=>{});
+  }
   const page=await context.newPage();page.on('dialog',dialog=>dialog.accept());
   const base=`http://127.0.0.1:${server.address().port}`;
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--cloud-sync')){
+    const saved=()=>page.waitForFunction(()=>PetCareSync.state.phase==='saved',null,{timeout:6000});
+    const cloudEdit=edit=>{const state=profiles.get(uid);edit(state.data);state.revision++};
+    const home=label=>page.waitForFunction(label=>document.getElementById('homeRemindersList').textContent.includes(label),label,{timeout:5000});
+    assert.equal(await page.evaluate(()=>PETCARE_SITE),'https://my-petcare.ru/');
+    cloudEdit(data=>data.reminders.push({id:'remote-1',petId:'pet-one',name:'Облачное дело',date:'2030-01-01',time:'09:00'}));
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await home('Облачное дело');
+    await page.evaluate(()=>{appData.healthRecords.push({id:'local-1',petId:'pet-one',name:'Запись на телефоне'})});
+    // A transient upload error must retry without another edit.
+    await page.route('**/rest/v1/rpc/petcare_sync_profile',route=>route.fulfill({status:503,body:'{}',headers:{'Access-Control-Allow-Origin':'*'}}),{times:1});
+    assert.equal(await page.evaluate(()=>saveData()),false);
+    await saved();
+    assert(profiles.get(uid).data.healthRecords.some(r=>r.id==='local-1'));
+    // Missing/malformed cloud data cannot replace a known profile or acknowledge a write.
+    const head='**/rest/v1/petcare_data?select=revision**';
+    await page.route(head,route=>route.fulfill({json:[],headers:{'Access-Control-Allow-Origin':'*'}}),{times:1});
+    assert.equal(await page.evaluate(()=>PetCareSync.flush()),false);
+    assert.equal(await page.evaluate(()=>appData.pet.id),'pet-one');
+    await saved();
+    available=false;await context.setOffline(true);
+    await page.evaluate(async()=>{appData.healthRecords.push({id:'offline-2',name:'Без сети',petId:'pet-one'});await saveData()});
+    cloudEdit(data=>{data.reminders[0].name='Новая версия дела';data.pets[0].name='Боня';data.pet=data.pets[0]});
+    available=true;await context.setOffline(false);
+    await saved();
+    await home('Новая версия дела');
+    assert.equal(await page.evaluate(()=>appData.pet.name),'Боня');
+    assert.deepEqual(profiles.get(uid).data.healthRecords.map(r=>r.id),['local-1','offline-2']);
+    const peer=await context.newPage();await peer.goto(page.url());
+    await peer.waitForFunction(()=>window.PetCareSync&&activeUserId&&PetCareSync.state.phase==='saved');
+    await peer.evaluate(async()=>{appData.reminders[0].name='Из соседней вкладки';await saveData()});
+    await home('Из соседней вкладки');
+    await peer.close();await page.bringToFront();
+    await page.evaluate(()=>PetCareSync.flush());
+    const revision=profiles.get(uid).revision;
+    cloudEdit(data=>{data.reminders[0].name='Без сокета'});
+    await page.waitForFunction(()=>document.getElementById('homeRemindersList').textContent.includes('Без сокета'),null,{timeout:23000});
+    assert.equal(profiles.get(uid).revision,revision+1,'A read-only refresh must not upload the view');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: resume, home reminders, retry, missing cloud row, offline merge, peer tab and automatic refresh without Realtime.');
+    return;
+  }
   if(process.argv.includes('--attachments')){
     page.setDefaultTimeout(10000);
     const control=selector=>page.locator(selector);

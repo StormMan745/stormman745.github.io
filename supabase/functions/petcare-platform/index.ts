@@ -2,8 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default;
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-const origins = new Set(['https://stormman745.github.io', 'https://www.stormman745.github.io', 'capacitor://localhost', 'ionic://localhost', 'petcare://localhost', 'null']);
-const headersFor = (request: Request) => ({ 'Access-Control-Allow-Origin': request.headers.get('origin') || 'https://stormman745.github.io',
+const origins = new Set(['https://my-petcare.ru', 'https://stormman745.github.io', 'https://www.stormman745.github.io', 'capacitor://localhost', 'ionic://localhost', 'petcare://localhost', 'null']);
+const headersFor = (request: Request) => ({ 'Access-Control-Allow-Origin': request.headers.get('origin') || 'https://my-petcare.ru',
     'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Expose-Headers': 'Retry-After', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox", 'X-Frame-Options': 'DENY',
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Vary': 'Origin' });

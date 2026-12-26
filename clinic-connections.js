@@ -194,7 +194,7 @@
             if (!saved) { status('Дождитесь сохранения карточки питомца и повторите попытку.'); return; }
             const data = await PetCareFiles.platform('clinic-create',{petId:view.petId,clinicName:name,mode,consent:true},view.uid);
             if (!valid(view)) return;
-            const link = 'https://stormman745.github.io/clinic.html#' + data.invite;
+            const link = PETCARE_SITE + 'clinic.html#' + data.invite;
             secret = {id:data.id,link};
             $('clinicPin').textContent = data.pin;
             $('clinicGrantLabel').textContent = name + (mode==='once' ? ' · Одна запись' : ' · Автоматически');

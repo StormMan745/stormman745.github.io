@@ -22,7 +22,7 @@ const request=(body=visit,headers={})=>new Request('https://edge.invalid',{metho
  await handler(request({eventId:'lab-1',record:{kind:'examination',name:'Обследование',date:'2026-11-12',results:'Показатели лаборатории',labName:'Лаборатория'}}));
  assert.equal(calls.at(-1).args.p_record.type,'Анализы');assert.equal(calls.at(-1).args.p_record.labResult,'Показатели лаборатории');
  for(const [key,status] of Object.entries({connection_unavailable:404,event_conflict:409,rate_limited:429,invalid_record:400})){code=key;const r=await handler(request());assert.equal(r.status,status);if(status===429)assert.equal(r.headers.get('Retry-After'),'60');}
- const link='pc_link_'+'x'.repeat(43), headers={authorization:'Bearer '+link,origin:'https://stormman745.github.io'};
+ const link='pc_link_'+'x'.repeat(43), headers={authorization:'Bearer '+link,origin:'https://my-petcare.ru'};
  const paired=await handler(request({action:'pair',pin:'123456'},headers));
  const result=await paired.json();assert.match(result.token,/^pc_clinic_[A-Za-z0-9_-]{43}$/);
  assert.equal(paired.headers.get('access-control-allow-origin'),headers.origin);

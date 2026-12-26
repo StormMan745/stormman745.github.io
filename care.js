@@ -323,7 +323,7 @@
             if(!await sync.flush(uid)){message('vetSharePage','Дождитесь сохранения и разрешите конфликт версий перед передачей данных.',true);return;}
             const pair=await tokenPair();const selected=name=>[...form.querySelectorAll(`input[name="${name}"]:checked`)].map(i=>i.value);
             try{const result=await rpc('share-create',{petId,recordIds:selected('vetRecord'),documentIds:selected('vetDocument'),includePet:$('vetIncludePet').checked,hours:Number($('vetShareHours').value),tokenHash:pair.hash});if(activeUserId!==uid)return;
-                outputLink(content,new URL('vet.html','https://stormman745.github.io/').href+'#'+pair.token);message('vetSharePage','Ссылка действует до '+new Date(result.expires_at).toLocaleString('ru-RU')+'.');await renderShares(content);
+                outputLink(content,new URL('vet.html',PETCARE_SITE).href+'#'+pair.token);message('vetSharePage','Ссылка действует до '+new Date(result.expires_at).toLocaleString('ru-RU')+'.');await renderShares(content);
             }catch{message('vetSharePage','Ссылка не создана. Проверьте связь и выбранные записи.',true)}
         });
         await renderShares(content);
@@ -500,7 +500,7 @@
                     if (uid !== activeUserId || !invite.isConnected) return;
                     await rpc('care-invite',{petId,tokenHash:pair.hash});
                     if (uid !== activeUserId || !invite.isConnected) return;
-                    outputLink(content, 'https://stormman745.github.io/index.html#care=' + pair.token);
+                    outputLink(content, PETCARE_SITE + 'index.html#care=' + pair.token);
                     await renderMembers(content);
                 } catch {
                     if (invite.isConnected) message('careMembersPage','Приглашение не создано. Проверьте связь.',true);
@@ -1133,7 +1133,7 @@
     actions['password-recovery']=async()=>{
         const email=$('loginEmail').value.trim();if(!email||!$('loginEmail').checkValidity()){$('authMessage').textContent='Введите корректный email для восстановления.';return;}
         if(!navigator.onLine){$('authMessage').textContent='Для восстановления пароля нужен интернет.';return;}
-        const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:'https://stormman745.github.io/'});
+        const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:PETCARE_SITE});
         $('authMessage').textContent=error?'Не удалось отправить письмо. Проверьте связь и попробуйте позже.':'Если аккаунт с этим адресом существует, на него придёт письмо для восстановления.';
     };
     supabaseClient.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')setTimeout(()=>{

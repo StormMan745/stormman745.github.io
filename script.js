@@ -3,6 +3,7 @@
 // ==============================
 
 const SUPABASE_URL = "https://qexiyikdmdbdxgusqnee.supabase.co";
+const PETCARE_SITE = "https://my-petcare.ru/";
 const AUTH_STORAGE_KEY = "sb-qexiyikdmdbdxgusqnee-auth-token";
 const SUPABASE_KEY = "sb_publishable_HSR87zEuGFNjwEYoa-zrSw_cTWchorw";
 const STORY_STORAGE_BUCKET = "petcare-stories";
@@ -4195,7 +4196,7 @@ async function submitAuth(register) {
     message.textContent = register ? "Регистрация..." : "Выполняется вход...";
     try {
         const { data, error } = register
-            ? await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: "https://stormman745.github.io/" } })
+            ? await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: PETCARE_SITE } })
             : await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) {
             message.textContent = error.message.toLowerCase().includes("email not confirmed")
@@ -4403,6 +4404,10 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
         window.PetCareExperience?.prepareAnimals(session.user).then(() => {
             if (activeUserId === session.user.id) updatePetOnScreen();
         });
+    }
+    if (event === "TOKEN_REFRESHED" && activeUserId && session?.user?.id === activeUserId && PetCareSync.state.phase === "auth") {
+        const uid = activeUserId;
+        setTimeout(() => { if (activeUserId === uid) PetCareSync.flush(uid); }, 0);
     }
     if (event === "SIGNED_OUT") showSignedOut();
 });
@@ -4684,8 +4689,16 @@ function updateAssistantProfileStatus(context) {
 }
 
 window.addEventListener("online", () => {
-    if (assistantLive.localDirty && activeUserId) saveData();
-    else scheduleAssistantProfileRefresh(0);
+    // PetCareSync owns the offline queue. Re-saving a stale view can undo a peer's changes.
+    if (activeUserId && !assistantLiveChannel) startAssistantProfileLive();
+    else if (!assistantLive.localDirty) scheduleAssistantProfileRefresh(0);
+});
+window.addEventListener('petcare:sync-status', event => {
+    if (event.detail.phase !== 'saved' || !assistantLive.localDirty || profilePendingWrites.has(activeUserId)
+        || assistantLive.userId !== activeUserId || assistantLive.petId !== getActivePetKey()) return;
+    assistantLive.cloudKey = assistantLive.localKey = getAssistantLocalProfileKey();
+    assistantLive.localDirty = false;
+    scheduleAssistantProfileRefresh(0);
 });
 window.addEventListener("storage", event => {
     if (!activeUserId || event.key !== `${STORAGE_KEY}:${activeUserId}` || !event.newValue) return;
@@ -5116,9 +5129,38 @@ window.PetCareNative?.attach({
     stopAutoRefresh: () => supabaseClient.auth.stopAutoRefresh()
 });
 
-window.addEventListener('petcare:snapshot', event=>{
- if(event.detail.userId!==activeUserId)return;
- const selected=getActivePetKey(),previous=appData;applyAccountData(event.detail.data);const kept=appData.pets.find(p=>getPetKey(p)===selected);if(kept){appData.pet=kept;appData.activePetId=selected;}Object.assign(previous,appData);appData=previous;window.PetCareNative?.syncReminders();updatePetOnScreen();renderHealthRecords();renderReminders();restoreTasks();
- renderEventHistory();
- window.dispatchEvent(new Event('petcare:data-changed'));
+window.addEventListener('petcare:snapshot', event => {
+    if (!activeUserId || event.detail.userId !== activeUserId) return;
+    const selected = getActivePetKey(), previous = appData;
+    applyAccountData(event.detail.data);
+    const kept = appData.pets.find(p => getPetKey(p) === selected);
+    if (kept) {
+        appData.pet = kept;
+        appData.activePetId = selected;
+    }
+    // Keep references held by an in-flight chat request, including when a field was deleted remotely.
+    for (const key of Object.keys(previous)) {
+        if (!Object.prototype.hasOwnProperty.call(appData, key)) delete previous[key];
+    }
+    Object.assign(previous, appData);
+    appData = previous;
+    window.PetCareNative?.syncReminders();
+    updatePetOnScreen();
+    renderReminders();
+    renderHomeReminders();
+    restoreTasks();
+    if (getActivePetKey() !== selected) {
+        cancelAssistantRequest();
+        stopAssistantProfileLive();
+        startAssistantProfileLive();
+    } else if (assistantLive.userId === activeUserId && !profilePendingWrites.has(activeUserId)) {
+        const key = getAssistantLocalProfileKey();
+        if (key !== assistantLive.localKey) {
+            assistantLive.localKey = key;
+            assistantLive.answerContext = null;
+            if (navigator.onLine && key !== assistantLive.cloudKey) scheduleAssistantProfileRefresh();
+        }
+    }
+    if (!activeAssistantRequest && document.getElementById('assistantPage').style.display === 'block') renderAssistantConversation();
+    window.dispatchEvent(new Event('petcare:data-changed'));
 });

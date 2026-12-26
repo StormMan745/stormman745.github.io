@@ -1,4 +1,5 @@
 const allowedOrigins = new Set([
+  "https://my-petcare.ru",
   "https://stormman745.github.io",
   "https://www.stormman745.github.io",
   // file:// pages send the opaque "null" origin; this function still requires a Supabase JWT.

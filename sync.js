@@ -6,7 +6,7 @@
     const locallyRendered = new WeakSet();
     let retryDelay = 1000;
     let displayed = { phase: 'loading', pending: 0 };
-    let realtime=null, accountGeneration=0;
+    let realtime=null, accountGeneration=0, stopUpdates=()=>{};
     const stores=['profiles','files','outbox','preferences'];
     function accountGuard(uid) {
         const generation=accountGeneration;
@@ -19,11 +19,18 @@
     // Signal another tab without copying medical records or photos into Web Storage.
     const noticeKey='petcare-profile-notice';
     async function peerSaved(uid) {
-        if (!uid || uid!==activeUserId || assistantLive.userId!==uid) return;
-        const generation=accountGeneration, petId=assistantLive.petId;
+        if (!uid || uid!==activeUserId || !seen.has(uid)) return;
+        const generation=accountGeneration, petId=assistantLive.petId, epoch=epochs.get(uid);
         const state=await get('profiles',uid);
-        if (state && generation===accountGeneration && activeUserId===uid && assistantLive.petId===petId
+        if (!state || generation!==accountGeneration || activeUserId!==uid || epoch!==epochs.get(uid)) return;
+        if (assistantLive.userId===uid && assistantLive.petId===petId
             && getAssistantLocalProfileKey(state.data,petId)!==assistantLive.cloudKey) scheduleAssistantProfileRefresh();
+        // The writing tab broadcasts again after the cloud acknowledges the change.
+        if (queues.has(uid) || state.conflict || (state.pending && navigator.onLine)) return;
+        if (!same(seen.get(uid),state.data)) {
+            publishSnapshot(uid,state.data);
+            status(navigator.onLine?'saved':'offline',Number(state.pending));
+        }
     }
     function signalSave(uid) {
         try {
@@ -37,7 +44,17 @@
         if(event.data?.type==='signed-out'&&(event.data.all||event.data.userId===activeUserId))showSignedOut();
     };
     const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
-    const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+    // PostgreSQL jsonb may reorder object keys, but array order is meaningful.
+    function same(a,b) {
+        if(a===b)return true;
+        if(!a || !b || typeof a!=='object' || typeof b!=='object' || Array.isArray(a)!==Array.isArray(b))return false;
+        const keys=Object.keys(a);
+        return keys.length===Object.keys(b).length && keys.every(k=>Object.prototype.hasOwnProperty.call(b,k) && same(a[k],b[k]));
+    }
+    function publishSnapshot(uid,data) {
+        seen.set(uid,canonical(data));
+        window.dispatchEvent(new CustomEvent('petcare:snapshot',{detail:{userId:uid,data}}));
+    }
     // A checklist entry identifies one task on one day for one pet, not just a task.
     const keyOf = (row, path = '') => row && typeof row === 'object'
         ? path.endsWith('/completedTasks') && row.id && row.petId && row.date
@@ -150,10 +167,17 @@
             return await response.json();
         } finally { clearTimeout(timer); }
     }
-    async function remote(uid, revisionOnly=false) {
+    function checkedProfile(row,minRevision=0,revisionOnly=false) {
+        if(!Number.isSafeInteger(row?.revision) || row.revision<minRevision ||
+            (!revisionOnly && (!row.data || typeof row.data!=='object' || Array.isArray(row.data))))throw new Error('invalid_cloud_profile');
+        return row;
+    }
+    async function remote(uid, revisionOnly=false, minRevision=0) {
         const fields=revisionOnly?'revision':'data,revision';
         const rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`);
-        return rows[0]||{data:{},revision:0};
+        if(!Array.isArray(rows))throw new Error('invalid_cloud_profile');
+        // An empty result is normal only before this account has a server revision.
+        return checkedProfile(rows.length?rows[0]:{data:{},revision:0},minRevision,revisionOnly);
     }
     function status(phase,pending=0) {
         displayed={phase,pending};
@@ -166,9 +190,15 @@
         bar.querySelector('button').hidden=phase==='saved'||phase==='loading';
     }
     function schedule(uid) {
-        clearTimeout(timers.get(uid));
-        if(activeUserId!==uid || !navigator.onLine)return;
-        timers.set(uid,setTimeout(()=>flush(uid),retryDelay));retryDelay=Math.min(60000,retryDelay*2);
+        if(activeUserId!==uid || !navigator.onLine || timers.has(uid))return;
+        timers.set(uid,setTimeout(()=>{timers.delete(uid);flush(uid);},retryDelay));retryDelay=Math.min(60000,retryDelay*2);
+    }
+    function confirmed(uid) {
+        clearTimeout(timers.get(uid));timers.delete(uid);
+        retryDelay=1000;
+        if(displayed.phase!=='saved')status('saved');
+        window.dispatchEvent(new Event('petcare:flush-files'));
+        return true;
     }
     async function load(uid,legacy) {
         const guard=accountGuard(uid);
@@ -192,7 +222,6 @@
         // Only retire an older version's copy after its IndexedDB replacement has committed.
         try{localStorage.removeItem(`petcareData:${uid}`);}catch{}
         status(state.conflict?'conflict':navigator.onLine?(state.pending?'pending':'loading'):'offline',Number(state.pending));
-        if(!state.conflict && navigator.onLine)setTimeout(()=>flush(uid),0);
         seen.set(uid,canonical(state.data));
         return clone(state.data);
     }
@@ -204,6 +233,7 @@
         if(routineMark)locallyRendered.add(snapshot);
         try {
             await serial(uid,()=>mutate('profiles',uid,current=>{
+                if(generation!==accountGeneration || uid!==activeUserId)return;
                 const old=current||{userId:uid,base:null,revision:null};
                 const conflicts=[];
                 // Only a concurrent local edit requires a three-way merge.
@@ -229,7 +259,8 @@
         if(!sending)return false;
         const synced=await sending;
         const latest=await get('profiles',uid);
-        if(latest?.pending){if(!latest.conflict)schedule(uid);return false;}
+        if(generation!==accountGeneration || uid!==activeUserId)return false;
+        if(latest?.pending){if(!latest.conflict && displayed.phase!=='auth')schedule(uid);return false;}
         return synced;
     }
     async function runFlush(uid) {
@@ -244,24 +275,21 @@
                 if(state.conflict){status('conflict',1);return false;}
                 const epoch=epochs.get(uid)||0;
                 if (!state.pending && state.revision!=null) {
-                    const head=await remote(uid,true);
+                    const head=await remote(uid,true,state.revision);
                     if(!current())return false;
                     if(head.revision===state.revision){
                         const latest=await get('profiles',uid);
                         if(!current() || !latest)return false;
                         if(latest.pending || latest.conflict || latest.revision!==head.revision || (epochs.get(uid)||0)!==epoch)continue;
                         // A peer tab can acknowledge a new revision before this tab gets its realtime event.
-                        if(!same(seen.get(uid),latest.data)){
-                            seen.set(uid,canonical(latest.data));
-                            window.dispatchEvent(new CustomEvent('petcare:snapshot',{detail:{userId:uid,data:latest.data}}));
-                        }
-                        retryDelay=1000;status('saved');window.dispatchEvent(new Event('petcare:flush-files'));return true;
+                        if(!same(seen.get(uid),latest.data))publishSnapshot(uid,latest.data);
+                        return confirmed(uid);
                     }
                 }
                 // Normal writes use the server's revision check. A collision includes the newer profile.
                 const directWrite=state.pending && !collision && state.base!=null && state.revision!=null;
                 const cloud=collision || (directWrite
-                    ? {data:state.base,revision:state.revision} : await remote(uid));
+                    ? {data:state.base,revision:state.revision} : await remote(uid,false,state.revision??0));
                 collision=null;
                 if(!current())return false;
                 const local=canonical(state.data),server=directWrite?state.base:canonical(cloud.data);
@@ -285,6 +313,8 @@
                 if(state.pending) {
                     const sent=await request(uid,'rest/v1/rpc/petcare_sync_profile',{p_revision:cloud.revision,p_data:merged});
                     if(!current())return false;
+                    checkedProfile(sent,cloud.revision);
+                    if(typeof sent.conflict!=='boolean')throw new Error('invalid_sync_ack');
                     if(sent.conflict){collision=sent;continue;}
                     result=sent;
                 }
@@ -308,7 +338,8 @@
                 const refresh=!locallyRendered.has(last) || !same(last,accepted);
                 seen.set(uid,accepted);
                 if(refresh)window.dispatchEvent(new CustomEvent('petcare:snapshot',{detail:{userId:uid,data:clone(accepted)}}));
-                retryDelay=1000;status('saved');window.dispatchEvent(new Event('petcare:flush-files'));return true;
+                signalSave(uid);
+                return confirmed(uid);
             }
             throw new Error('sync_busy');
         }catch(error){if(current()){const auth=error.message==='authentication_required';status(navigator.onLine?(auth?'auth':'error'):'offline',1);if(!auth)schedule(uid);}return false;}
@@ -336,8 +367,8 @@
         }));
         guard();
         if(!saved)return;
-        seen.set(uid,canonical(saved.data));
-        window.dispatchEvent(new CustomEvent('petcare:snapshot',{detail:{userId:uid,data:saved.data}}));
+        publishSnapshot(uid,saved.data);
+        signalSave(uid);
         await flush(uid);
     }
     async function purge(uid,{onlyIfSynced=false}={}) {
@@ -374,26 +405,64 @@
         window.dispatchEvent(new Event('petcare:flush-files'));
     });
     window.addEventListener('offline',()=>status('offline',displayed.pending));
-    window.addEventListener('focus',()=>{if(activeUserId&&navigator.onLine)flush()});
     window.addEventListener('petcare:account-ready',()=>{
-        if(realtime)supabaseClient.removeChannel(realtime);
+        stopUpdates();
         const uid=activeUserId;if(!uid)return;
-        const channel=supabaseClient.channel('petcare-profile-sync-'+uid);
-        realtime=channel;
-        // A clinic can commit after an in-flight revision check. Coalesce bursts,
-        // then check again once that request has finished, including on reconnect.
-        let queued=false;
+        const generation=accountGeneration;
+        let queued=false, connected=false, timer, stopped=false;
+        const current=()=>!stopped && generation===accountGeneration && activeUserId===uid;
+        // A change can arrive while a revision check is in flight. Coalesce
+        // events, then recheck once the previous request has settled.
         async function catchUp() {
-            if (channel!==realtime || queued || activeUserId!==uid) return;
+            if (!current() || queued || !navigator.onLine) return;
             queued=true;
-            await flushing.get(uid);
-            queued=false;
-            if (channel===realtime && activeUserId===uid && navigator.onLine) flush(uid);
+            try { await flushing.get(uid); } finally { queued=false; }
+            if (current() && navigator.onLine) flush(uid);
         }
-        channel.on('postgres_changes',{event:'*',schema:'public',table:'petcare_data',filter:'user_id=eq.'+uid},catchUp)
-            .subscribe(state=>{if(state==='SUBSCRIBED')catchUp();});
+        // Mobile browsers can silently suspend a socket. Only poll the revision
+        // while visible, less often when Realtime is connected.
+        function arm() {
+            clearTimeout(timer);
+            if (!current() || document.hidden) return;
+            timer=setTimeout(()=>{
+                if (!flushing.has(uid) && !timers.has(uid) && !['auth','conflict','storage'].includes(displayed.phase)) catchUp();
+                arm();
+            },connected?60000:15000);
+        }
+        function resume() {
+            arm();
+            if (!document.hidden) catchUp();
+        }
+        document.addEventListener('visibilitychange',resume);
+        window.addEventListener('pageshow',resume);
+        window.addEventListener('focus',resume);
+        stopUpdates=()=>{
+            stopped=true;clearTimeout(timer);
+            document.removeEventListener('visibilitychange',resume);
+            window.removeEventListener('pageshow',resume);
+            window.removeEventListener('focus',resume);
+            if(realtime)supabaseClient.removeChannel(realtime);
+            realtime=null;
+        };
+        arm();
+        if(navigator.onLine && displayed.phase!=='conflict')flush(uid);
+        try {
+            realtime=supabaseClient.channel('petcare-profile-sync-'+uid);
+            realtime.on('postgres_changes',{event:'*',schema:'public',table:'petcare_data',filter:'user_id=eq.'+uid},catchUp)
+                .subscribe(state=>{
+                    if(!current())return;
+                    // Repeated socket timeouts can arrive faster than the poll interval.
+                    // Only reset the deadline when the connection actually changes.
+                    const next=state==='SUBSCRIBED';
+                    if (next!==connected) { connected=next; arm(); }
+                    if(connected)catchUp();
+                });
+        } catch {
+            // A blocked WebSocket must not disable HTTP sync.
+            connected=false;
+        }
     });
-    window.addEventListener('petcare:account-reset',()=>{accountGeneration++;flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};if(realtime){supabaseClient.removeChannel(realtime);realtime=null;}for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
+    window.addEventListener('petcare:account-reset',()=>{accountGeneration++;stopUpdates();flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
     window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,
         async purgeAll(){await Promise.allSettled([...queues.values()]);await writeStores(stores,tx=>{for(const name of stores)tx.objectStore(name).clear()});seen.clear();epochs.clear();for(const key of Object.keys(localStorage))if(key===STORAGE_KEY||key.startsWith(STORAGE_KEY+':'))localStorage.removeItem(key);},
         get state(){return displayed},get version(){return '2026.11.18-storage.1'}};

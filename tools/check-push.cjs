@@ -33,7 +33,7 @@ const runtime = { Request, Response, Headers, URL, TextEncoder, TextDecoder, Uin
 };
 vm.runInNewContext(transformSync(fs.readFileSync('supabase/functions/petcare-push-reminders/index.ts', 'utf8'), { loader: 'ts', format: 'cjs' }).code, runtime);
 const testRequest = (token = 'owner', body = { action: 'test', endpoint }, extra = {}) => new Request('https://app.invalid', {
-  method: 'POST', headers: { origin: 'https://stormman745.github.io', apikey: 'public-test', authorization: 'Bearer ' + token, 'content-type': 'application/json', ...extra }, body: typeof body === 'string' ? body : JSON.stringify(body)
+  method: 'POST', headers: { origin: 'https://my-petcare.ru', apikey: 'public-test', authorization: 'Bearer ' + token, 'content-type': 'application/json', ...extra }, body: typeof body === 'string' ? body : JSON.stringify(body)
 });
 (async () => {
   const due = (reminder, date, zone = 'Europe/Moscow') => vm.runInNewContext('reminderIsDueNow', runtime)(reminder, new Date(date), zone);
@@ -79,7 +79,7 @@ const testRequest = (token = 'owner', body = { action: 'test', endpoint }, extra
   assert.equal((await handler(testRequest('owner', '{'))).status, 400);
   const response = await handler(testRequest());
   assert.equal(response.status, 200); assert.equal((await response.json()).accepted, true); assert.equal(sent.length, 1);
-  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://stormman745.github.io');
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://my-petcare.ru');
   assert.equal(sent[0].options.urgency, 'high'); assert.equal(sent[0].options.TTL, 300);
   claim = null; assert.equal((await handler(testRequest())).status, 429); assert.equal(sent.length, 1); claim = 1;
   providerError = 410; assert.equal((await handler(testRequest())).status, 410);

@@ -2,10 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default,
  {auth:{persistSession:false,autoRefreshToken:false}});
 const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join('');
-const cors={'Access-Control-Allow-Origin':'https://stormman745.github.io','Access-Control-Allow-Headers':'authorization, content-type',
+const origins=new Set(['https://my-petcare.ru','https://stormman745.github.io']);
+const corsHeaders={'Access-Control-Allow-Headers':'authorization, content-type',
  'Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
-const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
- 'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox",'X-Frame-Options':'DENY',...(status===429?{'Retry-After':'60'}:{})}});
 function text(value:unknown,max:number,required=false){
  if(value===undefined||value===null){if(required)throw Error('invalid_record');return '';}
  if(typeof value!=='string'||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))throw Error('invalid_record');
@@ -23,7 +22,11 @@ function normalize(body:any){
   labName:r.kind==='examination'?text(r.labName,160):'',labResult:results}};
 }
 Deno.serve(async request=>{
- if(request.headers.has('origin') && request.headers.get('origin')!==cors['Access-Control-Allow-Origin'])return reply({error:'origin_denied'},403);
+ const origin=request.headers.get('origin');
+ const cors=origin && origins.has(origin)?{...corsHeaders,'Access-Control-Allow-Origin':origin}:corsHeaders;
+ const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
+  'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox",'X-Frame-Options':'DENY',...(status===429?{'Retry-After':'60'}:{})}});
+ if(origin!==null && !origins.has(origin))return reply({error:'origin_denied'},403);
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
  if(request.method!=='POST')return reply({error:'method_not_allowed'},405);
  const token=request.headers.get('authorization')?.match(/^Bearer (pc_(?:clinic|link)_[A-Za-z0-9_-]{43})$/)?.[1];

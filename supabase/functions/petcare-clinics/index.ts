@@ -1,7 +1,7 @@
 // Older clients must update to the built-in Yandex directory.
 // This endpoint no longer grants requests to third-party directory APIs.
 function allowedOrigin(origin: string) {
-  if (origin === 'https://stormman745.github.io' || origin === 'null') return true;
+  if (origin === 'https://my-petcare.ru' || origin === 'https://stormman745.github.io' || origin === 'null') return true;
   try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname); } catch { return false; }
 }
 Deno.serve(req => {
