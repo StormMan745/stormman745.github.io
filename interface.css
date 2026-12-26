@@ -124,6 +124,23 @@ body .app {
     width: 1.35em;
     height: 1.35em;
 }
+#appOpening {
+    text-align: center;
+    padding: 35vh 0;
+    color: #246554;
+}
+@media (display-mode: standalone), (display-mode: minimal-ui) {
+    #appOpening {
+        position: fixed;
+        z-index: 10000;
+        inset: 0;
+        padding: 0;
+        color: white;
+        background: #174f3b url("assets/petcare-512.png?v=classic") center / 160px 160px no-repeat;
+    }
+    #appOpening > :is(svg, strong) { display: none; }
+    #appOpening noscript { display: block; margin-top: calc(50dvh + 90px); }
+}
 .app .page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),select,textarea),
 .app dialog :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"]),select,textarea) {
     background: #fdfefd;

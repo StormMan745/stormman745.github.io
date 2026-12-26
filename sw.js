@@ -1,8 +1,8 @@
-const CACHE_NAME = "petcare-shell-f7c26216fb2d978a";
+const CACHE_NAME = "petcare-shell-f77903ecd346a100";
 const SHELL_FILES = [
     "/index.html",
     "/app.bundle.js?v=58f1ba827601",
-    "/app.bundle.css?v=c7d2fdc908d1",
+    "/app.bundle.css?v=18b6fd943e6c",
     "/memories.bundle.js",
     "/vet.html",
     "/vet.js",
@@ -36,7 +36,7 @@ const SHELL_FILES = [
     "/assets/apple-touch-icon.png"
 ];
 // Generated alongside the versioned app bundles by tools/build-app.cjs.
-const BUNDLE_INTEGRITY = {"/app.bundle.js?v=58f1ba827601":"sha384-yt+G6UkiBCJTcMaM/s8bhN9t7XXqPbOJFMCDAutENKXzL9FKsFUgsW/Nl6mQYSQY","/app.bundle.css?v=c7d2fdc908d1":"sha384-dPiUTDHmswZUhWu5KKpNkuWFjXeAYD0sMFRAYKFcCgFHAbimT8W4XJ/Z4iU4UX9y"};
+const BUNDLE_INTEGRITY = {"/app.bundle.js?v=58f1ba827601":"sha384-yt+G6UkiBCJTcMaM/s8bhN9t7XXqPbOJFMCDAutENKXzL9FKsFUgsW/Nl6mQYSQY","/app.bundle.css?v=18b6fd943e6c":"sha384-A02blfwUHtBHDO6DWq9Z0vtp/Xm3fsxas2QfDfStcJl2OlV0YNJnxBeW9W8TDXXR"};
 const shellKeys = new Map(SHELL_FILES.map(key => [key.split("?")[0], key]));
 const publicPages = new Set(["/", "/index.html", "/vet.html", "/collar.html", "/document-print.html"]);
 const isAppUrl = url => url.origin === self.location.origin && (url.pathname === "/" || url.pathname === "/index.html");
