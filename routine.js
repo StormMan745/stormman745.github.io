@@ -139,9 +139,13 @@
         else if (done === tasks.length) progress = 'Все дела на сегодня выполнены';
         else if (total !== tasks.length) progress = `Отметки ${checked} из ${total} · Дела ${done} из ${tasks.length}`;
         if ($('routineProgressLabel').textContent !== progress) $('routineProgressLabel').textContent = progress;
-        $('routineProgress').max = Math.max(total, 1);
-        $('routineProgress').value = checked;
-        $('routineProgress').hidden = !tasks.length;
+        const meter = $('routineProgress');
+        meter.max = Math.max(total, 1);
+        meter.value = checked;
+        meter.hidden = !tasks.length;
+        // The arc and the native progress element both count individual marks.
+        $('routineArc').setAttribute('stroke-dashoffset', String(100 * (1 - meter.position)));
+        meter.parentElement.classList.toggle('is-complete', meter.position === 1);
     }
     function renderList(tasks, preference) {
         $('routinePushSettings').hidden = Boolean(appData.pet?.isPlaceholder);

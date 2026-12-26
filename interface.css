@@ -35,20 +35,20 @@
 :root {
     --display: Onest, "Segoe UI", sans-serif;
     --editorial: Lora, Georgia, serif;
-    --ink: #192f2b;
-    --secondary: #596964;
-    --line: #e3e8e4;
+    --ink: #15362f;
+    --secondary: #546962;
+    --line: #193e3116;
     --field-line: #ced9d3;
     --paper: #fff;
-    --canvas: #f4f6f3;
-    --accent: #116651;
-    --accent-text: #0c5846;
-    --accent-soft: #e4f2eb;
+    --canvas: #f5f7f3;
+    --accent: #096551;
+    --accent-text: #085846;
+    --accent-soft: #dff2e9;
     --pine: #113d34;
     --marigold: #ffd18b;
     --blue-ink: #426077;
     --blue-soft: #e6eff5;
-    --lift: 0 1px 3px #143b2b05, 0 5px 16px -8px #193b3010;
+    --lift: 0 2px 4px #163c3004, 0 8px 24px -12px #163c301c;
     --green-dark: var(--ink);
     --green: var(--accent);
     --border: var(--line);
@@ -64,14 +64,17 @@
     --pc-mint: var(--accent-soft);
     --pc-surface-shadow: var(--lift);
     --pc-control-shadow: 0 2px 6px #2e433b09;
-    --pc-primary-shadow: inset 0 1px 0 #ffffff21, 0 1px 2px #0e493b1a, 0 5px 12px -6px #0b493f4a;
+    --pc-primary-shadow: inset 0 1px 0 #ffffff30, inset 0 -2px 0 #06433745, 0 6px 14px -6px #075e4b66;
     --rail: clamp(210px, 17.5vw, 258px);
     --gutter: clamp(24px, 3vw, 46px);
 }
 body {
     font: 400 15px/1.5 Onest, "Segoe UI", sans-serif;
     color: var(--ink);
-    background: var(--canvas);
+    background:
+        radial-gradient(ellipse 75% 420px at 12% 0, #dcefe5, transparent),
+        radial-gradient(ellipse 70% 450px at 96% 0, #fff0d9, transparent),
+        var(--canvas);
     background-repeat: no-repeat;
     -webkit-font-smoothing: antialiased;
 }
@@ -171,7 +174,7 @@ body .app {
     min-height: 48px;
     color: white;
     border: 1px solid transparent;
-    background: linear-gradient(180deg,#196f59,var(--accent));
+    background: linear-gradient(118deg,#168069,var(--accent) 80%);
     text-shadow: none;
     border-radius: 14px;
     box-shadow: var(--pc-primary-shadow);
@@ -637,7 +640,8 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
         max-height: 100dvh;
         gap: 5px;
         padding: 36px 17px 80px;
-        background: linear-gradient(168deg,#123b34,#174e40 85%);
+        background: radial-gradient(ellipse 145% 44% at 12% 0,#206251,transparent),
+                    linear-gradient(168deg,#0e382f,#164e41 85%);
         border-right: 0;
         scrollbar-width: thin;
         scrollbar-color: #487667 transparent;
@@ -788,10 +792,22 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     border: none;
     border-radius: 30px;
     background: #d9e9ea;
-    box-shadow: var(--lift);
+    box-shadow: 0 8px 20px -10px #103e3466;
     overflow: hidden;
 }
 #homePage .studio-welcome::before, #homePage .studio-welcome::after { content: none; }
+.park-lights { display: none; }
+.park-sky .park-lights {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    fill: #ffecab;
+    opacity: .8;
+}
+.park-sky:is([data-sky=day],[data-sky=morning]) .park-lights { fill: #fffce9; opacity: .65; }
 .pet-landscape {
     --sky: #94cfcf;
     --horizon: #fff1c8;
@@ -1236,42 +1252,40 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     display: grid;
     grid-template-columns: minmax(0,1fr);
     align-self: stretch;
-    padding: 5px 12px;
-    gap: 0;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    box-shadow: var(--lift);
+    grid-auto-rows: 1fr;
+    gap: 11px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
 }
 #homePage .overview-item {
-    --tile: #ffede6;
+    --tile: #ffdfd2;
+    --wash: #fff5f1;
+    --count: #a44030;
     position: relative;
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 14px;
-    border-radius: 16px;
-    border: 0;
-    box-shadow: none;
-    background: transparent;
-    padding: 12px;
+    border-radius: 21px;
+    border: 1px solid #482f1910;
+    box-shadow: var(--lift), inset 0 1px #ffffffbf;
+    background: linear-gradient(115deg,var(--tile),var(--wash) 85%);
+    padding: 10px 20px;
     min-width: 0;
     color: var(--ink);
 }
-#homePage .overview-item:nth-child(2) { --tile: #fff3d8; }
-#homePage .overview-item:nth-child(3) { --tile: #e3f1f5; }
-#homePage .overview-item + .overview-item::before {
-    content: ""; position: absolute; inset: 0 12px auto; height: 1px; background: var(--line);
-}
-#homePage .overview-item:hover { transform: none; background: var(--canvas); box-shadow: none; }
+#homePage .overview-item:nth-child(2) { --tile: #ffe9b7; --wash: #fff9eb; --count: #8f5006; }
+#homePage .overview-item:nth-child(3) { --tile: #cee9ed; --wash: #f0f9fc; --count: #265f71; }
 .stat-illustration { flex: none; width: clamp(44px,4.2vw,62px); filter: drop-shadow(0 3px 2px #65341617); }
 #homePage .overview-item .stat-illustration {
-    width: clamp(44px,3.8vw,56px); aspect-ratio: 1; padding: 6px;
-    border-radius: 17px; background: var(--tile); filter: none;
+    width: clamp(42px,3.6vw,54px); aspect-ratio: 1;
+    filter: drop-shadow(0 3px 3px #6733111f);
 }
 #homePage .overview-item > span:nth-child(2) { display: flex; flex-direction: row-reverse; flex: 1; align-items: center; justify-content: space-between; gap: 6px; }
 #homePage .overview-item small { color: inherit; margin: 0; font-size: 16px; font-weight: 570; }
-#homePage .overview-item strong { font-size: 24px; font-weight: 640; color: inherit; font-variant-numeric: tabular-nums; }
+#homePage .overview-item strong { font-size: 26px; font-weight: 680; color: var(--count); font-variant-numeric: tabular-nums; }
 #homePage .overview-arrow { color: var(--secondary); font-size: 0; }
 #homePage .overview-arrow::after { content: ""; display: block; width: 7px; height: 7px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); }
 .app .page .clinic-entry-icon, .app .page .health-action-icon, .app .page .care-hub-icon {
@@ -1329,18 +1343,25 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 .app .page .clinic-entry small { display: block; color: var(--secondary); margin-top: 4px; font-size: 14px; line-height: 1.45; }
 .app .page .clinic-entry-arrow { color: #6d8378; font-size: 20px; box-shadow: none; background: none; }
 #homePage section.today { container-type: inline-size; }
-#homePage .today .section-heading { align-items: center; flex-wrap: wrap; margin-bottom: 15px; }
-@container (max-width: 460px) {
-    #homePage #todayTitle { flex-basis: 100%; }
+#homePage .today .section-heading { align-items: center; flex-wrap: nowrap; justify-content: space-between; margin-bottom: 10px; }
+#homePage #routineProgressLabel {
+    display: block; margin-top: 3px; font-size: 13px; font-weight: 510;
+    font-variant-numeric: tabular-nums; color: var(--accent-text);
 }
-#homePage .routine-progress { display: block; margin: 0 0 10px; }
-#homePage .routine-progress:has(progress[hidden]) { display: none; }
-#homePage #routineProgressLabel { font-size: 13px; font-weight: 530; font-variant-numeric: tabular-nums; color: var(--accent-text); background: var(--accent-soft); padding: 6px 11px; border-radius: 99px; }
 #homePage #routineProgressLabel:empty { display: none; }
-#homePage #routineProgress { width: 100%; display: block; height: 6px; background: #edf1ed; max-width: none; }
-#routineProgress::-webkit-progress-bar { background: #edf1ed; }
-#routineProgress::-webkit-progress-value { background: linear-gradient(95deg,#60aa88,var(--accent)); border-radius: 10px; }
-#routineProgress::-moz-progress-bar { background: var(--accent); }
+#homePage .routine-progress {
+    position: relative; display: block; flex: none; width: 48px; margin: 0;
+    color: var(--accent); --paw-color: var(--accent);
+}
+#homePage #routineProgress { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+#routineProgress + svg { display: block; width: 100%; }
+#routineProgress[hidden] + svg { display: none; }
+#routineProgress + svg circle { fill: #f4fbf7; stroke: #dcece4; stroke-width: 3.5; }
+#routineProgress + svg #routineArc { fill: none; stroke: currentColor; stroke-linecap: round; }
+#routineProgress + svg path { display: none; fill: none; stroke: white; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.is-complete #routineProgress + svg circle:first-child { fill: #d3f1e2; }
+.is-complete #routineProgress + svg use { display: none; }
+.is-complete #routineProgress + svg path { display: block; stroke: currentColor; }
 #homePage .task {
     background: none;
     margin: 0;
@@ -1393,13 +1414,24 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     content: "";
     width: 25px;
     height: 25px;
-    border: 2px solid #90ab9e;
+    border: 2px solid #85a79a;
+    background: linear-gradient(150deg,#eff7f3,#fff);
     border-radius: 50%;
 }
 #homePage .task .task-complete:hover { background: var(--accent-soft); }
-#homePage .task .task-complete[aria-pressed=true] { background: var(--accent); color: white; font-size: 21px; }
+#homePage .task .task-complete[aria-pressed=true] { background: linear-gradient(135deg,#239573,var(--accent)); color: white; font-size: 21px; box-shadow: 0 3px 9px #0e604329; }
 #homePage .task.task-multiple .task-complete { font-size: 16px; }
 #homePage .task.task-multiple .routine-checks { border: none; background: var(--canvas); }
+@media (min-width: 760px) {
+    /* Keep a single row, letting each time slot shrink before it needs to scroll. */
+    #homePage .task.task-multiple .routine-check-slot { flex-shrink: 1; min-width: 54px; }
+    #homePage .task.task-multiple .routine-checks:has(> :nth-child(7)) {
+        grid-column: 1 / -1;
+        gap: 3px;
+        padding-inline: 5px;
+    }
+    #homePage .routine-checks:has(> :nth-child(9)) .routine-check-slot { min-width: 46px; }
+}
 #homePage .task.task-multiple .task-complete[aria-pressed=false] { background: white; border: 1px solid var(--field-line); color: var(--ink); }
 #homePage .routine-footer { border: none; padding-top: 14px; }
 #homePage .routine-footer button { flex: 1; font-size: 14px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; }
@@ -1412,8 +1444,9 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     border-radius: 0; padding: 0 0 4px;
 }
 #homePage .home-reminders-empty p { font-size: 15px; color: var(--secondary); margin: 5px 0 11px; }
-.sleeping-cat { width: 128px; height: auto; margin: 0 auto; display: block; }
+.sleeping-cat { width: 128px; height: auto; margin: 0 auto; display: block; overflow: visible; }
 .cat-nap { transform-origin: 50% 85%; }
+.cat-snores { transform: translate(-4px,-5px); }
 #homePage .home-reminders-add { background: var(--accent-soft); font-size: 14px; padding: 11px 16px; }
 #homePage .home-reminders-link { min-height: 40px; padding: 8px; font-size: 14px; background: transparent; }
 #homeRemindersList { container-type: inline-size; }
@@ -1467,7 +1500,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage .hero-pet-scene { height: 215px; }
     #homePage .studio-welcome { min-height: 232px; }
     #homePage .studio-button { font-size: 13px; padding: 9px 11px; }
-    #homePage .overview-item { padding: 10px 7px; gap: 10px; }
+    #homePage .overview-item { padding: 8px 11px; gap: 8px; }
     #homePage #coverOpen { min-height: 40px; width: 40px; padding: 0; gap: 0; top: 10px; right: 10px; font-size: 0; justify-content: center; }
     #homePage #coverOpen .pc-icon { width: 19px; height: 19px; }
     #homePage .overview-item small { font-size: 14px; }
@@ -1487,10 +1520,10 @@ body:has(#coverDialog[open]) { overflow: hidden; }
         gap: 4px;
         padding: 8px 10px max(10px,env(safe-area-inset-bottom)) !important;
         border-top: 1px solid var(--line);
-        border-radius: 20px 20px 0 0;
-        background: white;
+        border-radius: 24px 24px 0 0;
+        background: #fefffd;
         backdrop-filter: none;
-        box-shadow: 0 -4px 18px #14392d09;
+        box-shadow: 0 -6px 24px #14392d10;
     }
     .app .bottom-menu a, .app .bottom-menu .care-nav-more {
         flex-direction: column;
@@ -1543,19 +1576,18 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage .hero-pet-scene { height: min(46vw,205px); }
     #homePage .scene-rotate { height: 40px; width: 40px; right: 6px; bottom: 10px; }
     #homePage .hero-pet-scene[data-animal="🐊"] .scene-rotate { right: 0; bottom: 5px; }
-    #homePage .care-overview { grid-column: 1; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0; padding: 4px 0; border-radius: 20px; }
-    #homePage .overview-item + .overview-item::before { inset: 12px auto 12px 0; width: 1px; height: auto; }
+    #homePage .care-overview { grid-column: 1; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(6px,2vw,12px); }
     #homePage .overview-item {
         display: grid;
         grid-template-columns: auto auto;
         justify-content: center;
-        gap: 8px;
-        padding: 13px;
-        border-radius: 16px;
+        gap: 3px 8px;
+        padding: 10px 3px;
+        border-radius: 18px;
     }
     #homePage .overview-item > span:nth-child(2) { display: contents; }
     #homePage .overview-item strong { font-size: 19px; text-align: left; overflow-wrap: anywhere; }
-    #homePage .overview-item .stat-illustration { width: clamp(31px,9vw,42px); padding: 3px; border-radius: 11px; justify-self: end; }
+    #homePage .overview-item .stat-illustration { width: clamp(30px,8.5vw,42px); justify-self: end; }
     #homePage .overview-item small { grid-column: 1 / -1; text-align: center; font-size: clamp(11px,3.15vw,14px); }
     #homePage .overview-arrow { display: none; }
     #homePage .daily-side { gap: 14px; }
@@ -1570,7 +1602,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage .extras-search-shortcuts .extras-search-entry { padding: 9px 4px; gap: 7px; }
     #homePage .extras-entry-icon svg { width: 17px; height: 17px; }
     #homePage .header-actions { gap: 7px; }
-    #homePage .overview-item { padding: 10px; }
+    #homePage .overview-item { padding: 8px 2px; }
     #homePage .task .routine-edit { padding: 6px; font-size: 12px; }
     #homePage .task-info strong { font-size: 15px; }
     #homePage .task .task-icon { width: 40px; height: 40px; }
@@ -1581,13 +1613,13 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage .routine-push-switch { gap: 8px; }
     #homePage .routine-field-hint { font-size: 12px; }
     #homePage .today .section-heading { margin-bottom: 10px; gap: 6px; }
-    #homePage #routineProgressLabel { font-size: 12px; padding: 5px 9px; }
-    #homePage .overview-item strong { font-size: 17px; }
+    #homePage #routineProgressLabel { font-size: 12px; }
+    #homePage .routine-progress { width: 42px; }
 }
 @media (max-width: 379px) {
     body .app { padding-inline: 12px; }
-    #homePage .overview-item { padding: 9px 6px; }
-    #homePage #routineProgressLabel { padding-inline: 7px; font-size: 11px; }
+    #homePage .overview-item { padding: 7px 1px; }
+    #homePage #routineProgressLabel { font-size: 11px; }
     #homePage .studio-welcome { padding-left: 14px; }
     #homePage .home-pet-choice:has(.long-name) { width: max-content; max-width: calc(100% + 13px); }
     #homePage .studio-button .pc-icon { display: none; }
@@ -1616,8 +1648,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage .studio-button { margin-top: 10px; }
     #homePage .overview-item { padding-block: 5px; gap: 3px 8px; }
     #homePage .today { padding-block: 14px; }
-    #homePage .today .section-heading { margin-bottom: 12px; }
-    #homePage .routine-progress { margin-bottom: 4px; }
+    #homePage .today .section-heading { margin-bottom: 4px; }
     #homePage .task { padding-block: 9px; }
     #homePage .task:not(.task-multiple) .routine-checks { padding: 0; }
     #homePage .task .task-complete { width: 46px; height: 46px; flex-basis: 46px; }
@@ -2552,10 +2583,14 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 .app .bottom-menu.has-indicator a[aria-current=page],
 .app .bottom-menu.has-indicator:has(a[aria-current=page]) .care-nav-more { background: transparent; }
 @media (max-width: 899px) {
-    .app .bottom-menu .nav-indicator { background: #dceee4; border-radius: 17px; }
+    .app .bottom-menu .nav-indicator {
+        background: linear-gradient(150deg,#c6edda,#e1f3e7);
+        box-shadow: inset 0 0 0 1px #0b765011;
+        border-radius: 18px;
+    }
     .app .bottom-menu.has-indicator a[aria-current=page],
     .app .bottom-menu.has-indicator:has(a[data-in-more][aria-current=page]) .care-nav-more {
-        color: #104f3f;
+        color: #074c3a;
     }
 }
 @media (min-width: 900px) and (max-width: 1230px) {
@@ -2883,6 +2918,22 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 @keyframes pc-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pc-drift { from { transform: translateX(-14px); } to { transform: translateX(26px); } }
 @keyframes pc-twinkle { from { opacity: .45; } to { opacity: 1; } }
+@keyframes pc-fireflies {
+    from { opacity: .2; transform: translate(-3px,5px); }
+    55% { opacity: 1; }
+    to { opacity: .55; transform: translate(4px,-7px); }
+}
+@keyframes pc-nap {
+    0%, 90%, 100% { opacity: 0; }
+    30%, 52% { opacity: .9; }
+    from { transform: translate(-4px,-3px); }
+    to { transform: translate(-10px,-14px); }
+}
+@keyframes pc-pop-in {
+    from { opacity: .4; translate: 0 5px; scale: .83; }
+    66% { scale: 1.06; }
+    to { opacity: 1; translate: 0 0; scale: 1; }
+}
 @keyframes pc-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes pc-flight {
     0% { transform: translate(-10px,4px); }
@@ -2909,7 +2960,13 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 @keyframes pc-form { from { opacity: .15; translate: var(--form-offset) 0; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: no-preference) {
     :root { --ease-slide: cubic-bezier(.18,.8,.24,1); }
-    .app .bottom-menu .nav-indicator { transition: transform .23s var(--ease-slide); }
+    .app .bottom-menu .nav-indicator { transition: transform .265s var(--ease-slide); }
+    .park-lights g { animation: pc-fireflies 3.8s ease-in-out infinite alternate; }
+    .park-lights g + g { animation-delay: -3s; animation-duration: 4.7s; }
+    .cat-snores { animation: pc-nap 4.8s ease-in-out infinite; }
+    .care-overview .stat-illustration { animation: pc-pop-in .4s .06s var(--ease-slide) backwards; }
+    .overview-item:nth-child(2) .stat-illustration { animation-delay: .11s; }
+    .overview-item:nth-child(3) .stat-illustration { animation-delay: .16s; }
     :is(.studio-welcome,.cover-preview) .sky-clouds { animation: pc-drift 22s ease-in-out infinite alternate; }
     :is(.studio-welcome,.cover-preview) .sky-stars, .rail-stars { animation: pc-twinkle 4s ease-in-out infinite alternate; }
     .studio-welcome .park-birds { animation: pc-flight 11s ease-in-out infinite alternate; }
@@ -2954,9 +3011,16 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     #demoScene:not([hidden]), #demoPicker:not([hidden]), .auth-art:has(#demoScene[hidden]) .friends-photo {
         animation: pc-appear .4s ease;
     }
-    .app .bottom-menu a[aria-current=page] .pc-icon, #demoPicker [aria-pressed=true] {
-        animation: pc-tap .28s var(--ease-slide);
+    .app .bottom-menu a[aria-current=page] .pc-icon,
+    .app .bottom-menu:has(a[data-in-more][aria-current=page]) .care-nav-more .pc-icon {
+        animation: pc-pop-in .32s var(--ease-slide);
     }
+    #demoPicker [aria-pressed=true] { animation: pc-tap .28s var(--ease-slide); }
+    .app :is(.page,dialog) :is(.primary-button,.routine-add,.home-reminders-add,.assistant-input button,.shop-order):active:not(:disabled) {
+        transform: translateY(1px) scale(.983);
+        transition-duration: .08s;
+    }
+    #homePage .overview-item:active { transform: scale(.97); transition-duration: .09s; }
     @media (min-width: 900px) {
         #authPage .auth-card { animation: pc-unfold .4s var(--ease-slide); }
     }
@@ -2969,11 +3033,16 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     .app .page details[open] > :is(form,.shop-body,.assistant-info-panel,.extras-list),
     #assistantMessages .assistant-message:last-child, #routinePushControls:not([hidden]),
     body dialog[open] { animation: pc-unfold .3s var(--ease-slide) backwards; }
-    body:has(dialog[open]) #homePage :is(.sky-clouds,.sky-stars,.park-birds,.park-leaves,.lake-ripples,.cat-nap) {
+    body:has(dialog[open]) #homePage :is(.sky-clouds,.sky-stars,.park-birds,.park-leaves,.lake-ripples,.cat-nap,.cat-snores,.park-lights g) {
         animation-play-state: paused;
     }
     body dialog[open]::backdrop { animation: pc-appear .19s ease; }
-    #routineProgress::-webkit-progress-value { transition: width .36s ease; }
+    #routineArc { transition: stroke-dashoffset .42s var(--ease-slide); }
+    #routineProgress + svg circle:first-child { transition: fill .25s ease; }
+    .is-complete #routineProgress + svg path {
+        stroke-dasharray: 1;
+        animation: pc-ink .32s .09s var(--ease-slide) backwards;
+    }
     #homePage .task .task-complete:enabled:active { transform: scale(.9); }
     #homePage .task-complete.just-marked { animation: pc-marked .44s ease-in-out; }
     #homePage .task-complete.just-marked::after {
@@ -2989,7 +3058,8 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     .app .page .assistant-privacy summary::after { transition: transform .25s var(--ease-slide); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .app .page :is(.overview-item,.clinic-entry,.extras-entry,.care-hub-link,.profile-item,.shop-card,.shop-search-result,.vet-services a):hover {
+    #homePage .overview-item:hover:not(:active),
+    .app .page :is(.clinic-entry,.extras-entry,.care-hub-link,.profile-item,.shop-card,.shop-search-result,.vet-services a):hover {
         transform: translateY(-2px);
         border-color: #abc3b5;
         box-shadow: 0 8px 26px #213f320f;
@@ -2997,6 +3067,10 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     .app .page :is(.studio-button,#loginButton,#registerButton,.scene-rotate) .pc-icon { transition: transform .3s var(--ease-slide); }
     .app .page :is(.studio-button,#loginButton,#registerButton):hover .pc-icon { transform: translateX(3px); }
     .app .page .scene-rotate:hover .pc-icon { transform: rotate(45deg); }
+    .app .page :is(.clinic-entry-icon,.health-action-icon,.care-hub-icon,.overview-arrow),
+    .app .bottom-menu a .pc-icon { transition: transform .27s var(--ease-slide); }
+    .app .page button:hover > :is(.clinic-entry-icon,.health-action-icon,.care-hub-icon) { transform: rotate(-6deg) scale(1.05); }
+    .app .bottom-menu a:hover .pc-icon, .overview-item:hover .overview-arrow { transform: translateX(3px); }
     .overview-item:nth-child(1):hover .stat-illustration { animation: pc-beat .58s ease-in-out; }
     .overview-item:nth-child(2):hover .stat-illustration { transform-origin: 50% 20%; animation: pc-chime .52s ease-out; }
     .overview-item:nth-child(3):hover .stat-illustration { animation: pc-fan .5s ease-out; }
@@ -3011,18 +3085,18 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 
 /* Section changes keep the menu and sync state anchored to the viewport. */
 @keyframes pc-incoming {
-    from { opacity: .18; transform: translateX(var(--travel)); }
+    from { opacity: .12; transform: translateX(var(--travel)) scale(.992); }
     to { opacity: 1; transform: none; }
 }
 @keyframes pc-outgoing {
     from { opacity: 1; transform: none; }
-    to { opacity: 0; transform: translateX(calc(var(--travel) * -.52)); }
+    to { opacity: 0; transform: translateX(calc(var(--travel) * -.55)) scale(.986); }
 }
 @media (prefers-reduced-motion: no-preference) {
     html[data-turn] {
         --menu-inset: 0px;
-        --travel: clamp(36px,12vw,72px);
-        --glide: cubic-bezier(.18,.78,.26,1);
+        --travel: clamp(32px,3.8vw,60px);
+        --glide: cubic-bezier(.2,.82,.22,1);
     }
     @media (min-width: 900px) {
         html[data-turn] { --menu-inset: calc(var(--rail) + max(0px,(100vw - 1540px) / 2)); }

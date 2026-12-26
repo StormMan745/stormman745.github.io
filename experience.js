@@ -822,13 +822,13 @@
         return request.transition.updateCallbackDone.then(() => request.result);
     }
     window.addEventListener('petcare:account-reset', stopTurn);
-    function slide(element, direction, distance = 28) {
+    function slide(element, direction) {
         if (reducedMotion.matches || document.hidden || !element?.animate) return;
-        const x = Math.min(innerWidth * .075, distance) * direction;
+        const x = Math.min(innerWidth * .065, bottomNav.matches ? 30 : 48) * direction;
         return element.animate([
-            { opacity: .5, transform: `translate3d(${x}px,0,0)` },
+            { opacity: .4, transform: `translate3d(${x}px,0,0)` },
             { opacity: 1, transform: 'translate3d(0,0,0)' }
-        ], { id: 'pc-slide', duration: distance > 30 ? 265 : 210, easing: ease });
+        ], { id: 'pc-slide', duration: 290, easing: ease });
     }
 
     // Animate whole cards, leaving forms, the map and the chat's own scroll area alone.
@@ -963,6 +963,7 @@
         const observer = new MutationObserver(() => {
             const next = visible();
             if (!next || next === current) return;
+            const firstPage = !current;
             const from = order.indexOf(current?.id);
             const to = order.indexOf(next.id);
             const reverse = back || turn?.back || (to >= 0 && (from < 0 || from > to) && current?.id !== 'authPage');
@@ -975,7 +976,8 @@
                 return;
             }
             if (turn) stopTurn();
-            activeSlide = slide(next, reverse ? -1 : 1, bottomNav.matches ? 32 : 54);
+            // On launch there is no previous page to slide away from.
+            if (!firstPage) activeSlide = slide(next, reverse ? -1 : 1);
         });
         for (const page of pages) observer.observe(page, { attributes: true, attributeFilter: ['style'] });
         reducedMotion.addEventListener?.('change', () => { activeSlide?.cancel(); stopTurn(); refreshReveals(); });

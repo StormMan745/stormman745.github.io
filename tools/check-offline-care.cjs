@@ -517,6 +517,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       checks:list.map(b=>[b.offsetLeft,b.offsetTop])
     }));
     const before=await layout();
+    const progressState=()=>page.locator('#routineArc').evaluate(arc=>[
+      Number(arc.getAttribute('stroke-dashoffset')),
+      arc.closest('.routine-progress').classList.contains('is-complete')
+    ]);
+    assert.deepEqual(await progressState(),[100,false]);
     holdSync=true;
     const feedback=await buttons.evaluateAll(([feeding,first,second])=>{
       const active=button=>{
@@ -530,6 +535,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       return [immediate,active(feeding),active(first),active(second),document.getElementById('routineProgress').value];
     });
     assert.deepEqual(feedback,[true,true,true,true,3],'Each pulse starts immediately, lasts 350–600 ms and survives adjacent taps');
+    assert.deepEqual(await progressState(),[25,false],'The ring counts individual marks, including repeated tasks');
     const locallyReady=()=>page.waitForFunction(()=>!document.querySelector('#dailyTaskList .task-complete:disabled'),null,{timeout:3500});
     const stored=()=>page.evaluate(async()=>{
       const state=await PetCareSync.get('profiles',activeUserId);
@@ -564,6 +570,12 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.waitForFunction(()=>document.getElementById('routineStatus').textContent.includes('не сохранена'));
     assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'false');
     assert.deepEqual(await page.evaluate(()=>[pulses.length,appData.completedTasks.length,document.getElementById('routineProgress').value]),[3,2,2]);
+    assert.deepEqual(await progressState(),[50,false],'The ring rolls back on a failed local save');
+    await buttons.evaluateAll(list=>list.filter(b=>b.getAttribute('aria-pressed')==='false').forEach(b=>b.click()));
+    await locallyReady();
+    assert.deepEqual(await progressState(),[0,true]);
+    assert.equal(await page.locator('.routine-progress').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+    assert.deepEqual(await layout(),before,'The final mark must not shift the checklist');
     assert.deepEqual(errors,[]);
     console.log('PASS: immediate feedback, unlock after local commit, undo before network acknowledgement, concurrent taps, no replay, reduced motion and rollback.');
     return;

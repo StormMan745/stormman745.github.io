@@ -41,10 +41,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <link rel="preload" as="script" href="assets/vendor/supabase/supabase-2.118.0.min.js">
-    <link rel="preload" as="script" href="app.bundle.js?v=4dcbb0888636">
+    <link rel="preload" as="script" href="app.bundle.js?v=bdf7d58ad616">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261227"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=ca3c39f29331">
+    <link rel="stylesheet" href="app.bundle.css?v=bb0c4c2a4b3a">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -458,6 +458,18 @@
                     </g>
                 </svg>
             </div>
+            <svg class="park-lights" viewBox="0 0 640 260" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+                <g>
+                    <use href="#twinkle" x="262" y="95"/>
+                    <circle cx="341" cy="142" r="2"/><circle cx="433" cy="42" r="2.2"/>
+                    <circle cx="568" cy="188" r="2.6"/><circle cx="314" cy="199" r="2"/>
+                </g>
+                <g>
+                    <use href="#twinkle" x="413" y="176"/>
+                    <circle cx="296" cy="51" r="2.5"/><circle cx="253" cy="160" r="2"/>
+                    <circle cx="423" cy="108" r="1.8"/><circle cx="592" cy="99" r="2.5"/>
+                </g>
+            </svg>
             <button type="button" id="coverOpen" aria-label="Изменить заставку" title="Изменить заставку" aria-haspopup="dialog" aria-controls="coverDialog"><span data-icon="photos"></span>Заставка</button>
             <div class="welcome-copy">
                 <div class="pet-photo" id="homePetPhoto" hidden></div>
@@ -486,10 +498,20 @@
 
         <section class="today" aria-labelledby="todayTitle">
             <div class="section-heading">
-                <h2 id="todayTitle">Дела на сегодня</h2>
-                <span id="routineProgressLabel" role="status"></span>
+                <div>
+                    <h2 id="todayTitle">Дела на сегодня</h2>
+                    <span id="routineProgressLabel" role="status"></span>
+                </div>
+                <div class="routine-progress">
+                    <progress id="routineProgress" max="3" value="0" aria-label="Выполнение ежедневных задач"></progress>
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <circle cx="24" cy="24" r="21"/>
+                        <circle id="routineArc" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 24 24)"/>
+                        <use href="#brandPaw" x="13" y="13" width="22" height="22"/>
+                        <path d="m15 24 6 6 12-13" pathLength="1"/>
+                    </svg>
+                </div>
             </div>
-            <div class="routine-progress"><progress id="routineProgress" max="3" value="0" aria-label="Выполнение ежедневных задач"></progress></div>
             <div id="dailyTaskList"></div>
             <div class="routine-footer"><button type="button" class="routine-add" data-routine="add"><span data-icon="plus"></span>Добавить дело</button></div>
             <p id="routineStatus" class="routine-status" role="status"></p>
@@ -510,6 +532,10 @@
             <template id="homeRemindersEmpty">
                 <div class="home-reminders-empty">
                     <svg class="sleeping-cat" viewBox="0 0 142 70" aria-hidden="true">
+                        <g class="cat-snores" fill="none" stroke="#718c88" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m19 14 6-1-5 7 6-1"/>
+                            <path d="m29 6 9-2-7 11 9-2"/>
+                        </g>
                         <ellipse cx="70" cy="61" rx="60" ry="6" fill="#e7d8bd"/>
                         <g class="cat-nap">
                             <path fill="#d87a45" d="M37 53C29 32 48 11 76 12C106 12 126 36 118 52C113 63 48 66 37 53Z"/>
@@ -1525,6 +1551,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=4dcbb0888636"></script>
+<script src="app.bundle.js?v=bdf7d58ad616"></script>
 </body>
 </html>
