@@ -11,10 +11,32 @@ const STORY_MAX_PHOTOS = 12;
 const ASSISTANT_DISPLAY_NAME = "PetCare ассистент";
 const PUSH_VAPID_PUBLIC_KEY = "BNYHRT4U9ZG-jFDEBAR2MVz0Z-4-4W3BWaCNpR-tMqnlXZ2OHH3DavEBOyyC1Ph5VLbsakWuewhUpwCiZwciKd8";
 
+// Keep the deadline through the small auth response body. A stalled request
+// otherwise holds the SDK's session lock and blocks subsequent requests too.
+async function petCareFetch(input, init = {}) {
+    const url = input?.url || String(input);
+    if (!url.startsWith(SUPABASE_URL + '/auth/v1/')) return fetch(input, init);
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const signal = init.signal || input?.signal;
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener('abort', cancel, { once: true });
+    const timer = setTimeout(cancel, 15000);
+    try {
+        const response = await fetch(input, { ...init, signal: controller.signal });
+        if (!response.body) return response;
+        const { status, statusText, headers } = response;
+        return new Response(await response.arrayBuffer(), { status, statusText, headers });
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', cancel);
+    }
+}
+
 const supabaseClient = supabase.createClient(
     SUPABASE_URL,
     SUPABASE_KEY,
-    { auth: { storageKey: AUTH_STORAGE_KEY } }
+    { auth: { storageKey: AUTH_STORAGE_KEY }, global: { fetch: petCareFetch } }
 );
 
 
@@ -4163,6 +4185,25 @@ let authSubmitting = false;
 const registerUser = () => submitAuth(true);
 const loginUser = () => submitAuth(false);
 
+async function withAuthControls(label, action) {
+    if (authSubmitting) return;
+    const message = document.getElementById("authMessage");
+    const controls = ["loginButton", "registerButton", "loginTab", "registerTab"]
+        .map(id => document.getElementById(id)).filter(Boolean);
+    const disabled = controls.map(control => control.disabled);
+    authSubmitting = true;
+    controls.forEach(control => { control.disabled = true; });
+    message.setAttribute("aria-busy", "true");
+    message.textContent = label;
+    try {
+        await action();
+    } finally {
+        authSubmitting = false;
+        controls.forEach((control, index) => { control.disabled = disabled[index]; });
+        message.removeAttribute("aria-busy");
+    }
+}
+
 async function submitAuth(register) {
     if (authSubmitting) return;
     const prefix = register ? "register" : "login";
@@ -4187,18 +4228,17 @@ async function submitAuth(register) {
         message.textContent = "Пароли не совпадают.";
         return;
     }
-    const controls = ["loginButton", "registerButton", "loginTab", "registerTab"]
-        .map(id => document.getElementById(id)).filter(Boolean);
-    const disabled = controls.map(control => control.disabled);
-    authSubmitting = true;
-    controls.forEach(control => { control.disabled = true; });
-    message.setAttribute("aria-busy", "true");
-    message.textContent = register ? "Регистрация..." : "Выполняется вход...";
-    try {
+    return withAuthControls(register ? "Регистрация…" : "Выполняется вход…", async () => {
         const { data, error } = register
             ? await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: PETCARE_SITE } })
             : await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) {
+            if (error.name === 'AuthRetryableFetchError' || error.status === 0 || error.status >= 500) {
+                message.textContent = register
+                    ? "Сервер не ответил. Проверьте почту перед повторной регистрацией."
+                    : "Сервер не ответил. Проверьте подключение и повторите вход.";
+                return;
+            }
             message.textContent = error.message.toLowerCase().includes("email not confirmed")
                 ? "Сначала подтверди email через письмо."
                 : (register ? "Ошибка регистрации: " : "Ошибка входа: ") + error.message;
@@ -4213,16 +4253,16 @@ async function submitAuth(register) {
             message.textContent = "Не удалось подтвердить вход.";
             return;
         }
-        message.textContent = register ? "Регистрация успешна! 🐾" : "Вход выполнен! 🐾";
-        await openMainAfterLogin(data.user);
-    } catch {
-        if (activeUserId && document.getElementById('homePage').style.display === 'none') resetActiveAccountData();
+        message.textContent = "Вход выполнен. Загружаем профиль…";
+        const attempt = ++activeDataLoadToken;
+        try {
+            await openMainAfterLogin(data.user, attempt);
+        } catch (error) {
+            if (attempt === activeDataLoadToken) showProfileLoadError(error);
+        }
+    }).catch(() => {
         message.textContent = "Не удалось завершить вход. Проверьте подключение и попробуйте ещё раз.";
-    } finally {
-        authSubmitting = false;
-        controls.forEach((control, index) => { control.disabled = disabled[index]; });
-        message.removeAttribute("aria-busy");
-    }
+    });
 }
 
 // ==============================
@@ -4314,6 +4354,24 @@ function showSignedOut(message = '') {
     document.getElementById('authMessage').textContent = message;
 }
 
+function showProfileLoadError(error) {
+    const canRetry = ['profile_not_cached', 'profile_unavailable'].includes(error?.message)
+        && activeUserId && savedDeviceUser()?.id === activeUserId;
+    if (!canRetry) {
+        showSignedOut(error?.name === 'QuotaExceededError' ? 'Не удалось сохранить профиль. Освободите место на устройстве.' :
+            'Не удалось открыть профиль. Подключитесь к интернету и повторите вход.');
+        return;
+    }
+    showSignedOut('Не удалось загрузить профиль. Проверьте подключение и повторите загрузку без ввода пароля.');
+    const retry = document.createElement('button');
+    retry.id = 'retryProfileButton';
+    retry.type = 'button';
+    retry.className = 'secondary-button';
+    retry.textContent = 'Загрузить профиль ещё раз';
+    retry.addEventListener('click', () => withAuthControls('Загружаем профиль…', checkAuth));
+    document.getElementById('authMessage').append(document.createElement('br'), retry);
+}
+
 async function checkAuth() {
     if (window.self !== window.top) return;
     const attempt = ++activeDataLoadToken;
@@ -4326,8 +4384,7 @@ async function checkAuth() {
         await openMainAfterLogin(data.user, attempt);
     } catch (error) {
         if (attempt !== activeDataLoadToken) return;
-        showSignedOut(error.name === 'QuotaExceededError' ? 'Не удалось сохранить профиль. Освободите место на устройстве.' :
-            'Не удалось открыть профиль. Подключитесь к интернету и повторите вход.');
+        showProfileLoadError(error);
     }
 }
 

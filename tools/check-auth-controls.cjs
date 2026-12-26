@@ -21,8 +21,22 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('../.tools/preview/
     assert.equal(calls,before+1,'Repeated submissions must share the pending attempt');release();
     await page.waitForFunction(()=>!authSubmitting);assert.equal(await page.locator('#authMessage img').count(),0);assert.match(await page.locator('#authMessage').innerText(),/Ошибка/);assert(!await page.locator('#'+mode+'Button').isDisabled());
    }
+   // Stall the auth route, shortening only the request deadline for this test.
+   await page.evaluate(()=>{
+    const delay=window.setTimeout;
+    window.setTimeout=(fn,ms,...args)=>delay(fn,ms===15000?400:ms,...args);
+   });
+   for(const mode of ['login','register']){
+    const before=calls;release=null;
+    await page.locator('#'+mode+'Tab').click();
+    await page.locator('#'+mode+'Button').click();
+    await page.waitForFunction(()=>!authSubmitting && document.getElementById('authMessage').textContent.includes('Сервер не ответил'),null,{timeout:3500});
+    assert.equal(calls,before+1,'A timeout must not replay credentials');
+    assert(await page.locator('#'+mode+'Button').isEnabled());
+    release();
+   }
    assert.deepEqual(errors,[]);await context.close();
   }
-  console.log('PASS: HTTP and file:// login/registration via Enter, in-flight duplicate prevention, retry after error, error text escaping. Auth mocked; no real accounts used.');
+  console.log('PASS: HTTP and file:// login/registration via Enter, duplicate prevention, recovery after timeout, error text escaping. Auth mocked; no real accounts used.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error.stack);process.exitCode=1});

@@ -149,6 +149,8 @@
     }
     async function session(uid) {
         const {data,error}=await supabaseClient.auth.getSession();
+        // A temporary refresh failure must keep the queue eligible for retry.
+        if(error && (error.name==='AuthRetryableFetchError' || error.status===0 || error.status>=500))throw new Error('sync_timeout');
         if(error || !data?.session || data.session.user.id!==uid || activeUserId!==uid)throw new Error('authentication_required');
         return data.session;
     }
@@ -179,6 +181,20 @@
         // An empty result is normal only before this account has a server revision.
         return checkedProfile(rows.length?rows[0]:{data:{},revision:0},minRevision,revisionOnly);
     }
+    // Retry only the initial read, never a password submission or a write.
+    async function initialProfile(uid,guard) {
+        for(let attempt=0;attempt<2;attempt++) {
+            guard();
+            if(!navigator.onLine)throw new Error('profile_not_cached');
+            try { return await remote(uid); }
+            catch(error) {
+                if(!['AbortError','TypeError','NetworkError'].includes(error.name) &&
+                    !/^sync_(timeout|http_(408|5\d\d))$/.test(error.message))throw error;
+                if(attempt || !navigator.onLine)throw new Error('profile_unavailable',{cause:error});
+                await new Promise(resolve=>setTimeout(resolve,450));
+            }
+        }
+    }
     function status(phase,pending=0) {
         displayed={phase,pending};
         window.dispatchEvent(new CustomEvent('petcare:sync-status',{detail:displayed}));
@@ -208,8 +224,7 @@
             const local=legacy && typeof legacy==='object'?canonical(legacy):null;
             // Only a first visit without any local copy needs a server round trip.
             // A failed read must never seed a blank profile over an existing account.
-            if(!local && !navigator.onLine)throw new Error('profile_not_cached');
-            const cloud=local?null:await remote(uid);
+            const cloud=local?null:await initialProfile(uid,guard);
             guard();
             state={userId:uid,data:local||canonical(cloud.data),base:cloud?canonical(cloud.data):null,
                 revision:cloud?.revision??null,pending:Boolean(local),savedAt:Date.now()};

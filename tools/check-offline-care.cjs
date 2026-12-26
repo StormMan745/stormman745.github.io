@@ -27,6 +27,8 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
  try{
   const mobile=process.argv.includes('--map-mobile')?{isMobile:true,hasTouch:true,userAgent:process.argv.includes('--iphone')?'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36'}:{};
   const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Europe/Moscow',...mobile}),errors=[];
+  const recovery=process.argv.includes('--domain-recovery');
+  let profileReads=0,passwordCalls=0,readMode='interrupted';
   context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
   await context.addInitScript(({auth,uid})=>{try{if(!localStorage.getItem('test-seeded')){localStorage.setItem('sb-qexiyikdmdbdxgusqnee-auth-token',JSON.stringify(auth));localStorage.setItem('test-seeded','yes');}}catch{}window.print=()=>{window.testPrintCalls=(window.testPrintCalls||0)+1};},{auth:session(uid),uid});
   await context.route('https://qexiyikdmdbdxgusqnee.supabase.co/**',async route=>{
@@ -37,7 +39,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    let actor=uid;try{actor=JSON.parse(Buffer.from(request.headers().authorization.split(' ')[1].split('.')[1],'base64url')).sub}catch{}
    let body={};try{body=request.postDataJSON()||{}}catch{}
    if(url.pathname==='/auth/v1/user')return reply(user(actor));
-   if(url.pathname==='/auth/v1/token')return reply({...session(actor)});
+   if(url.pathname==='/auth/v1/token'){passwordCalls++;return reply({...session(actor)});}
    if(url.pathname==='/auth/v1/logout')return reply(null,204);
    if(url.pathname==='/auth/v1/recover'){recoveryRequests++;return reply({});}
    if(url.pathname==='/auth/v1/signup')return reply(session('c3000000-0000-4000-8000-000000000003'));
@@ -60,6 +62,12 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const visible=(key,r)=>r.petId===body.p_pet&&(key!=='activityHistory'||['task','reminder'].includes(r.kind));
     if(body.p_data){if(profile.revision!==body.p_revision)return reply({conflict:true,revision:profile.revision});const next=body.p_data;profile.data.pets=profile.data.pets.map(p=>p.id===body.p_pet?next.pet:p);if(profile.data.activePetId===body.p_pet)profile.data.pet=next.pet;for(const key of keys)profile.data[key]=[...(profile.data[key]||[]).filter(r=>!visible(key,r)),...(next[key]||[])];profile.revision++;}
     const data={pet:profile.data.pets.find(p=>p.id===body.p_pet)};for(const key of keys)data[key]=(profile.data[key]||[]).filter(r=>visible(key,r));return reply({conflict:false,data,revision:profile.revision});
+   }
+   if(recovery && url.pathname==='/rest/v1/petcare_data' && url.searchParams.get('select')==='data,revision'){
+    profileReads++;
+    if(readMode==='denied')return reply({},403);
+    if(readMode==='interrupted' && profileReads===1)return route.abort('timedout');
+    if(readMode==='interrupted' && profileReads===2)return reply({},503);
    }
    if(url.pathname==='/rest/v1/petcare_data')return revoked?reply({code:'42501',message:'Authentication required'},403):reply(profiles.has(actor)?[profiles.get(actor)]:[]);
    if(url.pathname==='/rest/v1/petcare_documents'){
@@ -133,8 +141,45 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   const page=await context.newPage();page.on('dialog',dialog=>dialog.accept());
   const base=`http://127.0.0.1:${server.address().port}`;
-  await page.goto(base);await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
+  await page.goto(base);
+  if(recovery){
+    const retry=page.locator('#retryProfileButton');
+    await retry.waitFor({timeout:6000});
+    assert.equal(profileReads,2);
+    assert.equal(profiles.get(uid).revision,1);
+    assert.equal(await page.evaluate(async id=>PetCareSync.get('profiles',id),uid),undefined);
+    assert.equal(await page.evaluate(()=>activeUserId),null);
+    await retry.click();
+  }
+  await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(recovery){
+    assert.equal(passwordCalls,0);
+    assert.equal(await page.evaluate(()=>appData.pet.id),'pet-one');
+    assert.equal(await page.evaluate(()=>activeUserId),uid);
+    const login=async()=>{
+      await page.locator('#loginEmail').fill('owner@example.test');
+      await page.locator('#loginPassword').fill('test-only-password');
+      await page.locator('#loginButton').click();
+      await page.waitForFunction(()=>!authSubmitting && document.getElementById('authMessage').textContent.includes('Не удалось'));
+    };
+    await page.evaluate(async id=>{await logoutUser();await PetCareSync.purge(id)},uid);
+    profileReads=0;readMode='denied';
+    await login();
+    assert.equal(profileReads,1,'Do not repeat a denied request');
+    assert.equal(await page.locator('#retryProfileButton').count(),0);
+    profileReads=0;readMode='interrupted';
+    await login();
+    assert.equal(profileReads,2);
+    assert.equal(await page.locator('#loginPassword').inputValue(),'');
+    await page.locator('#retryProfileButton').click();
+    await page.waitForFunction(()=>document.getElementById('homePage').style.display==='block' && PetCareSync.state.phase==='saved');
+    assert.equal(passwordCalls,2,'Only two explicit password submissions');
+    assert.equal(await page.evaluate(()=>appData.pet.id),'pet-one');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: startup and password login, interrupted reads and 503, no empty snapshot or password replay, no retry after 403.');
+    return;
+  }
   if(process.argv.includes('--cloud-sync')){
     const saved=()=>page.waitForFunction(()=>PetCareSync.state.phase==='saved',null,{timeout:6000});
     const cloudEdit=edit=>{const state=profiles.get(uid);edit(state.data);state.revision++};
