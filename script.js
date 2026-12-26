@@ -4355,8 +4355,9 @@ function showSignedOut(message = '') {
 }
 
 function showProfileLoadError(error) {
+    const userId = activeUserId;
     const canRetry = ['profile_not_cached', 'profile_unavailable'].includes(error?.message)
-        && activeUserId && savedDeviceUser()?.id === activeUserId;
+        && userId && savedDeviceUser()?.id === userId;
     if (!canRetry) {
         showSignedOut(error?.name === 'QuotaExceededError' ? 'Не удалось сохранить профиль. Освободите место на устройстве.' :
             'Не удалось открыть профиль. Подключитесь к интернету и повторите вход.');
@@ -4365,12 +4366,22 @@ function showProfileLoadError(error) {
     showSignedOut('Не удалось загрузить профиль. Проверьте подключение и повторите загрузку без ввода пароля.');
     const retry = document.createElement('button');
     retry.id = 'retryProfileButton';
+    retry.dataset.account = userId;
     retry.type = 'button';
     retry.className = 'secondary-button';
     retry.textContent = 'Загрузить профиль ещё раз';
     retry.addEventListener('click', () => withAuthControls('Загружаем профиль…', checkAuth));
     document.getElementById('authMessage').append(document.createElement('br'), retry);
 }
+
+// Resume only the interrupted read, never a password submission. A new login
+// or a different saved account must supersede the interrupted session.
+window.addEventListener('online', () => {
+    const retry = document.getElementById('retryProfileButton');
+    if (!retry || authSubmitting || activeUserId || retry.dataset.account !== savedDeviceUser()?.id) return;
+    if (document.getElementById('loginEmail').value || document.getElementById('loginPassword').value) return;
+    retry.click();
+});
 
 async function checkAuth() {
     if (window.self !== window.top) return;
@@ -4567,12 +4578,18 @@ function startAssistantProfileLive() {
     const userId = activeUserId;
     const petId = getActivePetKey();
     if (!userId || appData.pet?.isPlaceholder) { updateAssistantProfileStatus(); return; }
-    if (assistantLive.userId === userId && assistantLive.petId === petId && assistantLiveChannel) {
+    if (assistantLive.userId !== userId || assistantLive.petId !== petId) {
+        stopAssistantProfileLive();
+        const profileKey = getAssistantLocalProfileKey();
+        assistantLive = { ...assistantLive, userId, petId, localKey: profileKey, cloudKey: profileKey, phase: "loading" };
+    }
+    // Keep tracking unsent edits locally. Open the assistant's subscription
+    // and request its profile only when the owner actually visits the chat.
+    if (document.getElementById('assistantPage')?.style.display !== 'block') return;
+    if (assistantLiveChannel) {
+        if (assistantLive.phase === 'error') scheduleAssistantProfileRefresh(0);
         return;
     }
-    stopAssistantProfileLive();
-    const profileKey = getAssistantLocalProfileKey();
-    assistantLive = { ...assistantLive, userId, petId, localKey: profileKey, cloudKey: profileKey, phase: "loading" };
     const generation = assistantLiveGeneration;
     assistantLiveChannel = supabaseClient.channel(`petcare-profile-${userId}-${generation}`)
         .on("postgres_changes", { event: "*", schema: "public", table: CLOUD_TABLE, filter: `user_id=eq.${userId}` }, payload => {
@@ -4605,7 +4622,7 @@ async function assistantPendingDocuments(userId, petId) {
 
 async function refreshAssistantDocumentState() {
     const userId = activeUserId, petId = getActivePetKey(), generation = assistantLiveGeneration;
-    if (!userId || assistantLive.userId !== userId || !window.PetCareFiles) return;
+    if (!assistantLiveChannel || !userId || assistantLive.userId !== userId || !window.PetCareFiles) return;
     try {
         const [rows, jobs] = await Promise.all([PetCareFiles.documentRows(userId, false), assistantPendingDocuments(userId, petId)]);
         if (activeUserId !== userId || getActivePetKey() !== petId || assistantLiveGeneration !== generation) return;
@@ -4622,11 +4639,14 @@ async function refreshAssistantDocumentState() {
 }
 window.addEventListener('petcare:files-changed', refreshAssistantDocumentState);
 
-function scheduleAssistantProfileRefresh(delay = 200) {
-    if(!navigator.onLine)return;
+function scheduleAssistantProfileRefresh(delay = 200, retry = true) {
+    if (!navigator.onLine || !assistantLiveChannel) return;
     if (!activeUserId || assistantLive.userId !== activeUserId) return;
     window.clearTimeout(assistantLiveTimer);
-    assistantLiveTimer = window.setTimeout(() => refreshAssistantProfile(), delay);
+    assistantLiveTimer = window.setTimeout(() => {
+        if (!retry && (assistantLive.localDirty || document.getElementById('assistantPage')?.style.display !== 'block')) return;
+        refreshAssistantProfile(retry);
+    }, delay);
 }
 
 function notifyAssistantLocalChange(snapshot, userId) {
@@ -4663,15 +4683,16 @@ async function requestAssistantEndpoint(body, signal) {
     return payload;
 }
 
-function refreshAssistantProfile() {
+function refreshAssistantProfile(retry = true) {
     const userId = activeUserId;
     const petId = getActivePetKey();
     if (!userId || assistantLive.userId !== userId || assistantLive.petId !== petId || appData.pet?.isPlaceholder) return Promise.resolve(null);
+    window.clearTimeout(assistantLiveTimer);
     if (assistantLiveRefresh) { assistantLive.refreshAgain = true; return assistantLiveRefresh; }
     const generation = assistantLiveGeneration;
     const controller = new AbortController();
     assistantLiveController = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 25000);
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     const current = () => activeUserId === userId && getActivePetKey() === petId && assistantLiveGeneration === generation;
     if (!assistantLive.localDirty) assistantLive.phase = assistantLive.snapshot ? "refreshing" : "loading";
     updateAssistantProfileStatus();
@@ -4686,7 +4707,16 @@ function refreshAssistantProfile() {
             assistantLive.phase = assistantLive.localDirty ? "saving" : "ready";
             return snapshot;
         } catch (error) {
-            if (current()) assistantLive.phase = navigator.onLine === false ? "offline" : "error";
+            if (!current()) return null;
+            assistantLive.phase = navigator.onLine === false ? "offline" : "error";
+            const status = error.context?.status;
+            const transient = ['AbortError','TypeError','NetworkError','AuthRetryableFetchError'].includes(error.name)
+                || status === 408 || status >= 500;
+            // Only retry profile-status. A chat message must never be replayed.
+            if (retry && transient && !assistantLive.refreshAgain && !assistantLive.localDirty &&
+                document.getElementById('assistantPage')?.style.display === 'block') {
+                scheduleAssistantProfileRefresh(800, false);
+            }
             return null;
         } finally {
             window.clearTimeout(timeout);

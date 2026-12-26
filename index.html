@@ -40,9 +40,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PetCare">
+    <link rel="preload" as="script" href="assets/vendor/supabase/supabase-2.118.0.min.js">
+    <link rel="preload" as="script" href="app.bundle.js?v=4dcbb0888636">
     <script src="frameguard.js"></script>
-    <script src="install.js?v=20261221"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=18b6fd943e6c">
+    <script src="install.js?v=20261227"></script>
+    <link rel="stylesheet" href="app.bundle.css?v=ca3c39f29331">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -373,6 +375,10 @@
     <div id="appOpening" role="status" aria-label="Запуск PetCare">
         <svg class="petcare-mark" aria-hidden="true"><use href="#brandPaw"/></svg>
         <strong>PetCare</strong>
+        <div id="startupRecovery" hidden>
+            <p>Не удалось загрузить PetCare. Проверьте подключение и повторите попытку.</p>
+            <button type="button" class="secondary-button">Повторить загрузку</button>
+        </div>
         <noscript>Для работы приложения включите JavaScript.</noscript>
     </div>
     <!-- ГЛАВНАЯ -->
@@ -1245,7 +1251,7 @@
         <div class="auth-story">
             <div class="auth-brand"><svg class="petcare-mark" aria-hidden="true"><use href="#brandPaw"/></svg>PetCare</div>
             <div class="auth-art">
-                <img class="friends-photo" src="assets/petcare-friends.webp" alt="Щенок и котёнок" width="1122" height="1402" fetchpriority="high">
+                <img class="friends-photo" src="assets/petcare-friends.webp" alt="Щенок и котёнок" width="1122" height="1402" decoding="async">
                 <h2>Всё о питомце<br>в одном месте<svg class="auth-ink" viewBox="0 0 292 44" aria-hidden="true">
                     <path d="M5 33Q91 5 242 20Q195 20 154 33" pathLength="1"/>
                     <path d="M267 34C257 24 240 15 248 7C254 1 263 8 266 17C273 -3 289 3 285 13Q282 23 267 34" pathLength="1"/>
@@ -1519,6 +1525,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=58f1ba827601"></script>
+<script src="app.bundle.js?v=4dcbb0888636"></script>
 </body>
 </html>

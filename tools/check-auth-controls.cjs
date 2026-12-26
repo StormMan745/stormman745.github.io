@@ -6,6 +6,17 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('../.tools/preview/
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
  try{
+  const interrupted=await browser.newContext({serviceWorkers:'block'});
+  const boot=await interrupted.newPage();
+  await boot.route('**/app.bundle.js*',route=>route.abort('failed'));
+  await boot.goto(`http://127.0.0.1:${server.address().port}/`);
+  const retry=boot.locator('#startupRecovery button');
+  await retry.waitFor({timeout:4000});
+  await boot.unroute('**/app.bundle.js*');
+  await retry.click();
+  await boot.locator('#loginButton').waitFor({timeout:5000});
+  assert.equal(await boot.locator('#appOpening').count(),0);
+  await interrupted.close();
   for(const url of [`http://127.0.0.1:${server.address().port}/`,pathToFileURL(path.join(root,'index.html')).href]){
    const context=await browser.newContext();let calls=0,release;const errors=[];
    await context.route('https://qexiyikdmdbdxgusqnee.supabase.co/**',async route=>{calls++;await new Promise(resolve=>release=resolve);await route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({msg:'Invalid credentials <img src=x onerror=alert(1)>',code:'invalid_credentials'})});});

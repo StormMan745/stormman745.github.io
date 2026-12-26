@@ -25,30 +25,32 @@ function releaseWorker(html) {
         const entry=new RegExp('"/'+name.replaceAll('.', '\\.')+'(?:\\?v=[\\w.-]+)?"');
         if(!entry.test(worker))throw new Error('Missing offline asset: '+name);
         worker=worker.replace(entry,'"/'+name+'?v='+hash+'"');
-        integrity['/'+name+'?v='+hash]='sha384-'+crypto.createHash('sha384').update(read(name)).digest('base64');
     }
     if(!/^const BUNDLE_INTEGRITY = .*;$/m.test(worker))throw new Error('Missing integrity manifest');
+    const files=JSON.parse(worker.match(/const SHELL_FILES = (\[[\s\S]*?\]);/)[1]);
+    // Hash the exact bytes that the service worker will serve, including the
+    // newly generated HTML. An unchanged file can then survive a new release.
+    for(const key of files) {
+        const name=key.slice(1).split('?')[0];
+        const bytes=name==='index.html'?html:fs.readFileSync(path.join(root,name));
+        integrity[key]='sha384-'+crypto.createHash('sha384').update(bytes).digest('base64');
+    }
     worker=worker.replace(/^const BUNDLE_INTEGRITY = .*;$/m,'const BUNDLE_INTEGRITY = '+JSON.stringify(integrity)+';');
     const template=worker.replace(/^const CACHE_NAME = "[^"]+";/m,'const CACHE_NAME = "@release@";');
     if(!template.includes('"@release@"'))throw new Error('Missing service worker release marker');
-    const files=JSON.parse(template.match(/const SHELL_FILES = (\[[\s\S]*?\]);/)[1]);
     const fingerprint=crypto.createHash('sha256');
     fingerprint.update(template.replaceAll('\r\n','\n'));
-    for(const key of files) {
-        const name=key.slice(1).split('?')[0];
-        const bytes=name==='index.html' ? html : /\.(?:html|js|css|webmanifest)$/.test(name)
-            ? read(name) : fs.readFileSync(path.join(root,name));
-        fingerprint.update(key+'\0').update(typeof bytes==='string'?bytes.replaceAll('\r\n','\n'):bytes);
-    }
     return template.replace('"@release@"','"petcare-shell-'+fingerprint.digest('hex').slice(0,16)+'"');
 }
 if(check){
     for(const item of stats)if(!html.includes(item.name+'?v='+item.hash))throw new Error('Stale HTML asset version: '+item.name);
+    if(!html.includes(`<script src="app.bundle.js?v=${stats[0].hash}">`))throw new Error('Stale main script');
     if(read('sw.js')!==releaseWorker(html))throw new Error('Offline shell is stale; rebuild the app');
     console.log('PASS: generated assets and HTML versions match readable sources; bundles are in the offline shell.');
     process.exit(0);
 }
 const pattern=names=>names.map(name=>name.replaceAll('.','\\.')).join('|');
+html=html.replace(/href="app\.bundle\.js\?v=[\w.-]+"/g,`href="app.bundle.js?v=${stats[0].hash}"`);
 html=html.replace(new RegExp('    <link rel="stylesheet" href="(?:'+pattern([...styles,'app.bundle.css'])+')(?:\\?[^"<>]*)?">\\r?\\n','g'),'');
 html=html.replace('</head>',`    <link rel="stylesheet" href="app.bundle.css?v=${stats[1].hash}">\n</head>`);
 html=html.replace(new RegExp('<script src="(?:'+pattern([...scripts,'app.bundle.js'])+')(?:\\?[^"<>]*)?"></script>\\r?\\n','g'),'');

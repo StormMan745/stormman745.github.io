@@ -28,7 +28,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const mobile=process.argv.includes('--map-mobile')?{isMobile:true,hasTouch:true,userAgent:process.argv.includes('--iphone')?'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36'}:{};
   const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Europe/Moscow',...mobile}),errors=[];
   const recovery=process.argv.includes('--domain-recovery');
-  let profileReads=0,passwordCalls=0,readMode='interrupted';
+  let profileReads=0,passwordCalls=0,assistantCalls=0,readMode='interrupted';
   context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
   await context.addInitScript(({auth,uid})=>{try{if(!localStorage.getItem('test-seeded')){localStorage.setItem('sb-qexiyikdmdbdxgusqnee-auth-token',JSON.stringify(auth));localStorage.setItem('test-seeded','yes');}}catch{}window.print=()=>{window.testPrintCalls=(window.testPrintCalls||0)+1};},{auth:session(uid),uid});
   await context.route('https://qexiyikdmdbdxgusqnee.supabase.co/**',async route=>{
@@ -89,7 +89,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     if(!objects.has(name))return reply({message:'not found'},404);
     return route.fulfill({status:200,headers:{'Content-Type':name.endsWith('.png')?'image/png':'application/pdf','Access-Control-Allow-Origin':'*'},body:objects.get(name)});
    }
-   if(url.pathname==='/functions/v1/petcare-assistant')return reply({profileContext:{source:'account',petId:body.petId,petName:'Барни',availableEntries:0,signature:'revision-'+profiles.get(actor).revision},answer:'Тестовый ответ'});
+   if(url.pathname==='/functions/v1/petcare-assistant'){
+    assistantCalls++;
+    if(recovery && assistantCalls===1 && body.action==='profile-status')return reply({},503);
+    return reply({profileContext:{source:'account',petId:body.petId,petName:'Барни',availableEntries:0,signature:'revision-'+profiles.get(actor).revision},answer:'Тестовый ответ'});
+   }
    if(url.pathname==='/functions/v1/petcare-platform'){
     if(body.action==='collar-get')return reply(collars.find(c=>c.user_id===actor&&c.pet_id===body.petId&&!c.revoked_at)||{});
     if(body.action==='collar-save'){let c=collars.find(c=>c.user_id===actor&&c.pet_id===body.petId);if(!c){c={id:'collar-'+collars.length,user_id:actor,pet_id:body.petId};collars.push(c);}Object.assign(c,{card:body.card,token_hash:body.tokenHash,revoked_at:null});return reply({id:c.id});}
@@ -149,12 +153,19 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(profiles.get(uid).revision,1);
     assert.equal(await page.evaluate(async id=>PetCareSync.get('profiles',id),uid),undefined);
     assert.equal(await page.evaluate(()=>activeUserId),null);
-    await retry.click();
+    await page.locator('#loginEmail').fill('other@example.test');
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    assert(await retry.isVisible(),'An edited login must not be interrupted by reconnect');
+    await page.locator('#loginEmail').fill('');
+    await context.setOffline(true);
+    await context.setOffline(false);
   }
   await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
   if(recovery){
     assert.equal(passwordCalls,0);
+    assert.equal(assistantCalls,0,'Signing in must not request the assistant profile');
+    assert.equal(await page.evaluate(()=>assistantLiveChannel===null),true);
     assert.equal(await page.evaluate(()=>appData.pet.id),'pet-one');
     assert.equal(await page.evaluate(()=>activeUserId),uid);
     const login=async()=>{
@@ -177,7 +188,10 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(passwordCalls,2,'Only two explicit password submissions');
     assert.equal(await page.evaluate(()=>appData.pet.id),'pet-one');
     assert.deepEqual(errors,[]);
-    console.log('PASS: startup and password login, interrupted reads and 503, no empty snapshot or password replay, no retry after 403.');
+    await page.evaluate(()=>showAssistant());
+    await page.waitForFunction(()=>assistantLive.snapshot?.petId==='pet-one');
+    assert.equal(assistantCalls,2,'Retry a transient assistant profile lookup once');
+    console.log('PASS: interrupted reads, 503, recovery on reconnect, manual retry, no password replay or retry after 403, lazy assistant with profile retry.');
     return;
   }
   if(process.argv.includes('--cloud-sync')){

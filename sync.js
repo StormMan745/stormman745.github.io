@@ -424,7 +424,7 @@
         stopUpdates();
         const uid=activeUserId;if(!uid)return;
         const generation=accountGeneration;
-        let queued=false, connected=false, timer, stopped=false;
+        let queued=false, connected=false, timer, resumeTimer, stopped=false;
         const current=()=>!stopped && generation===accountGeneration && activeUserId===uid;
         // A change can arrive while a revision check is in flight. Coalesce
         // events, then recheck once the previous request has settled.
@@ -446,13 +446,15 @@
         }
         function resume() {
             arm();
-            if (!document.hidden) catchUp();
+            // Returning from another app can fire all three events together.
+            clearTimeout(resumeTimer);
+            if (!document.hidden) resumeTimer=setTimeout(catchUp,150);
         }
         document.addEventListener('visibilitychange',resume);
         window.addEventListener('pageshow',resume);
         window.addEventListener('focus',resume);
         stopUpdates=()=>{
-            stopped=true;clearTimeout(timer);
+            stopped=true;clearTimeout(timer);clearTimeout(resumeTimer);
             document.removeEventListener('visibilitychange',resume);
             window.removeEventListener('pageshow',resume);
             window.removeEventListener('focus',resume);

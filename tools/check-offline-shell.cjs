@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {createHash} = require('node:crypto');
+const {createHash, webcrypto} = require('node:crypto');
 
 const source = fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8');
 const current = source.match(/const CACHE_NAME = "([^"]+)";/)[1];
@@ -22,16 +22,17 @@ const storage = new Map([
     [next, new Map()]
 ]);
 let fetchPage = async () => new Response('online');
-let windows = [], claimed = false, installation;
-const stored = [];
+let windows = [], claimed = false, activated = 0, failFile;
+const stored = [], installation = [];
 let timerId = 0;
 const readCache = async (item, { cacheName } = {}) => {
     const url = new URL(typeof item === 'string' ? item : item.url, origin);
     const value = storage.get(cacheName)?.get(url.pathname + url.search);
-    return value === undefined ? undefined : new Response(value);
+    if (value === undefined) return;
+    return Object.defineProperty(new Response(value), 'type', {value:'basic'});
 };
 vm.runInNewContext(source, {
-    URL, Response, AbortController,
+    URL, Response, AbortController, btoa,
     Request: class extends Request {
         constructor(path, options) { super(new URL(path, origin), options); }
     },
@@ -50,14 +51,18 @@ vm.runInNewContext(source, {
         match: readCache,
         open: async cacheName => ({
             match: item => readCache(item, { cacheName }),
-            addAll: async items => { installation = items; },
+            add: async request => {
+                installation.push(request);
+                if (new URL(request.url).pathname === failFile) throw Error('unavailable');
+            },
             put: async key => { stored.push(key); }
         }),
         delete: async key => storage.delete(key)
     },
     self: {
+        crypto: webcrypto,
         location: { origin },
-        skipWaiting: async () => {},
+        skipWaiting: async () => { activated++; },
         addEventListener(name, callback) { handlers.set(name, callback); },
         clients: {
             claim: async () => { claimed = true; },
@@ -84,14 +89,30 @@ function completeEvent(name, event) {
 }
 
 (async () => {
+    const icon = '/assets/petcare-512.png';
+    const bytes = fs.readFileSync(path.join(__dirname, '..', icon));
+    storage.get(previous).set(icon,bytes);
+    storage.get(previous).set('/index.html','stale HTML');
     await completeEvent('install');
+    assert.deepEqual(stored.splice(0),[icon],'Only identical public bytes may be reused');
+    assert.equal(activated,1);
     assert(installation.length && installation.every(request => new URL(request.url).origin === origin &&
         request.credentials === 'omit' && request.redirect === 'error' && request.referrerPolicy === 'no-referrer'));
-    for (const file of ['app.bundle.js','app.bundle.css']) {
-        const request = installation.find(item => new URL(item.url).pathname === '/' + file);
+    const shell = JSON.parse(source.match(/const SHELL_FILES = (\[[\s\S]*?\]);/)[1]);
+    assert.equal(installation.length,shell.length-1);
+    for (const request of installation) {
+        const file = new URL(request.url).pathname;
         const digest = createHash('sha384').update(fs.readFileSync(path.join(__dirname, '..', file))).digest('base64');
         assert.equal(request.integrity, 'sha384-' + digest, file);
     }
+    installation.length=0;
+    failFile='/index.html';
+    await assert.rejects(completeEvent('install'),/unavailable/);
+    assert.deepEqual(installation.filter(r=>new URL(r.url).pathname===failFile).map(r=>r.cache),['force-cache','reload']);
+    assert.equal(installation.length,shell.length,'Only the failed file should be retried');
+    assert.equal(activated,1,'An incomplete update must not take control');
+    assert(storage.has(previous));
+    stored.length=0;
     await completeEvent('activate');
     assert(claimed);
     assert.deepEqual([...storage.keys()], ['other-app-cache', previous, current, next]);

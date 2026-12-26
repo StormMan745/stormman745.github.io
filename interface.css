@@ -129,6 +129,12 @@ body .app {
     padding: 35vh 0;
     color: #246554;
 }
+#startupRecovery {
+    max-width: 350px;
+    padding: 16px;
+    margin: 0 auto;
+}
+#startupRecovery button { margin-top: 16px; }
 @media (display-mode: standalone), (display-mode: minimal-ui) {
     #appOpening {
         position: fixed;
@@ -140,6 +146,12 @@ body .app {
     }
     #appOpening > :is(svg, strong) { display: none; }
     #appOpening noscript { display: block; margin-top: calc(50dvh + 90px); }
+    #appOpening.load-failed {
+        display: grid;
+        align-items: center;
+        overflow: auto;
+        background-image: none;
+    }
 }
 .app .page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),select,textarea),
 .app dialog :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"]),select,textarea) {

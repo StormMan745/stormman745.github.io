@@ -1,6 +1,27 @@
 /* Capture the browser's installation offer before the rest of the application loads. */
 (() => {
     if (window.PetCareNative) return;
+    // The main bundle cannot report its own delivery failure. Keep the retry
+    // manual so a broken connection cannot cause a loop of page reloads.
+    function showStartupRecovery() {
+        const panel = document.getElementById('startupRecovery');
+        if (!panel?.hidden) return;
+        panel.hidden = false;
+        panel.parentElement.classList.add('load-failed');
+        panel.querySelector('button').addEventListener('click', () => location.reload());
+    }
+    function onScriptError(event) {
+        if (event.target?.matches?.('script[src^="app.bundle.js"], script[src^="assets/vendor/supabase/"]')) {
+            showStartupRecovery();
+        }
+    }
+    window.addEventListener('error', onScriptError, true);
+    const startupTimer = setTimeout(showStartupRecovery, 20000);
+    document.addEventListener('DOMContentLoaded', () => {
+        clearTimeout(startupTimer);
+        window.removeEventListener('error', onScriptError, true);
+    }, { once: true });
+
     let offer = null;
     let busy = false;
     let installedThisVisit = false;
@@ -109,7 +130,13 @@
     document.addEventListener('DOMContentLoaded', () => {
         showInstallButtons();
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-            navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(error => console.warn('PetCare offline shell:', error.name));
+            const register = () => navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+                .catch(error => console.warn('PetCare offline shell:', error.name));
+            register();
+            // A first visit may lose connectivity while the offline files are downloading.
+            window.addEventListener('online', () => {
+                if (!navigator.serviceWorker.controller) register();
+            });
         }
     });
     document.addEventListener('click', event => {
