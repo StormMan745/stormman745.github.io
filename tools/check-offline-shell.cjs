@@ -51,6 +51,7 @@ vm.runInNewContext(source, {
         match: readCache,
         open: async cacheName => ({
             match: item => readCache(item, { cacheName }),
+            keys: async () => [...storage.get(cacheName).keys()].map(path=>({url:origin+path})),
             add: async request => {
                 installation.push(request);
                 if (new URL(request.url).pathname === failFile) throw Error('unavailable');
@@ -61,6 +62,7 @@ vm.runInNewContext(source, {
     },
     self: {
         crypto: webcrypto,
+        registration: {installing:null},
         location: { origin },
         skipWaiting: async () => { activated++; },
         addEventListener(name, callback) { handlers.set(name, callback); },
@@ -116,6 +118,24 @@ function completeEvent(name, event) {
     await completeEvent('activate');
     assert(claimed);
     assert.deepEqual([...storage.keys()], ['other-app-cache', previous, current, next]);
+
+    // Simulate partial eviction under an active worker. Only public, missing
+    // entries are fetched, even if a private URL or a second window is present.
+    const savedCache=storage.get(current);
+    const missing=['/index.html',newScript];
+    storage.set(current,new Map(shell.filter(k=>!missing.includes(k)).map(k=>[k,'cached'])));
+    storage.get(current).set('/private-test','unrelated');
+    installation.length=0;
+    failFile=undefined;
+    const repair=url=>completeEvent('message',{source:{url},data:'petcare:repair-shell'});
+    await repair('https://different.example/');
+    await repair(origin+'/collar.html');
+    assert.equal(installation.length,0);
+    await Promise.all([repair(origin+'/?page=reminders&code=test'),repair(origin+'/index.html')]);
+    assert.deepEqual(installation.map(r=>r.url).sort(),missing.map(k=>origin+k).sort());
+    assert(installation.every(r=>r.integrity && r.credentials==='omit'));
+    assert(storage.get(current).has('/private-test'));
+    storage.set(current,savedCache);
 
     fetchPage = async () => new Response('online');
     assert.equal(await (await responseFor('/')).text(), 'offline shell');

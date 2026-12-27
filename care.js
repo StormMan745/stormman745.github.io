@@ -117,7 +117,7 @@
                 if (previous===undefined) delete appData.preferences.mobileTabs;
                 else appData.preferences.mobileTabs=previous;
                 applyPhoneTabs();
-                sync.status('error',1);
+                sync.status('storage',1);
             }
         };
         $('careDialog').scrollTop=0;
@@ -285,7 +285,18 @@
     });
     window.addEventListener('petcare:data-changed',()=>{initialiseCourses(appData);renderOnboarding();if($('medicationPage').style.display!=='none'&&!medShared)renderCourses()});
     window.addEventListener('petcare:sync-status',refreshQueue);window.addEventListener('petcare:files-changed',refreshQueue);
-    window.addEventListener('petcare:files-error',event=>{fileError=true;reportErrors.push(event.detail?.code||'file_sync_failed');$('fileQueueStatus').textContent='Не удалось отправить файлы или действия. Копия сохранена на устройстве. Нажмите «Повторить» или откройте очередь в разделе «Мои данные».';if(activeUserId){$('syncStatusBar').dataset.phase='error';$('syncStatusBar').querySelector('[role="status"]').textContent='Есть неотправленные изменения';$('syncStatusBar').querySelector('button').hidden=false;}});
+    window.addEventListener('petcare:files-error',event=>{
+        reportErrors.push(event.detail?.code||'file_sync_failed');
+        // A failed read does not mean there are unsent uploads.
+        if(event.detail?.code==='file_list_unavailable')return;
+        fileError=true;
+        $('fileQueueStatus').textContent='Не удалось отправить файлы или действия. Копия сохранена на устройстве. Нажмите «Повторить» или откройте очередь в разделе «Мои данные».';
+        if(activeUserId){
+            $('syncStatusBar').dataset.phase='error';
+            $('syncStatusBar').querySelector('[role="status"]').textContent='Есть неотправленные изменения';
+            $('syncStatusBar').querySelector('button').hidden=false;
+        }
+    });
     window.addEventListener('error',()=>{reportErrors.push('script_error')});window.addEventListener('unhandledrejection',()=>{reportErrors.push('unhandled_promise')});
     window.addEventListener('petcare:account-reset',()=>{consentVersion++;shared=null;medShared=false;analyticsEnabled=false;reportErrors=[];fileError=false;closeDialog();for(const [id] of panels)$(id+'Content').replaceChildren();$('careOnboarding').hidden=true});
     window.addEventListener('petcare:account-ready',()=>{initialiseCourses(appData);renderOnboarding();refreshQueue();if(navigator.onLine)recordEvent('active');queueMicrotask(checkInvitation);});

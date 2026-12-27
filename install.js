@@ -127,16 +127,71 @@
     window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); offer = event; showInstallButtons(); });
     window.addEventListener('appinstalled', () => { installedThisVisit = true; offer = null; busy = false; showInstallButtons(); closeInstallHelp(); });
     displayMode.addEventListener('change', showInstallButtons);
+
+    function keepOfflineCopy() {
+        const workers = navigator.serviceWorker;
+        const options = { scope: '/', updateViaCache: 'none' };
+        let lastCheck = 0, checking = false, retryTimer, retries = 0, registration;
+        const watched = new WeakSet();
+        function retry() {
+            if (!navigator.onLine || retryTimer || retries >= 2) return;
+            retryTimer = setTimeout(() => {
+                retryTimer = null;
+                check(true);
+            }, retries++ ? 60000 : 10000);
+        }
+        // register() can resolve before installation fails on an individual file.
+        function watch(worker) {
+            if (!worker || watched.has(worker)) return;
+            watched.add(worker);
+            const changed = () => {
+                if (worker.state === 'installed' || worker.state === 'activated') {
+                    retries = 0;
+                    clearTimeout(retryTimer);
+                    retryTimer = null;
+                } else if (worker.state === 'redundant') retry();
+                else return;
+                worker.removeEventListener('statechange', changed);
+            };
+            worker.addEventListener('statechange', changed);
+            changed();
+        }
+        async function check(force) {
+            if (checking || !navigator.onLine || (!force && Date.now() - lastCheck < 900000)) return;
+            checking = true;
+            lastCheck = Date.now();
+            try {
+                workers.controller?.postMessage?.('petcare:repair-shell');
+                if (registration?.active && workers.controller) {
+                    if (!registration.installing && !registration.waiting) await registration.update();
+                } else {
+                    registration = await workers.register('/sw.js', options);
+                    if (!watched.has(registration) && registration.addEventListener) {
+                        watched.add(registration);
+                        const current = registration;
+                        current.addEventListener('updatefound', () => watch(current.installing));
+                    }
+                }
+                watch(registration.installing);
+            } catch { registration = null; retry(); }
+            finally { checking = false; }
+        }
+        check(true);
+        window.addEventListener('online', () => {
+            clearTimeout(retryTimer);
+            retryTimer = null;
+            retries = 0;
+            check(true);
+        });
+        const resume = () => { if (!document.hidden) check(false); };
+        document.addEventListener('visibilitychange', resume);
+        window.addEventListener('pageshow', resume);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         showInstallButtons();
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-            const register = () => navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
-                .catch(error => console.warn('PetCare offline shell:', error.name));
-            register();
-            // A first visit may lose connectivity while the offline files are downloading.
-            window.addEventListener('online', () => {
-                if (!navigator.serviceWorker.controller) register();
-            });
+            keepOfflineCopy();
         }
     });
     document.addEventListener('click', event => {

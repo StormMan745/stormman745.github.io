@@ -139,7 +139,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    }
    return reply({error:'unhandled '+url.pathname},404);
   });
-  if(process.argv.includes('--cloud-sync')){
+  if(process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection')){
     // Keep Realtime silent so tests also exercise the HTTP fallback.
     await context.routeWebSocket('**/realtime/v1/websocket**',()=>{});
   }
@@ -192,6 +192,67 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.waitForFunction(()=>assistantLive.snapshot?.petId==='pet-one');
     assert.equal(assistantCalls,2,'Retry a transient assistant profile lookup once');
     console.log('PASS: interrupted reads, 503, recovery on reconnect, manual retry, no password replay or retry after 403, lazy assistant with profile retry.');
+    return;
+  }
+  if(process.argv.includes('--domain-connection')){
+    page.setDefaultTimeout(5000);
+    const saved=()=>page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    const stallPoll=async()=>{
+      await page.evaluate(()=>{
+        const original=window.fetch;
+        window.pollTest='ready';
+        window.fetch=(url,options)=>{
+          if(!String(url).includes('petcare_data?select=revision'))return original(url,options);
+          window.fetch=original;
+          window.pollTest='waiting';
+          return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>{
+            window.pollTest='cancelled';reject(new DOMException('Interrupted','AbortError'));
+          },{once:true}));
+        };
+        PetCareSync.flush();
+      });
+      await page.waitForFunction(()=>window.pollTest==='waiting');
+    };
+    await stallPoll();
+    const state=profiles.get(uid);
+    state.data.reminders.push({id:'another-device',petId:'pet-one',name:'С другого устройства',date:'2030-01-01'});
+    state.revision++;
+    await page.evaluate(()=>{appData.healthRecords.push({id:'here',petId:'pet-one',name:'Запись'});saveData()});
+    await page.waitForFunction(()=>window.pollTest==='cancelled');
+    await saved();
+    assert.deepEqual(profiles.get(uid).data.healthRecords.map(r=>r.id),['here']);
+    assert.deepEqual(profiles.get(uid).data.reminders.map(r=>r.id),['another-device']);
+    await stallPoll();
+    await context.setOffline(true);
+    await page.waitForFunction(()=>window.pollTest==='cancelled'&&PetCareSync.state.phase==='offline');
+    assert.equal(await page.evaluate(()=>PetCareSync.state.pending),0);
+    await context.setOffline(false);
+    await saved();
+    const list='**/rest/v1/petcare_documents**';
+    await page.route(list,r=>r.fulfill({status:503,body:'{}'}));
+    await page.evaluate(()=>PetCareDocuments.open());
+    await page.locator('#documentStatus[data-kind=error]').waitFor();
+    assert.match(await page.locator('#documentStatus').innerText(),/Список из облака/);
+    assert.equal(await page.locator('#syncStatusBar').getAttribute('data-phase'),'saved');
+    await page.unroute(list);
+    await page.locator('[data-document-action=refresh]').click();
+    await page.waitForFunction(()=>!PetCareFiles.documentListStale && !document.getElementById('documentStatus').textContent);
+    const calls=[];
+    await page.route('**/functions/v1/petcare-platform',async route=>{
+      const {action}=route.request().postDataJSON();
+      if(!['backups','care-list','analytics-consent'].includes(action))return route.fallback();
+      calls.push(action);
+      if(action==='care-list')return route.fulfill({status:403,json:{}});
+      if(action==='backups' && calls.length===2)return route.fulfill({json:[]});
+      return route.fulfill({status:503,json:{}});
+    });
+    assert.deepEqual(await page.evaluate(()=>PetCareFiles.platform('backups')),[]);
+    await assert.rejects(page.evaluate(()=>PetCareFiles.platform('care-list')),/authentication_required/);
+    await assert.rejects(page.evaluate(()=>PetCareFiles.platform('analytics-consent',{enabled:false})),/sync_http_503/);
+    assert.deepEqual(calls,['backups','backups','care-list','analytics-consent'],'Retry only interrupted reads');
+    assert.equal(passwordCalls,0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: edits during hung polls, merge with remote edits, offline cancellation, reconnect and document fallback without false upload warnings.');
     return;
   }
   if(process.argv.includes('--cloud-sync')){

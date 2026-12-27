@@ -6,7 +6,7 @@
     const locallyRendered = new WeakSet();
     let retryDelay = 1000;
     let displayed = { phase: 'loading', pending: 0 };
-    let realtime=null, accountGeneration=0, stopUpdates=()=>{};
+    let realtime=null, accountGeneration=0, stopUpdates=()=>{}, revisionCheck=null;
     const stores=['profiles','files','outbox','preferences'];
     function accountGuard(uid) {
         const generation=accountGeneration;
@@ -154,8 +154,14 @@
         if(error || !data?.session || data.session.user.id!==uid || activeUserId!==uid)throw new Error('authentication_required');
         return data.session;
     }
-    async function request(uid,path,body) {
-        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+    async function request(uid,path,body,{controller=new AbortController(),reading=body===undefined,timeout=15000}={}) {
+        const cancel=()=>controller.abort();
+        if(reading && !navigator.onLine)throw new Error('sync_timeout');
+        if(reading) {
+            window.addEventListener('offline',cancel);
+            window.addEventListener('petcare:account-reset',cancel);
+        }
+        const timer=setTimeout(cancel,timeout);
         try {
             // A stalled token refresh must also time out so the status bar offers a retry.
             const auth=await Promise.race([session(uid),new Promise((_,reject)=>{
@@ -167,19 +173,45 @@
                 body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,cache:'no-store'});
             if(!response.ok)throw new Error([401,403].includes(response.status)?'authentication_required':`sync_http_${response.status}`);
             return await response.json();
-        } finally { clearTimeout(timer); }
+        } finally {
+            clearTimeout(timer);
+            if(reading) {
+                window.removeEventListener('offline',cancel);
+                window.removeEventListener('petcare:account-reset',cancel);
+            }
+        }
     }
     function checkedProfile(row,minRevision=0,revisionOnly=false) {
         if(!Number.isSafeInteger(row?.revision) || row.revision<minRevision ||
             (!revisionOnly && (!row.data || typeof row.data!=='object' || Array.isArray(row.data))))throw new Error('invalid_cloud_profile');
         return row;
     }
-    async function remote(uid, revisionOnly=false, minRevision=0) {
+    async function remote(uid, revisionOnly=false, minRevision=0, controller) {
         const fields=revisionOnly?'revision':'data,revision';
-        const rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`);
+        const rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`,undefined,{controller});
         if(!Array.isArray(rows))throw new Error('invalid_cloud_profile');
         // An empty result is normal only before this account has a server revision.
         return checkedProfile(rows.length?rows[0]:{data:{},revision:0},minRevision,revisionOnly);
+    }
+    function transient(error) {
+        return ['AbortError','TypeError','NetworkError'].includes(error.name) ||
+            /^sync_(timeout|http_(408|5\d\d))$/.test(error.message);
+    }
+    // Platform actions share a POST endpoint. Only retry known, read-only
+    // operations. Recheck the account and reacquire a session for the retry.
+    const readOnlyActions=new Set(['backups','deleted-documents','share-list','care-list','collar-get','push-health','support-history']);
+    async function platform(action,body={},uid=activeUserId) {
+        const path='functions/v1/petcare-platform', payload={...body,action};
+        if(!readOnlyActions.has(action))return request(uid,path,payload);
+        const guard=accountGuard(uid);
+        guard();
+        try { return await request(uid,path,payload,{reading:true,timeout:8500}); }
+        catch(error) {
+            if(!transient(error) || !navigator.onLine)throw error;
+            await new Promise(resolve=>setTimeout(resolve,700));
+            guard();
+            return request(uid,path,payload,{reading:true});
+        }
     }
     // Retry only the initial read, never a password submission or a write.
     async function initialProfile(uid,guard) {
@@ -188,8 +220,7 @@
             if(!navigator.onLine)throw new Error('profile_not_cached');
             try { return await remote(uid); }
             catch(error) {
-                if(!['AbortError','TypeError','NetworkError'].includes(error.name) &&
-                    !/^sync_(timeout|http_(408|5\d\d))$/.test(error.message))throw error;
+                if(!transient(error))throw error;
                 if(attempt || !navigator.onLine)throw new Error('profile_unavailable',{cause:error});
                 await new Promise(resolve=>setTimeout(resolve,450));
             }
@@ -201,6 +232,9 @@
         const bar=document.getElementById('syncStatusBar');if(!bar)return;
         bar.hidden=!activeUserId;
         const labels={loading:'Проверяю сохранение…',saved:'Сохранено',pending:'Ожидает отправки',offline:'Нет связи · изменения сохраняются на устройстве',auth:'Войдите в аккаунт снова для отправки. Изменения сохранены на устройстве.',error:'Не удалось синхронизировать',conflict:'Есть изменения с другого устройства',storage:'Не удалось сохранить на устройстве. Освободите место и повторите действие.'};
+        if(phase==='error')labels.error=pending
+            ? 'Сохранено на устройстве. Повторим отправку автоматически.'
+            : 'Облако временно недоступно. Показываем данные с устройства.';
         bar.querySelector('[role="status"]').textContent=labels[phase]||labels.pending;
         bar.dataset.phase=phase;
         bar.querySelector('button').hidden=phase==='saved'||phase==='loading';
@@ -268,6 +302,9 @@
         // The transaction has committed. Its cloud acknowledgement is a separate step.
         signalSave(uid);
         status(navigator.onLine?'pending':'offline',1);
+        // A slow background poll must not hold up a committed edit. The write
+        // still checks its revision on the server and handles conflicts below.
+        if(revisionCheck?.uid===uid)revisionCheck.supersede();
         const sending=navigator.onLine && flush(uid);
         onStored?.();
         window.PetCareNative?.syncReminders();
@@ -290,7 +327,15 @@
                 if(state.conflict){status('conflict',1);return false;}
                 const epoch=epochs.get(uid)||0;
                 if (!state.pending && state.revision!=null) {
-                    const head=await remote(uid,true,state.revision);
+                    let head, superseded=false;
+                    const controller=new AbortController();
+                    const check={uid,supersede(){superseded=true;controller.abort();}};
+                    revisionCheck=check;
+                    try { head=await remote(uid,true,state.revision,controller); }
+                    catch(error) {
+                        if(superseded && current() && navigator.onLine)continue;
+                        throw error;
+                    } finally { if(revisionCheck===check)revisionCheck=null; }
                     if(!current())return false;
                     if(head.revision===state.revision){
                         const latest=await get('profiles',uid);
@@ -357,7 +402,14 @@
                 return confirmed(uid);
             }
             throw new Error('sync_busy');
-        }catch(error){if(current()){const auth=error.message==='authentication_required';status(navigator.onLine?(auth?'auth':'error'):'offline',1);if(!auth)schedule(uid);}return false;}
+        } catch(error) {
+            if(current()) {
+                const auth=error.message==='authentication_required';
+                status(navigator.onLine?(auth?'auth':'error'):'offline',displayed.pending);
+                if(!auth)schedule(uid);
+            }
+            return false;
+        }
     }
     function flush(uid=activeUserId) {
         if(!uid)return Promise.resolve(false);
@@ -480,7 +532,7 @@
         }
     });
     window.addEventListener('petcare:account-reset',()=>{accountGeneration++;stopUpdates();flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
-    window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,
+    window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,platform,
         async purgeAll(){await Promise.allSettled([...queues.values()]);await writeStores(stores,tx=>{for(const name of stores)tx.objectStore(name).clear()});seen.clear();epochs.clear();for(const key of Object.keys(localStorage))if(key===STORAGE_KEY||key.startsWith(STORAGE_KEY+':'))localStorage.removeItem(key);},
         get state(){return displayed},get version(){return '2026.11.18-storage.1'}};
 })();

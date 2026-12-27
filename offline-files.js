@@ -1,7 +1,7 @@
 /* Originals and pending uploads are isolated by the signed-in account in IndexedDB. */
 (() => {
     const sync=window.PetCareSync, urls=new Set(),handlers=new Map();
-    let running=null,queueVersion=0,warmDocuments=false;
+    let running=null,queueVersion=0,warmDocuments=false,staleListFor=null;
     const BUCKETS=new Set(['petcare-documents','petcare-stories']);
     const sameJob=(current,job)=>current?.generation===job.generation&&current?.version===job.version&&current?.createdAt===job.createdAt;
     const updateJob=(job,change)=>sync.mutate('outbox',job.key,current=>sameJob(current,job)?change(current):undefined);
@@ -61,11 +61,22 @@
         let rows=await cachedRows(uid);
         guard();
         if(refresh&&navigator.onLine) {
-            try {const client=await bound(uid);rows=check(await client.from('petcare_documents').select('*').eq('user_id',uid).order('document_date',{ascending:false}));
+            try {
+                // A background list refresh shares the file queue. Give it the
+                // same deadline and disconnect handling as profile reads.
+                const fresh=await sync.request(uid,`rest/v1/petcare_documents?select=*&user_id=eq.${encodeURIComponent(uid)}&order=document_date.desc`);
                 guard();
+                if(!Array.isArray(fresh)||fresh.some(row=>row?.user_id!==uid||!row.id))throw new Error('invalid_document_list');
                 const key=`documents:${uid}`;
-                await sync.put('preferences',key,{key,userId:uid,rows},guard);
-            }catch{guard();window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'file_list_unavailable'}}));}
+                await sync.put('preferences',key,{key,userId:uid,rows:fresh},guard);
+                guard();
+                rows=fresh;
+                staleListFor=null;
+            }catch{
+                guard();
+                staleListFor=uid;
+                if(navigator.onLine)window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'file_list_unavailable'}}));
+            }
         }
         const byId=new Map(rows.map(r=>[r.id,r]));
         for(const job of (await sync.all('outbox',uid)).sort((a,b)=>a.createdAt-b.createdAt)) {
@@ -134,9 +145,7 @@
         if(job.type==='legacy-pet-delete')check(await client.from('pets').delete().eq('user_id',uid).eq('id',job.id));
         if(job.type==='remove')await platform('trash-files',{bucket:job.bucket,paths:job.paths},uid);
     }
-    async function platform(action,body={},uid=activeUserId) {
-        return sync.request(uid,'functions/v1/petcare-platform',{action,...body});
-    }
+    const platform=sync.platform;
     async function flush() {
         if(running||!navigator.onLine||!activeUserId)return running;
         const uid=activeUserId,guard=sync.accountGuard(uid);
@@ -195,13 +204,17 @@
     };
     window.addEventListener('petcare:flush-files',flush);
     window.addEventListener('petcare:account-ready',()=>{warmDocuments=true;queueVersion++;flush();});
-    window.addEventListener('petcare:account-reset',()=>{warmDocuments=false;urls.forEach(url=>URL.revokeObjectURL(url));urls.clear()});
+    window.addEventListener('petcare:account-reset',()=>{warmDocuments=false;staleListFor=null;urls.forEach(url=>URL.revokeObjectURL(url));urls.clear()});
+    window.addEventListener('online',()=>{
+        if(activeUserId && staleListFor===activeUserId){warmDocuments=true;queueVersion++;flush();}
+    });
     setInterval(()=>{
         if(!activeUserId || !navigator.onLine)return;
         if(!document.hidden && ['documentsPage','assistantPage'].some(id=>document.getElementById(id)?.style.display==='block'))warmDocuments=true;
         flush();
     },30000);
     window.PetCareFiles={download,upload,documentRows,putDocument,editDocument,deleteDocument,removePet,flush,platform,cache,
+        get documentListStale(){return !navigator.onLine || Boolean(activeUserId && activeUserId===staleListFor);},
         async resolveDocument(id,choice){const uid=activeUserId;for(const job of await sync.all('outbox',uid))if(job.type==='document-edit'&&job.id===id){if(activeUserId!==uid)throw new Error('Аккаунт изменился.');if(choice==='remote')await updateJob(job,()=>null);else if(choice==='local'&&job.conflict&&!job.conflict.missing){if(job.conflict.deleted)await platform('restore-document',{id},uid);await updateJob(job,current=>({...current,base:job.conflict.remote,conflict:null,errorCode:null,generation:crypto.randomUUID(),createdAt:Date.now()}));}}await flush();window.dispatchEvent(new Event('petcare:files-changed'));},
         register:(type,handler)=>handlers.set(type,handler),
         queue:enqueue,

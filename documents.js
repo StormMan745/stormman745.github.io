@@ -146,7 +146,9 @@
             if (!current(ctx) || sequence !== loadSequence) return;
             rows = (data || []).filter(row => row.user_id === ctx.userId && row.pet_id === ctx.petId);
             render();
-            status('');
+            if (!navigator.onLine) status('Без сети доступны документы, сохранённые на устройстве.');
+            else if (PetCareFiles.documentListStale) status('Список из облака не загрузился. Показываем сохранённые документы. Нажмите «Обновить», чтобы попробовать снова.', true);
+            else status('');
         } catch (error) {
             if (current(ctx) && sequence === loadSequence) status('Не удалось загрузить документы. Проверьте интернет и нажмите «Обновить».', true);
         }
@@ -166,7 +168,9 @@
         });
         el('documentCount').textContent = `Документов: ${filtered.length} из ${rows.length}`;
         if (!filtered.length) {
-            list.append(node('p', 'empty-state', rows.length ? 'По этим фильтрам документы не найдены.' : 'Документов пока нет. Добавьте ветпаспорт, результаты анализов или заключение врача.'));
+            const empty = PetCareFiles.documentListStale ? 'На этом устройстве пока нет сохранённых документов.' :
+                'Документов пока нет. Добавьте ветпаспорт, результаты анализов или заключение врача.';
+            list.append(node('p', 'empty-state', rows.length ? 'По этим фильтрам документы не найдены.' : empty));
             return;
         }
         const groups = new Map();
