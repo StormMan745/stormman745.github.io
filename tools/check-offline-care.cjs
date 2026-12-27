@@ -27,7 +27,8 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
  try{
   const mobile=process.argv.includes('--map-mobile')?{isMobile:true,hasTouch:true,userAgent:process.argv.includes('--iphone')?'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36'}:{};
   const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Europe/Moscow',...mobile}),errors=[];
-  const recovery=process.argv.includes('--domain-recovery');
+  const autoRecover=process.argv.includes('--auto-recover');
+  const recovery=autoRecover||process.argv.includes('--domain-recovery');
   const compact=process.argv.includes('--compact-sync'),offsets=[],writes=[];
   if(compact){
     profiles.get(uid).data.largeField='Питомец 🐕'.repeat(2600);
@@ -188,6 +189,29 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(profiles.get(uid).revision,1);
     assert.equal(await page.evaluate(async id=>PetCareSync.get('profiles',id),uid),undefined);
     assert.equal(await page.evaluate(()=>activeUserId),null);
+    if(autoRecover){
+      assert.equal(await page.evaluate(()=>navigator.onLine),true);
+      await page.waitForFunction(()=>activeUserId && PetCareSync.state.phase==='saved',null,{timeout:10000});
+      assert.equal(await page.evaluate(()=>appData.pet.id),'pet-one');
+      assert.equal(profileReads,3);
+      assert.equal(passwordCalls,0);
+      // A retry scheduled for a former account must not interrupt typing.
+      await page.evaluate(async id=>{await logoutUser();await PetCareSync.purge(id)},uid);
+      profileReads=0;
+      await page.locator('#loginEmail').fill('owner@example.test');
+      await page.locator('#loginPassword').fill('test-only-password');
+      await page.locator('#loginButton').click();
+      await retry.waitFor({timeout:6000});
+      await page.locator('#loginEmail').fill('other@example.test');
+      await page.locator('#loginEmail').blur();
+      await page.waitForTimeout(5400);
+      assert.equal(await page.locator('#loginEmail').inputValue(),'other@example.test');
+      assert.equal(profileReads,2);
+      assert.equal(passwordCalls,1);
+      assert.deepEqual(errors,[]);
+      console.log('PASS: first download resumes while still online, no password replay or interruption of an edited login.');
+      return;
+    }
     await page.locator('#loginEmail').fill('other@example.test');
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     assert(await retry.isVisible(),'An edited login must not be interrupted by reconnect');

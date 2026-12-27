@@ -4354,7 +4354,7 @@ function showSignedOut(message = '') {
     document.getElementById('authMessage').textContent = message;
 }
 
-function showProfileLoadError(error) {
+function showProfileLoadError(error, retryDelay = 5000) {
     const userId = activeUserId;
     const canRetry = ['profile_not_cached', 'profile_unavailable'].includes(error?.message)
         && userId && savedDeviceUser()?.id === userId;
@@ -4363,27 +4363,38 @@ function showProfileLoadError(error) {
             'Не удалось открыть профиль. Подключитесь к интернету и повторите вход.');
         return;
     }
-    showSignedOut('Не удалось загрузить профиль. Проверьте подключение и повторите загрузку без ввода пароля.');
+    showSignedOut('Не удалось загрузить профиль. Повторим автоматически, когда будет связь. Вводить пароль заново не нужно.');
     const retry = document.createElement('button');
     retry.id = 'retryProfileButton';
     retry.dataset.account = userId;
     retry.type = 'button';
     retry.className = 'secondary-button';
     retry.textContent = 'Загрузить профиль ещё раз';
-    retry.addEventListener('click', () => withAuthControls('Загружаем профиль…', checkAuth));
+    retry.addEventListener('click', () => {
+        clearTimeout(timer);
+        if (savedDeviceUser()?.id !== userId) return showSignedOut();
+        withAuthControls('Загружаем профиль…', () => checkAuth(Math.min(60000, retryDelay * 2)));
+    });
     document.getElementById('authMessage').append(document.createElement('br'), retry);
+    // A mobile data outage often generates no offline/online event at all.
+    // Only this particular retry prompt may trigger its scheduled attempt.
+    const timer = setTimeout(() => {
+        if (retry.isConnected && !document.activeElement?.matches('#loginForm input')) resumeProfileLoad();
+    }, retryDelay);
 }
 
 // Resume only the interrupted read, never a password submission. A new login
 // or a different saved account must supersede the interrupted session.
-window.addEventListener('online', () => {
+function resumeProfileLoad() {
     const retry = document.getElementById('retryProfileButton');
-    if (!retry || authSubmitting || activeUserId || retry.dataset.account !== savedDeviceUser()?.id) return;
+    if (!retry || document.hidden || !navigator.onLine || authSubmitting || activeUserId || retry.dataset.account !== savedDeviceUser()?.id) return;
     if (document.getElementById('loginEmail').value || document.getElementById('loginPassword').value) return;
     retry.click();
-});
+}
+window.addEventListener('online', resumeProfileLoad);
+document.addEventListener('visibilitychange', resumeProfileLoad);
 
-async function checkAuth() {
+async function checkAuth(retryDelay = 5000) {
     if (window.self !== window.top) return;
     const attempt = ++activeDataLoadToken;
     try {
@@ -4395,7 +4406,7 @@ async function checkAuth() {
         await openMainAfterLogin(data.user, attempt);
     } catch (error) {
         if (attempt !== activeDataLoadToken) return;
-        showProfileLoadError(error);
+        showProfileLoadError(error, retryDelay);
     }
 }
 
