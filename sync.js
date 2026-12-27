@@ -186,12 +186,124 @@
             (!revisionOnly && (!row.data || typeof row.data!=='object' || Array.isArray(row.data))))throw new Error('invalid_cloud_profile');
         return row;
     }
+    // Keep an incomplete transfer in memory only. Never publish or cache a
+    // partial profile. The server checks its revision again for every part.
+    let download=null, legacyWriter=false;
+    window.addEventListener('petcare:account-reset',()=>{download=null;});
+    async function resumeDownload(uid,minRevision) {
+        const guard=accountGuard(uid);
+        guard();
+        if(download?.uid!==uid || download.revision<minRevision)download=null;
+        const transfer=download || {uid,offset:0,revision:null,parts:[]};
+        let failures=0;
+        for(;;) {
+            let row;
+            try {
+                row=await request(uid,'rest/v1/rpc/petcare_profile_part',{
+                    p_offset:transfer.offset,p_revision:transfer.revision
+                },{reading:true,timeout:8500});
+            } catch(error) {
+                guard();
+                // Progress resets the retry budget. A long first download
+                // must survive more than one interrupted connection overall.
+                if(!transfer.offset || !navigator.onLine || !transient(error) || failures>=2)throw error;
+                await new Promise(resolve=>setTimeout(resolve,500 * ++failures));
+                guard();
+                continue;
+            }
+            guard();
+            failures=0;
+            download=null;
+            if(row?.conflict===true)throw new Error('sync_busy');
+            checkedProfile(row,minRevision,true);
+            if(row.offset!==transfer.offset || !Number.isSafeInteger(row.size) || row.size<=row.offset ||
+                (transfer.offset && (row.revision!==transfer.revision || row.size!==transfer.size)) ||
+                typeof row.part!=='string' || row.part.length>8192)throw new Error('invalid_cloud_profile');
+            const bytes=Uint8Array.from(atob(row.part),c=>c.charCodeAt(0));
+            if(bytes.length!==Math.min(6144,row.size-row.offset))throw new Error('invalid_cloud_profile');
+            transfer.parts.push(bytes);
+            transfer.offset+=bytes.length;
+            transfer.revision=row.revision;
+            transfer.size=row.size;
+            if(transfer.offset===row.size) {
+                const buffer=await new Blob(transfer.parts).arrayBuffer();
+                guard();
+                const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer));
+                return checkedProfile({revision:row.revision,data},minRevision);
+            }
+            download=transfer;
+        }
+    }
     async function remote(uid, revisionOnly=false, minRevision=0, controller) {
+        if(!revisionOnly && download?.uid===uid)return resumeDownload(uid,minRevision);
         const fields=revisionOnly?'revision':'data,revision';
-        const rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`,undefined,{controller});
+        const guard=accountGuard(uid);
+        let rows;
+        try {
+            rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`,undefined,{controller});
+        } catch(error) {
+            if(revisionOnly || !navigator.onLine || !['AbortError','TypeError','NetworkError','SyntaxError'].includes(error.name))throw error;
+            guard();
+            return resumeDownload(uid,minRevision);
+        }
         if(!Array.isArray(rows))throw new Error('invalid_cloud_profile');
         // An empty result is normal only before this account has a server revision.
         return checkedProfile(rows.length?rows[0]:{data:{},revision:0},minRevision,revisionOnly);
+    }
+    function applyPatch(base,changes,removed) {
+        if(!changes || typeof changes!=='object' || Array.isArray(changes) ||
+            !Array.isArray(removed) || !removed.every(key=>typeof key==='string'))throw new Error('invalid_sync_patch');
+        const result={...base,...changes};
+        for(const key of removed)delete result[key];
+        return result;
+    }
+    async function changesSince(uid,base,revision,minRevision) {
+        const guard=accountGuard(uid);
+        if(base && revision>0 && download?.uid!==uid) {
+            let patch;
+            try {
+                patch=await request(uid,'rest/v1/rpc/petcare_profile_updates',{p_since:revision},{reading:true});
+            } catch(error) {
+                guard();
+                if(navigator.onLine && ['AbortError','TypeError','NetworkError','SyntaxError'].includes(error.name))
+                    return resumeDownload(uid,minRevision);
+                if(error.message!=='sync_http_404')throw error;
+            }
+            guard();
+            if(patch && patch.full!==true) {
+                if(patch.base!==revision)throw new Error('invalid_sync_base');
+                return checkedProfile({revision:patch.revision,data:applyPatch(base,patch.changes,patch.removed)},minRevision);
+            }
+        }
+        return remote(uid,false,minRevision);
+    }
+    async function sendProfile(uid,revision,base,data) {
+        const guard=accountGuard(uid);
+        if(!legacyWriter) {
+            const changes=Object.fromEntries(Object.entries(data).filter(([key,value])=>!same(base[key],value)));
+            const removed=Object.keys(base).filter(key=>!Object.hasOwn(data,key));
+            let receipt;
+            try {
+                receipt=await request(uid,'rest/v1/rpc/petcare_sync_delta',{
+                    p_revision:revision,p_changes:changes,p_removed:removed
+                });
+            } catch(error) {
+                // Only an absent RPC means it is safe to use the old endpoint.
+                // A lost response is recovered via the next revision check.
+                if(error.message!=='sync_http_404')throw error;
+                guard();
+                legacyWriter=true;
+            }
+            if(!legacyWriter) {
+                guard();
+                checkedProfile(receipt,revision,true);
+                if(receipt.conflict===true)return {...await changesSince(uid,base,revision,receipt.revision),conflict:true};
+                if(receipt.conflict!==false)throw new Error('invalid_sync_ack');
+                const accepted=applyPatch(data,receipt.corrections,receipt.removed);
+                return {revision:receipt.revision,data:accepted,conflict:false};
+            }
+        }
+        return request(uid,'rest/v1/rpc/petcare_sync_profile',{p_revision:revision,p_data:data});
     }
     function transient(error) {
         return ['AbortError','TypeError','NetworkError'].includes(error.name) ||
@@ -220,7 +332,7 @@
             if(!navigator.onLine)throw new Error('profile_not_cached');
             try { return await remote(uid); }
             catch(error) {
-                if(!transient(error))throw error;
+                if(!transient(error) && error.message!=='sync_busy')throw error;
                 if(attempt || !navigator.onLine)throw new Error('profile_unavailable',{cause:error});
                 await new Promise(resolve=>setTimeout(resolve,450));
             }
@@ -326,6 +438,7 @@
                 let state=await get('profiles',uid);if(!state || !current())return false;
                 if(state.conflict){status('conflict',1);return false;}
                 const epoch=epochs.get(uid)||0;
+                let minRevision=state.revision??0;
                 if (!state.pending && state.revision!=null) {
                     let head, superseded=false;
                     const controller=new AbortController();
@@ -337,6 +450,7 @@
                         throw error;
                     } finally { if(revisionCheck===check)revisionCheck=null; }
                     if(!current())return false;
+                    minRevision=head.revision;
                     if(head.revision===state.revision){
                         const latest=await get('profiles',uid);
                         if(!current() || !latest)return false;
@@ -349,7 +463,7 @@
                 // Normal writes use the server's revision check. A collision includes the newer profile.
                 const directWrite=state.pending && !collision && state.base!=null && state.revision!=null;
                 const cloud=collision || (directWrite
-                    ? {data:state.base,revision:state.revision} : await remote(uid,false,state.revision??0));
+                    ? {data:state.base,revision:state.revision} : await changesSince(uid,state.base,state.revision,minRevision));
                 collision=null;
                 if(!current())return false;
                 const local=canonical(state.data),server=directWrite?state.base:canonical(cloud.data);
@@ -371,7 +485,7 @@
                 }
                 let result={data:server,revision:cloud.revision};
                 if(state.pending) {
-                    const sent=await request(uid,'rest/v1/rpc/petcare_sync_profile',{p_revision:cloud.revision,p_data:merged});
+                    const sent=await sendProfile(uid,cloud.revision,server,merged);
                     if(!current())return false;
                     checkedProfile(sent,cloud.revision);
                     if(typeof sent.conflict!=='boolean')throw new Error('invalid_sync_ack');

@@ -8,9 +8,39 @@
     const fileKey=(uid,bucket,path)=>`${uid}:${bucket}:${path}`;
     const goodPath=(uid,path)=>typeof path==='string'&&path.startsWith(uid+'/')&&!/[\\\u0000-\u001f]/.test(path)&&!path.split('/').some(p=>p==='..'||p==='.');
     const check=result=>{if(result.error)throw result.error;return result.data};
+    // The Storage SDK normally has no deadline. Keep the queue lock bounded
+    // through the response body and leave the original in IndexedDB on failure.
+    async function fileRequest(input,init={},guard) {
+        guard();
+        const signal=init.signal||input?.signal;
+        if(!navigator.onLine || signal?.aborted)throw new DOMException('Interrupted','AbortError');
+        const controller=new AbortController(),cancel=()=>controller.abort();
+        const storage=String(input?.url||input).startsWith(SUPABASE_URL+'/storage/v1/');
+        const timer=setTimeout(cancel,storage?120000:20000);
+        window.addEventListener('offline',cancel);
+        window.addEventListener('petcare:account-reset',cancel);
+        signal?.addEventListener('abort',cancel,{once:true});
+        try {
+            const response=await fetch(input,{...init,signal:controller.signal,cache:'no-store'});
+            if(!response.body)return response;
+            const body=await response.blob();
+            guard();
+            return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});
+        } finally {
+            clearTimeout(timer);
+            window.removeEventListener('offline',cancel);
+            window.removeEventListener('petcare:account-reset',cancel);
+            signal?.removeEventListener('abort',cancel);
+        }
+    }
     async function bound(uid) {
+        const guard=sync.accountGuard(uid);
         const session=await sync.session(uid);
-        return window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{headers:{Authorization:`Bearer ${session.access_token}`}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+        guard();
+        return window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+            global:{headers:{Authorization:`Bearer ${session.access_token}`},fetch:(input,init)=>fileRequest(input,init,guard)},
+            auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+        });
     }
     function original(uid,bucket,path,blob) {
         if(!uid||!BUCKETS.has(bucket)||!goodPath(uid,path))throw new Error('invalid_file_path');
@@ -206,7 +236,11 @@
     window.addEventListener('petcare:account-ready',()=>{warmDocuments=true;queueVersion++;flush();});
     window.addEventListener('petcare:account-reset',()=>{warmDocuments=false;staleListFor=null;urls.forEach(url=>URL.revokeObjectURL(url));urls.clear()});
     window.addEventListener('online',()=>{
-        if(activeUserId && staleListFor===activeUserId){warmDocuments=true;queueVersion++;flush();}
+        if(!activeUserId)return;
+        if(staleListFor===activeUserId)warmDocuments=true;
+        // An offline abort may still be releasing the lock on a quick reconnect.
+        queueVersion++;
+        flush();
     });
     setInterval(()=>{
         if(!activeUserId || !navigator.onLine)return;
