@@ -45,6 +45,7 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
  await click('Отметить сегодня');
  for(const [name,value] of [['appetite','1'],['activity','2'],['mood','2']])await page.locator(`input[name=${name}][value="${value}"]`).check();
  await page.locator('#wellNote').fill('<img src=x onerror=alert(1)> Играла и гуляла');await save();
+ await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
  assert.equal(profiles.get(uid).data.wellbeingEntries.length,1);assert.equal(await page.locator('details[open]').count(),0);
  await page.locator('#extrasContent summary').click();await page.locator('#extrasContent .extras-record').first().waitFor();assert(await page.locator('#extrasContent').innerText().then(s=>s.includes('<img')));assert.equal(await page.locator('#extrasContent img').count(),0,'Untrusted diary text stays text');
  await page.locator('#extrasBack').click();
@@ -54,6 +55,7 @@ module.exports=async({page,context,profiles,uid,other,documents,collars,base,ses
  await page.evaluate(()=>switchPet('pet-one'));await open('supplies');await click('Расходы');
  async function expense(amount,title){await click('＋ Добавить расход');await page.locator('#expenseTitle').fill(title);await page.locator('#expenseAmount').fill(amount);await save();}
  await expense('0.10','Корм');await expense('0,20','Корм тест');assert.equal(await page.locator('.extras-total').innerText(),'0,30 ₽');
+ await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
  assert.equal(profiles.get(uid).data.expenses.reduce((n,r)=>n+r.amountKopecks,0),30,'Integer kopecks avoid rounding drift');
  await page.locator('#expenseMonth').fill('2025-01');assert.equal(await page.locator('.extras-total').innerText(),'0,00 ₽');await page.locator('#expenseMonth').fill(await page.evaluate(()=>getLocalDateInputValue().slice(0,7)));
  await click('Запас корма');await click('Добавить запас');await page.locator('#foodName').fill('Сухой корм');await page.locator('#foodAmount').fill('2');await page.locator('#foodDaily').fill('250');await page.locator('#foodLead').fill('3');await save();

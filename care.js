@@ -135,7 +135,7 @@
         if(course.stopped)return;
         for(const time of course.times){const old=previous.get(time)||{};data.reminders.push({...old,id:`course-${course.id}-${time.replace(':','')}`,petId:course.petId,courseId:course.id,type:'Лекарство',name:`${course.name}: ${course.dosage}`,date:course.startDate,endDate:course.endDate,time,repeat:'daily',completed:false,completedDates:data.medicationIntakes.filter(x=>x.courseId===course.id&&x.time===time&&['taken','skipped'].includes(x.status)).map(x=>x.date),photos:[]});}
     }
-    async function saveContext(){if(medShared&&shared)return saveShared();return saveData();}
+    async function saveContext(){if(medShared&&shared)return saveShared();return saveOnDevice();}
     function openMedications(fromShared=false){if(!fromShared&&!ensurePet())return;medShared=fromShared;initialiseCourses(contextData());page('medicationPage');renderCourses();}
     function renderCourses(){
         const data=contextData(),pet=contextPet();initialiseCourses(data);const content=$('medicationPageContent');content.replaceChildren();
@@ -447,7 +447,7 @@
             busy(true);
             error.textContent = '';
             try {
-                await saveData();
+                if (!await saveOnDevice()) return;
                 if (!current()) return;
                 closeDialog();
                 renderOwner();
@@ -1134,7 +1134,7 @@
         initialiseCourses(appData);const course=appData.medicationCourses.find(c=>c.id===reminder.courseId);if(!course)return;
         const id=`${course.id}:${today()}:${reminder.time}`;const old=appData.medicationIntakes.find(r=>r.id===id);appData.medicationIntakes=appData.medicationIntakes.filter(r=>r.id!==id);
         if(!old)appData.medicationIntakes.push({id,petId:course.petId,courseId:course.id,date:today(),time:reminder.time,status:'taken',units:course.unitsPerDose,markedAt:new Date().toISOString(),...careSignature(appData)});
-        courseReminders(appData,course);await saveData();renderReminders();renderHomeReminders();
+        courseReminders(appData,course);if(!await saveOnDevice())return;renderReminders();renderHomeReminders();
     };
     const forgot=button('Забыли пароль?','password-recovery');
     $('loginForm').querySelector('.password-label').append(forgot);

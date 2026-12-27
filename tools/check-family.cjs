@@ -32,6 +32,7 @@ module.exports = async function checkFamily({page,context,profiles,uid,other,ses
  await page.fill('#ownerAbout','<script>test</script>');
  await click('#ownerForm button[type=submit]');
  await close();
+ await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
  const info = profiles.get(uid).data.ownerProfile;
  assert.equal(info.name,'Егор');
  assert(info.photoData.startsWith('data:image/jpeg;base64,'));
@@ -49,6 +50,7 @@ module.exports = async function checkFamily({page,context,profiles,uid,other,ses
  await click('#ownerRemove');
  await click('#ownerForm button[type=submit]');
  await close();
+ await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
  assert.equal(profiles.get(uid).data.ownerProfile.photoData,'');
  await click('.family-link');
  await expect('.family-card','Мария');

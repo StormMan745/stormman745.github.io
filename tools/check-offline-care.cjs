@@ -175,7 +175,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    }
    return reply({error:'unhandled '+url.pathname},404);
   });
-  if(compact || process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection')){
+  if(compact || process.argv.includes('--local-first') || process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection')){
     // Keep Realtime silent so tests also exercise the HTTP fallback.
     await context.routeWebSocket('**/realtime/v1/websocket**',()=>{});
   }
@@ -221,6 +221,77 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--local-first')){
+    const stored=()=>page.evaluate(()=>PetCareSync.get('profiles',activeUserId));
+    const saveHealth=page.locator('[data-pc-click="health-save"]');
+    const closed={state:'hidden',timeout:2200};
+    // Keep the first upload pending while a second form is completed.
+    let release,started=false;
+    const hold=new Promise(resolve=>{release=resolve});
+    await page.route('**/rest/v1/rpc/petcare_sync_delta',async route=>{
+      started=true;
+      await hold;
+      await route.abort('timedout');
+    },{times:1});
+    await page.evaluate(()=>openHealthForm());
+    await page.fill('#recordName','Осмотр');
+    await page.fill('#recordNextDate','2031-02-25');
+    await saveHealth.click();
+    await page.locator('#healthForm').waitFor(closed);
+    await page.evaluate(()=>openReminderForm());
+    await page.fill('#reminderType','Уход');
+    await page.fill('#reminderName','Прогулка');
+    await page.click('[data-pc-click="reminder-save"]');
+    await page.locator('#reminderForm').waitFor(closed);
+    const pending=await stored();
+    assert(started && pending.pending);
+    assert.equal(pending.data.healthRecords.length,1);
+    assert.equal(pending.data.reminders.length,2);
+    assert.equal(profiles.get(uid).revision,1);
+    assert.notEqual(await page.evaluate(()=>PetCareSync.state.phase),'saved');
+    available=false;
+    await context.setOffline(true);
+    release();
+    await page.waitForFunction(()=>PetCareSync.state.phase==='offline');
+    if(await page.evaluate(()=>!!navigator.serviceWorker?.controller)){
+      await page.reload();
+      await page.waitForFunction(()=>window.PetCareSync && activeUserId && appData.reminders.length===2);
+      assert.equal((await stored()).pending,true);
+    }
+    available=true;
+    await context.setOffline(false);
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    assert.equal((await stored()).pending,false);
+    assert.deepEqual(profiles.get(uid).data.healthRecords,pending.data.healthRecords);
+    assert.deepEqual(profiles.get(uid).data.reminders,pending.data.reminders);
+    // Quota failure must keep the draft, with no phantom entry or follow-up.
+    await page.evaluate(()=>{
+      openHealthForm();
+      const put=IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put=function(...args){
+        if(this.name==='profiles'){
+          IDBObjectStore.prototype.put=put;
+          throw new DOMException('Full','QuotaExceededError');
+        }
+        return put.apply(this,args);
+      };
+    });
+    await page.fill('#recordName','Ещё один осмотр');
+    await page.fill('#recordNextDate','2031-02-26');
+    await saveHealth.click();
+    await page.waitForFunction(()=>PetCareSync.state.phase==='storage' && appData.healthRecords.length===1 && appData.reminders.length===2);
+    assert(await page.isVisible('#healthForm'));
+    assert.equal(await page.inputValue('#recordName'),'Ещё один осмотр');
+    assert.equal((await stored()).data.healthRecords.length,1);
+    await saveHealth.click();
+    await page.locator('#healthForm').waitFor(closed);
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    assert.equal(profiles.get(uid).data.healthRecords.length,2);
+    assert.equal(profiles.get(uid).data.reminders.length,3);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: offline queue during stalled upload, automatic reconnect, quota failure and retry without duplicates.');
+    return;
+  }
   if(compact){
     assert.deepEqual(offsets.slice(0,4),[0,6144,6144,12288],'Resume at the interrupted byte');
     assert.equal(await page.evaluate(()=>appData.largeField),profiles.get(uid).data.largeField);
@@ -530,6 +601,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       await input.setInputFiles(photos[2]);
       await control('[data-pc-click="'+section+'-save"]').click();
       await control('#'+section+'Form').waitFor({state:'hidden'});
+      await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
       assert.equal(profiles.get(uid).data[list].length,1);
       const saved=await page.evaluate(list=>appData[list][0],list);
       assert.deepEqual(profiles.get(uid).data[list][0].photos,saved.photos);
@@ -1258,6 +1330,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   await page.locator('[data-routine="edit"][data-task-id="feeding"]').click();
   await page.locator('#routineName').fill('Завтрак после прогулки');await page.locator('#routineTime').fill('09:30');
   await page.locator('#routineSave').click();await page.waitForFunction(()=>!document.getElementById('routineDialog').open);
+  await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
   assert.equal(profiles.get(uid).data.pet.dailyRoutine.find(r=>r.id==='feeding').time,'09:30');
   assert.equal(profiles.get(uid).data.reminders.length,0,'Checklist edits must not silently create push reminders');
   await page.locator('[data-routine="toggle"][data-task-id="feeding"]').click();
@@ -1350,9 +1423,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   await page.locator('#courseName').fill('Назначенный препарат');await page.locator('#courseDose').fill('Дозировка из назначения');await page.locator('#courseTimes').fill('08:00, 20:00');await page.locator('#courseStock').fill('10');await page.locator('#courseUnits').fill('2');await page.locator('#courseUnitName').fill('таблеток');
   assert.deepEqual(await page.locator('#courseForm').evaluate(form=>[...form.querySelectorAll('input,select,textarea')].filter(e=>e.type!=='hidden'&&!e.labels?.length&&!e.getAttribute('aria-label')).map(e=>e.id)),[],'Course fields need accessible labels');
   await page.locator('#courseForm button[type="submit"]').click();await page.waitForFunction(()=>!document.getElementById('careDialog').open);
+  await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
   assert.equal(profiles.get(uid).data.medicationCourses.length,1);assert.equal(profiles.get(uid).data.reminders.filter(r=>r.courseId).length,2);
   await page.locator('[data-care="dose"][data-status="taken"]').first().click();await page.waitForFunction(()=>document.querySelectorAll('.care-dose')[0]?.querySelector('span')?.textContent==='Принято');assert.equal(await page.evaluate(()=>PetCareCare.stock(appData.medicationCourses[0],appData)),8);
   await page.locator('[data-care="dose"][data-status="skipped"]').nth(1).click();await page.waitForFunction(()=>document.querySelectorAll('.care-dose')[1]?.querySelector('span')?.textContent==='Пропущено');assert.equal(await page.evaluate(()=>PetCareCare.stock(appData.medicationCourses[0],appData)),8);
+  await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
   assert.equal(profiles.get(uid).data.reminders[0].completedDates[0],date);
   await page.screenshot({path:path.join(root,'.tools/care-medications-mobile.png'),fullPage:true});
   await page.keyboard.press('Tab');assert(await page.evaluate(()=>{const e=document.activeElement;return e!==document.body&&getComputedStyle(e).outlineStyle!=='none'}),'Keyboard focus must be visible');

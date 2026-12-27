@@ -283,10 +283,10 @@
         appData.pet.dailyRoutine = next;
         setBusy(true); render();
         try {
-            const synced = await saveData();
+            if (!await saveOnDevice()) return;
             if (draft.userId !== activeUserId || draft.petId !== getActivePetKey()) return;
             if (editing === draft) dialog.close();
-            $('routineStatus').textContent = synced ? (remove ? 'Дело удалено из плана.' : 'Ежедневный план сохранён.') : 'План сохранён на устройстве и будет отправлен при восстановлении связи.';
+            $('routineStatus').textContent = remove ? 'Дело удалено из плана на устройстве.' : 'Ежедневный план сохранён на устройстве.';
         } catch {
             if (draft.userId === activeUserId && draft.petId === getActivePetKey()) {
                 // Failed local persistence must not be presented as a successful edit.

@@ -299,6 +299,15 @@ async function saveData(options = {}) {
 }
 
 
+// Forms can finish as soon as the account's IndexedDB transaction commits.
+// saveData keeps tracking the server receipt and updating the sync indicator.
+// Actions that publish, share or remove server files still await saveData.
+function saveOnDevice() {
+    return new Promise((resolve,reject) => {
+        saveData({onStored:()=>resolve(true)}).then(resolve,reject);
+    });
+}
+
 // ==============================
 // ЗАГРУЗКА ДАННЫХ
 // ==============================
@@ -1201,7 +1210,7 @@ async function savePet() {
     if (Number(weight) > 0 && Number(weight) !== Number(previousPet?.weight)) {
         pet.weightHistory.push({ id: `weight-${Date.now()}`, date: getLocalDateInputValue(), value: Number(weight) });
     }
-    const databaseWarning = null;
+    const before = {...appData,pets:[...appData.pets]};
     appData.legacyPetsImported=true;
 
     const previousKey = previousPet ? getPetKey(previousPet) : null;
@@ -1226,14 +1235,22 @@ async function savePet() {
     appData.pet = pet;
     appData.activePetId = getPetKey(pet);
     normalizeAppData();
-    await saveData();
+    const savedPet=appData.pet;
+    try {
+        if (!await saveOnDevice() || activeUserId !== userData.user.id) return;
+    } catch {
+        if (appData.pet===savedPet) {
+            Object.assign(appData,before);
+            updateHomeOverview();
+            alert("Не удалось сохранить питомца на устройстве. Проверьте свободное место и повторите.");
+        }
+        return;
+    }
     if(isCreating)window.PetCareCare?.recordEvent("pet_added");
     updatePetOnScreen();
     closePetForm();
 
-    alert(databaseWarning
-        ? "Профиль питомца сохранён. Данные останутся в аккаунте PetCare."
-        : "Питомец сохранён! 🐾");
+    alert("Питомец сохранён на устройстве.");
 }
 
 
@@ -1690,6 +1707,7 @@ async function saveHealthRecord(current) {
         petId: getActivePetKey()
     };
 
+    const profile=appData;
     appData.healthRecords.push(record);
     if (nextDate) {
         const followUpTypes = {
@@ -1712,7 +1730,18 @@ async function saveHealthRecord(current) {
         });
     }
 
-    await saveData();
+    try {
+        if (!await saveOnDevice()) return;
+    } catch {
+        // Keep the draft and photos in the form. Retrying must not duplicate
+        // either the health entry or its automatically scheduled follow-up.
+        if (profile !== appData) return;
+        appData.healthRecords = appData.healthRecords.filter(item => item !== record);
+        appData.reminders = appData.reminders.filter(item => item.sourceRecordId !== String(record.id));
+        updateHomeOverview();
+        if (current()) PetCareExperience.entryError('recordName','Не удалось сохранить запись на устройстве. Проверьте свободное место и повторите.');
+        return;
+    }
     if (!current()) return;
     renderHealthRecords();
     renderReminders();
@@ -2022,10 +2051,21 @@ async function savePetWeight() {
         return;
     }
     const entry = { id: `weight-${Date.now()}`, date, value };
+    const pet=appData.pet, oldWeight=pet.weight;
     appData.pet.weight = value;
     appData.pet.weightHistory = [...(appData.pet.weightHistory || []), entry];
     addActivityEvent("weight", `Взвешивание · ${value} кг`, date, "Изменение веса", `weight-${entry.id}`);
-    await saveData();
+    try {
+        if (!await saveOnDevice() || pet !== appData.pet) return;
+    } catch {
+        if (pet === appData.pet) {
+            if (pet.weightHistory.at(-1)===entry) pet.weight=oldWeight;
+            pet.weightHistory=pet.weightHistory.filter(row=>row!==entry);
+            appData.activityHistory=appData.activityHistory.filter(row=>row.id!==`weight-${entry.id}`);
+            alert("Не удалось сохранить вес на устройстве. Проверьте свободное место и повторите.");
+        }
+        return;
+    }
     if (valueInput) valueInput.value = "";
     updatePetOnScreen();
 }
@@ -2284,14 +2324,25 @@ async function saveAppointment() {
         photos: existing?.photos || [],
         petId: getActivePetKey()
     };
+    const previous = existing && {...existing};
+    const profile=appData;
     if (existing) Object.assign(existing, reminder);
     else appData.reminders.push(reminder);
-    const synced = await saveData();
+    try {
+        if (!await saveOnDevice()) return;
+    } catch {
+        if (profile !== appData) return;
+        if (existing) appData.reminders = appData.reminders.map(row=>row===existing?previous:row);
+        else appData.reminders = appData.reminders.filter(row=>row!==reminder);
+        updateHomeOverview();
+        alert("Не удалось сохранить приём на устройстве. Проверьте свободное место и повторите.");
+        return;
+    }
+    if (form.dataset.userId !== activeUserId || form.dataset.petId !== getActivePetKey()) return;
     updatePetOnScreen();
     renderReminders();
     renderHomeReminders();
     closeAppointmentForm();
-    if (!synced) alert("Приём сохранён на устройстве, но пока не синхронизирован с аккаунтом. Проверьте подключение.");
 }
 
 function renderAppointments() {
@@ -2401,9 +2452,18 @@ async function saveReminder(current) {
         petId: getActivePetKey()
     };
 
+    const profile=appData;
     appData.reminders.push(reminder);
 
-    const synced = await saveData();
+    try {
+        if (!await saveOnDevice()) return;
+    } catch {
+        if (profile !== appData) return;
+        appData.reminders = appData.reminders.filter(item => item !== reminder);
+        updateHomeOverview();
+        if (current()) PetCareExperience.entryError('reminderName','Не удалось сохранить напоминание на устройстве. Проверьте свободное место и повторите.');
+        return;
+    }
     if (!current()) return;
     window.PetCareCare?.recordEvent("reminder_created");
     renderReminders();
@@ -2411,7 +2471,6 @@ async function saveReminder(current) {
     renderCalendar();
     clearReminderPhotos();
     closeReminderForm();
-    if (!synced) alert("Напоминание сохранено на устройстве, но не синхронизировано с сервером. Push-уведомление придёт после восстановления соединения и синхронизации.");
 }
 
 
@@ -2562,9 +2621,20 @@ async function toggleReminderCompletion(reminderId) {
     );
     if (!reminder) return;
     if(reminder.courseId && window.PetCareCare)return PetCareCare.markReminder(reminder);
-    changeReminderMark(appData, reminder, getActivePetKey());
+    const previous={...reminder},petId=getActivePetKey();
+    const ownEvent=event=>String(event.petId ?? petId)===petId &&
+        event.id===`reminder-${reminder.id}-${event.date}`;
+    const history=appData.activityHistory.filter(ownEvent);
+    changeReminderMark(appData, reminder, petId);
 
-    await saveData();
+    try {
+        if (!await saveOnDevice()) return;
+    } catch {
+        if (!appData.reminders.includes(reminder)) return;
+        appData.reminders=appData.reminders.map(row=>row===reminder?previous:row);
+        appData.activityHistory=appData.activityHistory.filter(event=>!ownEvent(event)).concat(history);
+        updateHomeOverview();
+    }
     renderReminders();
     renderHomeReminders();
     renderEventHistory();
