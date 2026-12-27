@@ -254,11 +254,45 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await page.evaluate(id=>PetCareFiles.pending(id),uid),0);
     assert.equal(objects.get('petcare-stories/'+uid+'/retry.jpg')?.toString(),'original-bytes');
     await saved();
+    // Exercise the non-Blob path in every browser, including Chromium. A
+    // quota refusal must still roll back the file and its outbox operation.
+    const binaryPath=uid+'/binary-fallback.png';
+    const originalBytes=[137,80,78,71,13,10,26,10,0,254,255];
+    await context.setOffline(true);
+    const cached=await page.evaluate(async ({uid,binaryPath,originalBytes})=>{
+      const put=IDBObjectStore.prototype.put, bucket='petcare-stories';
+      const original=new Blob([Uint8Array.from(originalBytes)],{type:'image/png'});
+      let quota=true,refused=false;
+      IDBObjectStore.prototype.put=function(value,...args){
+        if(this.name==='files'&&value.blob instanceof Blob)throw new DOMException('Blob unsupported','DataCloneError');
+        if(this.name==='outbox'&&quota)throw new DOMException('Out of space','QuotaExceededError');
+        return put.call(this,value,...args);
+      };
+      try{
+        try{await PetCareFiles.upload(bucket,binaryPath,original)}catch(error){refused=error.name==='QuotaExceededError'}
+        const key=uid+':'+bucket+':'+binaryPath;
+        const rolledBack=!await PetCareSync.get('files',key) && !await PetCareFiles.pending(uid);
+        quota=false;
+        await PetCareFiles.upload(bucket,binaryPath,original);
+        const file=await PetCareFiles.download(bucket,binaryPath,uid);
+        const exported=(await PetCareSync.all('files',uid)).find(row=>row.key===key).blob;
+        return {refused,rolledBack,type:file.type,bytes:[...new Uint8Array(await file.arrayBuffer())],
+          exportBytes:[...new Uint8Array(await exported.arrayBuffer())],pending:await PetCareFiles.pending(uid)};
+      }finally{IDBObjectStore.prototype.put=put}
+    },{uid,binaryPath,originalBytes});
+    assert.deepEqual(cached,{refused:true,rolledBack:true,type:'image/png',bytes:originalBytes,exportBytes:originalBytes,pending:1});
+    const uploaded=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith(binaryPath),{timeout:8000});
+    await context.setOffline(false);
+    assert.equal((await uploaded).headers()['content-type'],'image/png');
+    await page.evaluate(()=>PetCareFiles.flush());
+    assert.deepEqual(objects.get('petcare-stories/'+binaryPath),Buffer.from(originalBytes));
+    assert.equal(await page.evaluate(id=>PetCareFiles.pending(id),uid),0);
+    await saved();
     await page.route('**/rest/v1/rpc/petcare_sync_delta',route=>route.fulfill({status:404,json:{}}),{times:1});
     assert.equal(await page.evaluate(()=>{appData.legacyTest=true;return saveData()}),true);
     assert.equal(profiles.get(uid).data.legacyTest,true);
     assert.deepEqual(errors,[]);
-    console.log('PASS: interrupted UTF-8 transfer, resume, compact writes, removals, lost receipt, changing revision, server correction and legacy fallback.');
+    console.log('PASS: partial reads, compact writes, removals, lost receipt, changing revision, corrections, offline upload retry, binary fallback, quota rollback and legacy API.');
     return;
   }
   if(recovery){

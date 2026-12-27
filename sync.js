@@ -106,7 +106,17 @@
             tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('local_write_failed'));
         });
     }
-    const get=(name,key)=>store(name,'readonly',s=>s.get(key));
+    function restoreFile(row) {
+        if(row?.bytes instanceof ArrayBuffer) {
+            row.blob=new Blob([row.bytes],{type:row.mime||''});
+            delete row.bytes;
+        }
+        return row;
+    }
+    async function get(name,key,{rawFile=false}={}) {
+        const row=await store(name,'readonly',s=>s.get(key));
+        return name==='files' && !rawFile?restoreFile(row):row;
+    }
     const put=(name,key,value,guard)=>store(name,'readwrite',s=>{guard?.();return s.put(value,key);});
     const remove=(name,key)=>store(name,'readwrite',s=>s.delete(key));
     async function writeStores(names, action) {
@@ -120,13 +130,23 @@
         });
     }
     async function queueOriginal(file,job) {
-        const guard=accountGuard(job.userId);
-        await writeStores(['files','outbox'],tx=>{
+        const guard=accountGuard(file.userId);
+        const commit=row=>writeStores(job?['files','outbox']:['files'],tx=>{
             guard();
-            if(file.userId!==job.userId)throw new Error('invalid_file_owner');
-            tx.objectStore('files').put(file,file.key);
-            tx.objectStore('outbox').put(job,job.key);
+            if(job && file.userId!==job.userId)throw new Error('invalid_file_owner');
+            tx.objectStore('files').put(row,file.key);
+            if(job)tx.objectStore('outbox').put(job,job.key);
         });
+        try { await commit(file); }
+        catch(error) {
+            // Some WebKit stores cannot persist Blob objects. Retry the
+            // entire aborted transaction using lossless bytes, never on quota.
+            if(!['UnknownError','DataCloneError'].includes(error?.name) || !(file.blob instanceof Blob))throw error;
+            guard();
+            const {blob,...metadata}=file,bytes=await blob.arrayBuffer();
+            if(bytes.byteLength!==blob.size)throw new Error('incomplete_local_original');
+            await commit({...metadata,bytes,mime:blob.type});
+        }
     }
     // The comparison and write share one transaction, including across tabs.
     // undefined keeps the row; null deletes it; any other value replaces it.
@@ -140,7 +160,10 @@
             tx.onerror=tx.onabort=()=>reject(failure||tx.error||new Error('local_write_failed'));
         });
     }
-    async function all(name,uid) { return store(name,'readonly',s=>s.index('userId').getAll(IDBKeyRange.only(uid))); }
+    async function all(name,uid) {
+        const rows=await store(name,'readonly',s=>s.index('userId').getAll(IDBKeyRange.only(uid)));
+        return name==='files'?rows.map(restoreFile):rows;
+    }
     const count=(name,uid)=>store(name,'readonly',s=>s.index('userId').count(IDBKeyRange.only(uid)));
     function serial(uid, action) {
         const result=(queues.get(uid)||Promise.resolve()).catch(()=>{}).then(()=>navigator.locks?navigator.locks.request('petcare-local-'+uid,action):action())

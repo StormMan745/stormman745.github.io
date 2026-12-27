@@ -41,12 +41,12 @@ const {chromium}=require('../.tools/preview/node_modules/playwright');
   await page.goto(base);await page.waitForFunction(()=>window.PetCareCare);
   await page.evaluate(payload=>{activeUserId='security-preview';appData=createInitialAppData();appData.pet={id:'safe-pet',name:payload,animal:'🐶'};appData.pets=[appData.pet];appData.healthRecords=[{id:'safe-record',petId:'safe-pet',name:payload,note:payload,date:'2026-11-05'}];normalizeAppData();showHealth();},payload);
   assert.equal(await page.locator('[onerror]').count(),0,'Record content must stay text');assert((await page.locator('body').innerText()).includes(payload));
-  await page.evaluate(()=>showClinics());await page.locator('#clinicAddress').fill('Москва, Тверская 10');await page.locator('#clinicSearchButton').click();
+  await page.evaluate(()=>{Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(_success,error){error({code:1});}}});showClinics();});await page.locator('#clinicAddress').fill('Москва, Тверская 10');await page.locator('#clinicSearchButton').click();
   const jump=page.frameLocator('.clinic-yandex-map').locator('#jump');
-  await jump.evaluate(button=>button.addEventListener('click',()=>{document.body.dataset.attempted='yes';try{top.location.href='https://evil.invalid/steal';}catch{document.body.dataset.blocked='yes';}}));
-  await jump.click();
-  await page.frameLocator('.clinic-yandex-map').locator('body[data-attempted="yes"]').waitFor({state:'attached'});
-  assert.equal(await page.frameLocator('.clinic-yandex-map').locator('body').getAttribute('data-blocked'),'yes');
+  // Evaluate in the actual child frame; a physical click can be intercepted by
+  // browser security extensions and never reach this synthetic widget button.
+  assert.equal(await jump.evaluate(()=>{try{top.location.href='https://evil.invalid/steal';return false;}catch{return true;}}),true);
+  assert(!/allow-top-navigation/.test(await page.locator('.clinic-yandex-map').getAttribute('sandbox')));
   assert.equal(page.url(),base+'/','Embedded map cannot replace the application');
   assert.match(await page.locator('.clinic-yandex-map').getAttribute('allow'),/geolocation 'none'/);
   // All public document/app pages hide their controls inside an embedding frame.

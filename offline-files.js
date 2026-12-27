@@ -49,7 +49,7 @@
     async function cache(uid,bucket,path,blob) {
         const guard=sync.accountGuard(uid),file=original(uid,bucket,path,blob);
         guard();
-        await sync.put('files',file.key,file,guard);
+        await sync.queueOriginal(file);
         guard();
     }
     async function download(bucket,path,uid=activeUserId) {
@@ -136,8 +136,13 @@
     async function deleteDocument(row) {if(row.user_id!==activeUserId)throw new Error('Аккаунт изменился.');await enqueue({userId:activeUserId,type:'document-delete',id:row.id,petId:row.pet_id});}
     async function removePet(petId,uid) {await enqueue({userId:uid,type:'pet-documents-delete',petId});}
     async function sendFile(client,uid,bucket,path,options={}) {
-        const item=await sync.get('files',fileKey(uid,bucket,path));if(!item?.blob)throw new Error('missing_local_original');
-        const result=await client.storage.from(bucket).upload(path,item.blob,{...options,upsert:false});
+        // Avoid round-tripping the byte fallback through another Blob and
+        // multipart form. Supabase accepts a binary body with its MIME type.
+        const item=await sync.get('files',fileKey(uid,bucket,path),{rawFile:true});
+        const body=item?.bytes??item?.blob;
+        if(!body)throw new Error('missing_local_original');
+        const contentType=options.contentType||item.mime||item.blob?.type||'application/octet-stream';
+        const result=await client.storage.from(bucket).upload(path,body,{...options,contentType,upsert:false});
         if(result.error && Number(result.error.statusCode||result.error.status)!==409 && !/already exists/i.test(result.error.message||''))throw result.error;
     }
     async function process(job,client) {
