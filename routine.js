@@ -17,7 +17,7 @@
     ]);
     const $ = id => document.getElementById(id);
     const dialog = $('routineDialog');
-    let editing = null, busy = false, midnightTimer, renderedKey = '', renderedChecks = '', markedFocus = null;
+    let editing = null, busy = false, midnightTimer, nextSlotTimer, renderedKey = '', renderedChecks = '', markedFocus = null;
     let pushSave = null;
     const pushPreferences = (pet = appData.pet) => ({ enabled: pet?.dailyRoutinePush?.enabled === true,
         minutes: [5, 10, 15, 30].includes(Number(pet?.dailyRoutinePush?.minutes)) ? Number(pet.dailyRoutinePush.minutes) : 10 });
@@ -84,6 +84,22 @@
         if (id) button.dataset.taskId = id;
         return button;
     }
+    // Times within a task can be out of order. Never sort the steps themselves:
+    // the step index is part of the persisted completion ID.
+    function nextSlot(tasks, completed, now) {
+        let next;
+        const minute = now.getHours() * 60 + now.getMinutes();
+        for (const task of tasks) {
+            for (let step = 1; step <= task.checks; step++) {
+                const [h,m] = task.times[step-1].split(':').map(Number);
+                const due = h * 60 + m;
+                if (due < minute || (next && due >= next.due)) continue;
+                const id = markId(task.id, step);
+                if (!completed.has(id)) next = {id, due};
+            }
+        }
+        return next;
+    }
     function render(force = false, animateId) {
         if (!$('dailyTaskList')) return;
         if (editing && (editing.userId !== activeUserId || editing.petId !== getActivePetKey())) dialog.close();
@@ -92,7 +108,15 @@
         const date = getLocalDateInputValue(), petId = getActivePetKey(), completed = completedIds(date, petId);
         const preference = pushPreferences();
         const key = JSON.stringify([activeUserId, petId, date, tasks, preference, Boolean(pushSave)]);
-        const checks = JSON.stringify([[...completed], [...pendingTasks.keys()]]);
+        const now = new Date();
+        const next = nextSlot(tasks, completed, now);
+        clearTimeout(nextSlotTimer);
+        if (next && !document.hidden && activeUserId) {
+            const expires = new Date(now);
+            expires.setHours(0, next.due + 1, 0, 50);
+            nextSlotTimer = setTimeout(() => render(), Math.max(100, expires - now));
+        }
+        const checks = JSON.stringify([[...completed], [...pendingTasks.keys()], next?.id]);
         const rebuild = force || renderedKey !== key;
         if (!rebuild && checks === renderedChecks) return;
         renderedKey = key;
@@ -103,7 +127,7 @@
         let total = 0, checked = 0, done = 0;
         tasks.forEach((task, index) => {
             const row = list.children[index];
-            let count = 0;
+            let count = 0, upcoming = false;
             row.querySelectorAll('.task-complete').forEach(button => {
                 const step = Number(button.dataset.step), id = markId(task.id, step);
                 const marked = completed.has(id), author = completed.get(id);
@@ -111,6 +135,11 @@
                 const pending = pendingTasks.has(pendingKey(activeUserId, petId, date, id));
                 if (button.disabled !== pending) button.disabled = pending;
                 const time = task.times[step - 1];
+                const stamp = task.checks > 1 ? button.nextElementSibling : row.querySelector('time');
+                if (id === next?.id) {
+                    stamp.setAttribute('aria-current', 'time');
+                    upcoming = true;
+                } else stamp.removeAttribute('aria-current');
                 const title = `${step} из ${task.checks} · ${time}` + (author ? ' · ' + author : '');
                 if (button.getAttribute('aria-pressed') === String(marked) && button.title === title) return;
                 button.textContent = marked ? '✓' : task.checks > 1 ? String(step) : '○';
@@ -130,6 +159,7 @@
             total += task.checks;
             checked += count;
             row.classList.toggle('done', count === task.checks);
+            row.classList.toggle('upcoming', upcoming);
             const counter = row.querySelector('.routine-count');
             const text = ` · ${String(count).padStart(String(task.checks).length, '\u2007')} из ${task.checks}`;
             if (counter && counter.textContent !== text) counter.textContent = text;
@@ -154,7 +184,7 @@
         $('routinePushEnabled').disabled = Boolean(pushSave) || !activeUserId;
         $('routinePushMinutes').disabled = Boolean(pushSave) || !preference.enabled;
         $('routinePushControls').hidden = !preference.enabled;
-        $('routinePushHint').textContent = preference.enabled ? `Напомним за ${preference.minutes} мин до каждого дела, если оно ещё не отмечено. Для этого нужны push-уведомления на устройстве.` : 'Можно включить уведомления о ежедневных делах этого питомца. Остальные напоминания работают отдельно.';
+        $('routinePushHint').textContent = preference.enabled ? `Напомним за ${preference.minutes} мин до каждого дела без отметки.` : 'Только для ежедневных дел этого питомца.';
         const focused = document.activeElement?.closest('[data-routine][data-task-id]');
         const restoreFocus = focused ? { action: focused.dataset.routine, id: focused.dataset.taskId, step: focused.dataset.step } : null;
         const list = $('dailyTaskList');
@@ -425,6 +455,7 @@
     // Reset the checklist at local midnight, also after resuming a suspended PWA.
     function refreshDay() {
         clearTimeout(midnightTimer);
+        clearTimeout(nextSlotTimer);
         if (document.hidden) return;
         if (activeUserId) { render(); renderHomeReminders(); updateHomeOverview(); }
         const next = new Date(); next.setHours(24, 0, 0, 50);
@@ -432,7 +463,12 @@
     }
     window.addEventListener('petcare:data-changed', () => render());
     window.addEventListener('petcare:account-ready', refreshDay);
-    window.addEventListener('petcare:account-reset', () => { dialog.close(); renderedKey = renderedChecks = ''; markedFocus = null; pushSave = null; pendingTasks.clear(); $('routineStatus').textContent = ''; });
+    window.addEventListener('petcare:account-reset', () => {
+        clearTimeout(nextSlotTimer);
+        clearTimeout(midnightTimer);
+        dialog.close(); renderedKey = renderedChecks = ''; markedFocus = null;
+        pushSave = null; pendingTasks.clear(); $('routineStatus').textContent = '';
+    });
     document.addEventListener('visibilitychange', refreshDay);
     window.PetCareRoutine = { render, items, open, toggle, isCompleted, setMark, markId, completedIds };
     render(); refreshDay();

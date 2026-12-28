@@ -781,6 +781,26 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
 }
 .app .extras-search-shortcuts .extras-entry-icon svg { width: 19px; height: 19px; }
 .app .extras-search-shortcuts .extras-entry-arrow { display: none; }
+#homePage .home-create {
+    display:inline-flex; align-items:center; justify-content:center; flex:none;
+    background:var(--accent); color:white; border:0; border-radius:12px;
+    width:auto; min-width:44px; height:44px; padding:0 15px; margin:0;
+    box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0757451f;
+    font:620 14px var(--display); gap:6px;
+}
+#homePage .home-create .pc-icon { width:21px; height:21px; stroke-width:2.2; }
+#homePage .home-create:hover { background:#084f40; }
+@media (max-width:599px) {
+    #homePage .home-create { padding:0; }
+    #homePage .home-create span { display:none; }
+}
+@media (max-width:365px) {
+    #homePage .extras-search-shortcuts .extras-entry-icon { display:none; }
+}
+@media (max-width:1160px) {
+    #homePage .top-header .extras-search-shortcuts { order:2; width:100%; }
+    #homePage .top-header .extras-search-entry { flex:1; }
+}
 #careOnboarding { grid-column: 1 / -1; }
 #homePage .studio-welcome {
     display: grid;
@@ -1288,7 +1308,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 #homePage .overview-item strong { font-size: 26px; font-weight: 680; color: var(--count); font-variant-numeric: tabular-nums; }
 #homePage .overview-arrow { color: var(--secondary); font-size: 0; }
 #homePage .overview-arrow::after { content: ""; display: block; width: 7px; height: 7px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); }
-.app .page .clinic-entry-icon, .app .page .health-action-icon, .app .page .care-hub-icon {
+.app .page .clinic-entry-icon, .app .page .health-action-icon {
     display: inline-grid;
     place-items: center;
     width: 44px;
@@ -1313,7 +1333,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     color: var(--accent-text);
     background: var(--accent-soft);
 }
-#homePage > .today, .app .home-reminders, .app .page :is(.care-card,.care-hub,.health-passport,.weight-section,
+#homePage > .today, .app .home-reminders, .app .page :is(.care-card,.health-passport,.weight-section,
     .pet-switcher:not(.assistant-pet-context),.document-card,.story-card,.memory-library,.calendar-card,.history-access-card,
     .appointment-section,.push-settings-card,.history-section,.clinic-search,.shop-card,.guide-card,.data-item,.care-onboarding,
     .profile-item,.reminder,.health-record,.extras-record,.extras-card,.clinic-entry) {
@@ -1327,6 +1347,31 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 #homePage > section.today { grid-column: 1; }
 #homePage > .today, #homePage .home-reminders { padding: clamp(18px,2vw,28px); margin: 0; }
 #homePage .daily-side { display: grid; gap: 16px; min-width: 0; }
+#homePage .home-services {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+    container-type:inline-size;
+}
+#homePage .home-services .clinic-entry {
+    position:relative; display:flex; flex-direction:column; justify-content:flex-start;
+    align-items:flex-start; min-width:0; gap:4px; padding:16px; border-radius:19px;
+}
+#homePage .home-services .clinic-entry::after {
+    content:""; position:absolute; right:18px; top:24px;
+    width:8px; height:8px; border:solid #537365; border-width:1.6px 1.6px 0 0;
+    transform:rotate(45deg);
+}
+#homePage .home-services .clinic-entry-icon { margin-bottom:7px; color:var(--accent); background:var(--accent-soft); }
+#homePage .home-services [data-icon=book] { background:#fff0d6; color:#925b2b; }
+#homePage .home-services [data-icon=photos] { background:var(--blue-soft); color:var(--blue-ink); }
+#homePage .home-services [data-icon=assistant] { background:#f0ebff; color:#68529a; }
+#homePage .home-services strong { font-size:15px; line-height:1.3; overflow-wrap:anywhere; }
+#homePage .home-services small { font-size:13px; margin:0; }
+@container (max-width:380px) {
+    #homePage .home-services .clinic-entry { padding:13px; }
+    #homePage .home-services .clinic-entry-icon { width:36px; height:36px; }
+    #homePage .home-services strong { font-size:clamp(12.5px,4.2cqi,15px); }
+    #homePage .home-services small { font-size:12px; }
+}
 .app .page .clinic-entry {
     display: flex;
     align-items: center;
@@ -1390,6 +1435,24 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 .task-icon[data-kind=pet]   { --cell: 100%;    --tint: #ffd9df; }
 #homePage .task-info strong { color: var(--ink); font-size: 16px; font-weight: 600; }
 #homePage .task-info p { font-size: 13px; }
+#homePage .task.upcoming { position:relative; }
+#homePage .task.upcoming::before {
+    content:""; position:absolute; left:-10px; width:3px; height:34px;
+    top:50%; transform:translateY(-50%); background:#27a37c; border-radius:3px;
+}
+#homePage .task time[aria-current=time] {
+    background:var(--accent-soft); color:#07503e;
+    box-shadow:0 0 0 3px var(--accent-soft); border-radius:4px;
+    font-weight:650; font-variant-numeric:tabular-nums;
+}
+#homePage .task.upcoming .routine-frequency { display:none; }
+#homePage .task.upcoming:not(.task-multiple) .task-info p::after {
+    content:"Далее"; color:var(--accent); font-weight:560; margin-left:6px;
+    min-width:0; overflow:hidden; text-overflow:ellipsis;
+}
+@container (max-width:295px) {
+    #homePage .task.upcoming:not(.task-multiple) .task-info p::after { display:none; }
+}
 #homePage .task .routine-edit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--secondary); background: none; font-size: 13px; padding: 9px; }
 #homePage .task .routine-edit:hover { color: var(--accent); background: var(--accent-soft); }
 #homePage .routine-edit .pc-icon { width: 16px; height: 16px; }
@@ -1484,8 +1547,8 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 .app .page .entry-actions button.reminder-complete:hover { background: var(--accent-soft); color: var(--accent-text); }
 .app .page .entry-actions .entry-delete-button { min-height: 44px; }
 
-@media (max-width: 1330px) {
-    #homePage .header-actions button, .app .page .page-header .history-open-button {
+@media (max-width: 1535px) {
+    #homePage .header-actions .history-open-button, .app .page .page-header .history-open-button {
         font-size: 0 !important;
         width: 44px;
         min-width: 44px;
@@ -1493,9 +1556,17 @@ body:has(#coverDialog[open]) { overflow: hidden; }
         gap: 0;
         padding: 0;
     }
-    #homePage .header-actions button .pc-icon, .app .page-header .history-open-button .pc-icon { width: 21px; height: 21px; }
+    #homePage .header-actions .history-open-button .pc-icon, .app .page-header .history-open-button .pc-icon { width: 21px; height: 21px; }
     #homePage .top-header { gap: 10px; }
     #homePage .top-header .extras-search-entry { padding: 9px 10px; }
+}
+@media (max-width: 1360px) {
+    #homePage .header-actions .install-app-button {
+        font-size:0 !important; width:44px; min-width:44px; height:44px; gap:0; padding:0;
+    }
+    #homePage .header-actions .install-app-button .pc-icon { width:21px; height:21px; }
+}
+@media (max-width: 1330px) {
     #homePage .studio-welcome { grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); }
     #homePage .hero-pet-scene { height: 215px; }
     #homePage .studio-welcome { min-height: 232px; }
@@ -1552,8 +1623,6 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     #homePage[style*="display: block"] { grid-template-columns: minmax(0,1fr); gap: 14px; }
     #homePage .top-header { margin: 0 0 2px; }
     #homePage .top-header h1 { font-size: clamp(21px,6.8vw,28px); }
-    #homePage .extras-search-shortcuts { order: 2; width: 100%; }
-    #homePage .extras-search-entry { flex: 1; }
     #homePage .studio-welcome { min-height: 185px; padding: 0 4px 0 21px; border-radius: 22px; }
     #homePage #homePetName.long-name { font-family: var(--display); font-size: clamp(18px,5.25vw,28px); letter-spacing: -.026em; }
     #homePage .hero-pet-scene :is(.pet-scene-canvas,.pet-scene-fallback), #homePage .hero-pet-scene.has-model::before {
@@ -1810,26 +1879,42 @@ body .app { overflow-x: clip; }
     pointer-events: none;
 }
 #profilePage #userEmail { align-self: start; }
+#profilePage .profile-group { margin: 24px 0 0; }
+#profilePage .profile-group h3 {
+    margin:0 0 10px 3px; font-size:18px; color:var(--ink); font-weight:650; letter-spacing:-.02em;
+}
+#profilePage .profile-links {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px;
+    background:var(--paper); border:1px solid var(--line); border-radius:20px; padding:4px 14px;
+    box-shadow:var(--lift);
+}
 #profilePage .profile-item {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    padding: 13px 18px;
-    font-size: 16px;
-    font-weight: 600;
-    text-align: left;
+    display:flex; align-items:center; justify-content:flex-start;
+    gap:12px; min-height:64px; padding:10px 2px; margin:0;
+    background:none; box-shadow:none; border:none; border-radius:0;
+    font-size:15px; line-height:1.35; font-weight:590; text-align:left;
 }
+#profilePage .profile-item:nth-child(n+3) { border-top:1px solid var(--line); }
 #profilePage .profile-item [data-icon] {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    color: var(--accent-text);
-    background: var(--accent-soft);
+    display:grid; place-items:center; width:38px; height:38px; flex:none;
+    border-radius:13px; color:var(--accent-text); background:var(--accent-soft);
 }
-#profilePage .profile-item [data-icon=health] { background: #f7e9e3; color: #ab5945; }
-#profilePage .profile-item [data-icon=reminders] { background: #f8efd9; color: #93591f; }
-#profilePage .profile-item::after { content: "›"; font-size: 23px; margin-left: auto; color: #6a7970; }
-#profilePage .care-hub-link, .app .page .extras-entry:not(.extras-search-entry) {
+#profilePage .profile-item .pc-icon { width:21px; height:21px; }
+#profilePage .profile-item :is([data-icon=health],[data-icon=pill]) { background:#fbe9e3; color:#ab5945; }
+#profilePage .profile-item :is([data-icon=reminders],[data-icon=book]) { background:#fff0d6; color:#93591f; }
+#profilePage .profile-item :is([data-icon=pin],[data-icon=stethoscope]) { background:var(--blue-soft); color:var(--blue-ink); }
+#profilePage .profile-item::after {
+    content:""; width:7px; height:7px; border:solid #698176; border-width:1.6px 1.6px 0 0;
+    transform:rotate(45deg); margin:0 5px 0 auto; flex:none;
+}
+#profilePage .profile-links .profile-item:hover { transform:none; box-shadow:none; color:var(--accent); }
+#profilePage .logout-button { margin-top:22px; }
+@media (max-width:599px) {
+    #profilePage .profile-links { grid-template-columns:minmax(0,1fr); }
+    #profilePage .profile-item:nth-child(2) { border-top:1px solid var(--line); }
+    #profilePage .profile-item { min-height:58px; }
+}
+.app .page .extras-entry:not(.extras-search-entry) {
     background: var(--canvas);
     box-shadow: none;
     color: var(--ink);
@@ -1837,7 +1922,7 @@ body .app { overflow-x: clip; }
     border-radius: 17px;
     padding: 14px;
 }
-.app .page :is(.care-hub-icon,.extras-entry:not(.extras-search-entry) .extras-entry-icon,.shop-icon,.guide-icon,.record-icon,.reminder-icon,.document-file-icon,.history-event-icon) {
+.app .page :is(.extras-entry:not(.extras-search-entry) .extras-entry-icon,.shop-icon,.guide-icon,.record-icon,.reminder-icon,.document-file-icon,.history-event-icon) {
     color: var(--accent-text);
     background: var(--accent-soft);
     transform: none;
@@ -1845,14 +1930,13 @@ body .app { overflow-x: clip; }
     border: none;
     border-radius: 14px;
 }
-#profilePage .care-hub-icon { background: white; }
-.app .page :is(.care-hub-text,.extras-entry-copy,.shop-description) strong { color: var(--ink); font-weight: 625; }
-.app .page :is(.care-hub-text,.extras-entry-copy,.shop-description,.history-access-card,.push-settings-card,.history-event-content,.passport-grid) :is(small,p) {
+.app .page :is(.extras-entry-copy,.shop-description) strong { color: var(--ink); font-weight: 625; }
+.app .page :is(.extras-entry-copy,.shop-description,.history-access-card,.push-settings-card,.history-event-content,.passport-grid) :is(small,p) {
     color: var(--secondary);
     font-size: 14px;
     line-height: 1.5;
 }
-.app .page :is(.care-hub-arrow,.extras-entry-arrow,.care-eyebrow,.care-pet-tag) { color: var(--accent-text); background: transparent; box-shadow: none; }
+.app .page :is(.extras-entry-arrow,.care-eyebrow,.care-pet-tag) { color: var(--accent-text); background: transparent; box-shadow: none; }
 #homePage .routine-push-switch { justify-content: space-between; flex-direction: row-reverse; }
 .routine-push-switch input[type=checkbox] {
     -webkit-appearance: none;
@@ -2298,7 +2382,7 @@ html:has(#attachmentViewer[open]) { overflow: hidden; }
 .app .page :is(.document-editor,.document-filters,.document-group) { padding: 16px; }
 .app .page :is(.document-editor summary,.extras-history summary,.photo-upload-button) { border-radius: 13px; }
 .app .page :is(.extras-result,.shop-search-result,.extras-card,.document-card,.history-event,.clinic-search-panel,.guide-card,
-    .document-editor,.health-record,.appointment-card,.reminder,.care-hub-heading,.care-section-intro,.care-onboarding,.care-summary-item) :is(small,p,li),
+    .document-editor,.health-record,.appointment-card,.reminder,.care-section-intro,.care-onboarding,.care-summary-item) :is(small,p,li),
 .app .page :is(.guide-intro,.clinic-intro,.clinic-map-note,.clinic-privacy,.clinic-footnote,.documents-intro,.document-meta,.history-toolbar,.extras-feature-status,.routine-check-time) {
     color: var(--secondary);
     line-height: 1.55;
@@ -2310,7 +2394,7 @@ html:has(#attachmentViewer[open]) { overflow: hidden; }
     box-shadow: none;
 }
 .app .page :is(.extras-tabs .extras-button,.extras-history summary::after,.care-card a,.extras-result span,.extras-total) { color: var(--accent-text); }
-.app .page :is(.extras-result span,.care-hub-heading h3,.document-editor label,.document-filters label,.history-filters label,.shop-directory legend) { color: var(--ink); }
+.app .page :is(.extras-result span,.document-editor label,.document-filters label,.history-filters label,.shop-directory legend) { color: var(--ink); }
 .app .page :is(.extras-tabs .extras-button:not([aria-pressed=true]),.extras-result):hover { background: var(--accent-soft); }
 .app .page :is(.extras-tabs .extras-button[aria-pressed=true],.extras-options input:checked + span,
     .care-dose button[aria-pressed=true],.story-generate-button,.story-save-button,.care-section-intro > .care-button,
@@ -2686,8 +2770,27 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 #careQuickAdd [data-target="new-health"] { color: #873e2f; background: #ffe4d8; }
 #careQuickAdd [data-target="new-reminder"] { color: #754814; background: #ffedc0; }
 #careQuickAdd .pc-icon { width: 26px; height: 26px; }
-#careDialog:has(#careMoreMenu,#tabOptions) > form { float: right; }
-#careDialog:has(#careMoreMenu,#tabOptions) h2 { margin: 0 0 14px; line-height: 44px; }
+#careDialog:has(#careQuickAdd,#tabOptions) > form { float: right; }
+#careDialog:has(#careQuickAdd,#tabOptions) h2 { margin: 0 0 14px; line-height: 44px; }
+#careDialog:has(.quick-create-grid) { max-width:min(460px,calc(100vw - 20px)); }
+#careDialog:has(.quick-create-grid) h2 { margin-bottom:0; }
+#careDialog .quick-pet {
+    display:flex; align-items:center; gap:6px; color:var(--secondary);
+    margin:0 0 18px; font-size:15px; overflow-wrap:anywhere;
+}
+#careDialog .quick-pet .pc-icon { width:17px; height:17px; flex:none; }
+#careQuickAdd.quick-create-grid { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#careQuickAdd.quick-create-grid button {
+    text-align:left; justify-content:flex-start; align-items:flex-start; gap:12px;
+    padding:16px 14px; font-size:15px; line-height:1.25; min-width:0; overflow-wrap:anywhere;
+}
+#careQuickAdd [data-target="new-visit"] { background:#e2eef8; color:#265270; }
+#careQuickAdd [data-target="new-document"] { background:#eeeafd; color:#544480; }
+#careQuickAdd [data-target="new-expense"] { background:#ecf0d7; color:#415b32; }
+#careQuickAdd.quick-create-grid button:hover { box-shadow: inset 0 0 0 2px currentColor; }
+@media (max-width:374px) {
+    #careQuickAdd.quick-create-grid button { padding:13px 10px; font-size:13px; }
+}
 .more-heading { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin: 12px 0 6px; }
 .more-heading h3 { margin: 0; font-size: 18px; }
 #careDialog .more-heading button {
@@ -3059,7 +3162,7 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     #homePage .overview-item:hover:not(:active),
-    .app .page :is(.clinic-entry,.extras-entry,.care-hub-link,.profile-item,.shop-card,.shop-search-result,.vet-services a):hover {
+    .app .page :is(.clinic-entry,.extras-entry,.profile-item,.shop-card,.shop-search-result,.vet-services a):hover {
         transform: translateY(-2px);
         border-color: #abc3b5;
         box-shadow: 0 8px 26px #213f320f;
@@ -3067,9 +3170,9 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     .app .page :is(.studio-button,#loginButton,#registerButton,.scene-rotate) .pc-icon { transition: transform .3s var(--ease-slide); }
     .app .page :is(.studio-button,#loginButton,#registerButton):hover .pc-icon { transform: translateX(3px); }
     .app .page .scene-rotate:hover .pc-icon { transform: rotate(45deg); }
-    .app .page :is(.clinic-entry-icon,.health-action-icon,.care-hub-icon,.overview-arrow),
+    .app .page :is(.clinic-entry-icon,.health-action-icon,.overview-arrow),
     .app .bottom-menu a .pc-icon { transition: transform .27s var(--ease-slide); }
-    .app .page button:hover > :is(.clinic-entry-icon,.health-action-icon,.care-hub-icon) { transform: rotate(-6deg) scale(1.05); }
+    .app .page button:hover > :is(.clinic-entry-icon,.health-action-icon) { transform: rotate(-6deg) scale(1.05); }
     .app .bottom-menu a:hover .pc-icon, .overview-item:hover .overview-arrow { transform: translateX(3px); }
     .overview-item:nth-child(1):hover .stat-illustration { animation: pc-beat .58s ease-in-out; }
     .overview-item:nth-child(2):hover .stat-illustration { transform-origin: 50% 20%; animation: pc-chime .52s ease-out; }
@@ -3175,18 +3278,43 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     border: 0;
     border-radius: 14px;
 }
-#profilePage .family-link {
-    display: flex;
-    width: 100%;
-    margin: 14px 0;
-    background: #fff9ee;
-    border-color: #ede3d2;
+/* Account shortcuts and contact options share a row, even on a phone. */
+#profilePage .profile-highlights {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
 }
-#profilePage .family-link .pc-icon { width: 28px; height: 28px; flex-shrink: 0; color: #96623e; margin: 0 6px; }
-#profilePage .support-link {
-    display:flex; width:100%; margin:14px 0; background:var(--accent-soft); border-color:#cfe4d8;
+#profilePage .profile-highlights button {
+    display: grid; grid-template-columns: auto minmax(0,1fr); align-content:center; align-items:center;
+    padding: 18px; border: 1px solid var(--line); border-radius: 20px; text-align: left;
+    gap: 4px 14px; color: var(--ink); box-shadow: var(--lift); margin:0;
 }
-#profilePage .support-link .pc-icon { flex:none; width:26px; height:26px; margin:0 7px; color:var(--accent-text); }
+#profilePage .profile-highlights [data-icon] {
+    grid-row: span 2; display:grid; place-items:center; width:42px; height:42px;
+    background:#ffffffbc; border-radius:14px; color:var(--accent-text);
+}
+#profilePage .profile-highlights .pc-icon { width:23px; height:23px; }
+#profilePage .profile-highlights strong { font-size:16px; line-height:1.2; font-weight:650; }
+#profilePage .family-link { background:#fff1d9; }
+#profilePage .family-link [data-icon] { color:#945521; }
+#profilePage .support-link { background:var(--accent-soft); }
+#profilePage :is(.profile-links,.profile-highlights) small {
+    display:block; font-size:13px; font-weight:460; line-height:1.4; color:#4b6158;
+}
+#profilePage .profile-highlights button:hover { border-color:#81a498; }
+@media (max-width:599px) {
+    #profilePage .profile-highlights { gap:10px; }
+    #profilePage .profile-highlights button {
+        display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start;
+        padding:14px; border-radius:17px;
+    }
+    #profilePage .profile-highlights [data-icon] { width:36px; height:36px; border-radius:12px; margin-bottom:5px; }
+    #profilePage .profile-highlights strong { font-size:clamp(13px,3.8vw,16px); }
+    #profilePage .profile-highlights small { font-size:12px; }
+}
+@media (min-width:600px) {
+    #profilePage .owner-card { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; }
+    #profilePage #ownerEdit { grid-area:1/3/3/4; margin:0; align-self:center; }
+    #profilePage .owner-card #ownerName { align-self:end; }
+}
 #supportPage [hidden], #supportPageStatus:empty, #supportHint:empty { display:none; }
 #supportPageContent { max-width:760px; margin:auto; grid-template-columns:minmax(0,1fr); gap:18px; }
 #supportPageStatus:not(:empty) { max-width:760px; margin:0 auto 14px; padding:12px 16px; border-radius:14px; background:var(--accent-soft); color:var(--accent-text); }

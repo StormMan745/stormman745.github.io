@@ -35,8 +35,17 @@
         const functions = entry('Найти функцию', '', 'features', openFeatureSearch);
         functions.setAttribute('aria-haspopup', 'dialog');
         shortcuts.append(search, functions);
-        if (id === 'homePage') $(id).querySelector('.header-actions').before(shortcuts);
-        else $(id).querySelector('.page-header').after(shortcuts);
+        if (id === 'homePage') {
+            const add = E('button', null, 'home-create');
+            add.type = 'button';
+            add.dataset.care = 'quick-create';
+            add.setAttribute('aria-haspopup', 'dialog');
+            add.setAttribute('aria-label', 'Добавить');
+            add.title = 'Добавить';
+            add.append(PetCareExperience.icon('plus'), E('span', 'Добавить'));
+            shortcuts.append(add);
+            $(id).querySelector('.header-actions').before(shortcuts);
+        } else $(id).querySelector('.page-header').after(shortcuts);
     }
     function ready(){if(!activeUserId)return false;if(appData.pet?.isPlaceholder){openPetForm(true);return false;}return true;}
     const status=(text,error=false)=>{const p=$('extrasStatus');p.textContent=text;p.dataset.error=String(error);};
@@ -192,5 +201,7 @@
     async function downloadTag(url,card){const uid=activeUserId,petId=getActivePetKey();try{await loadQR();const qr=qrcode(0,'M');qr.addData(url);qr.make();const canvas=document.createElement('canvas');canvas.width=900;canvas.height=1250;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,900,1250);ctx.fillStyle='#194e3e';ctx.textAlign='center';ctx.font='bold 52px Arial';ctx.fillText(card.name,450,78,800);let y=115;if(card.photo){const img=new Image();img.src=card.photo;await img.decode();ctx.drawImage(img,340,y,220,220);y+=240;}else y+=70;const n=qr.getModuleCount(),scale=Math.floor(700/(n+8)),size=scale*(n+8),left=Math.floor((900-size)/2);ctx.fillStyle='#111';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect(left+(c+4)*scale,y+(r+4)*scale,scale,scale);ctx.fillStyle='#194e3e';ctx.font='28px Arial';ctx.fillText('Нашли меня? Отсканируйте QR',450,y+size+45,820);ctx.font='23px Arial';ctx.fillText('PetCare · связь с владельцем',450,y+size+85,820);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(uid!==activeUserId||petId!==getActivePetKey())return;const href=URL.createObjectURL(blob),a=E('a');a.href=href;a.download='PetCare-QR.png';a.click();setTimeout(()=>URL.revokeObjectURL(href),30000);}catch(e){status(e.message||'Не удалось скачать QR. Попробуйте ещё раз.',true);}}
     window.addEventListener('petcare:data-changed',()=>{if(modal.open&&dialogContext&&(dialogContext.uid!==activeUserId||dialogContext.petId!==getActivePetKey()))modal.close();render();});
     window.addEventListener('petcare:account-reset',()=>{generation++;view='';documents=[];tagState=null;modal.close();page.style.display='none';$('extrasContent').replaceChildren();});
-    window.PetCareExtras={open,render,foodEstimate,reminderDraft,handleChatRequest,renderDraft,searchIndex};
+    window.PetCareExtras={open,render,foodEstimate,reminderDraft,handleChatRequest,renderDraft,searchIndex,
+        newExpense(){ if(ready()) editExpense(); }
+    };
 })();

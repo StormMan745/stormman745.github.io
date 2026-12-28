@@ -839,7 +839,7 @@
         '.appointment-section', '.reminder', '.calendar-card', '.push-settings-card', '.history-event',
         '.document-card', '.guide-card', '.vet-services a', '.shop-card', '.shop-search-result', '.memory-library-photo',
         '#storiesPage > .primary-button', '.stories-storage-note', '.story-card', '.profile-item',
-        '.care-hub-heading', '.care-hub-link', '.care-card', '.extras-card', '.extras-record'
+        '.profile-highlights', '.care-card', '.extras-card', '.extras-record'
     ].join(',');
     function watchReveals(page) {
         if (!page || reducedMotion.matches || !window.IntersectionObserver || !page.animate ||

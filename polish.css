@@ -55,7 +55,7 @@ dialog { margin: auto; }
 .welcome-tag { color: #526d43; }
 .scene-caption { border-color: #fff; box-shadow: 0 4px 0 #dce6ce,0 12px 20px #3955300c; }
 .scene-rotate { width: 44px; height: 44px; box-shadow: 0 3px 0 #cbdabd; }
-.overview-item,.pet-card,section.today,.home-reminders,.care-card,.care-hub,.health-passport,.document-card {
+.overview-item,.pet-card,section.today,.home-reminders,.care-card,.health-passport,.document-card {
     border-color: var(--pc-line); background: var(--pc-paper); box-shadow: var(--pc-surface-shadow);
 }
 .overview-item { position: relative; overflow: hidden; }

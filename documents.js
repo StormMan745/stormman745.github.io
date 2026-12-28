@@ -205,7 +205,7 @@
         });
     }
 
-    async function open(recordId = '') {
+    async function open(recordId = '', {create = false} = {}) {
         if (!activeUserId || !appData.pet || appData.pet.isPlaceholder) { alert('Войдите в аккаунт и выберите питомца.'); return; }
         const previous = [...document.querySelectorAll('.page')].find(page => page.offsetParent);
         if (previous && previous.id !== 'documentsPage') returnPage = previous.id;
@@ -216,7 +216,8 @@
         renderPetSwitcher();
         if (!busy) resetEditor(recordId);
         el('documentRecordFilter').value = findRecord(recordId) ? String(recordId) : '';
-        if (recordId) el('documentEditor').open = true;
+        if (recordId || create) el('documentEditor').open = true;
+        if (create) el('documentEditorTitle').focus();
         await load();
     }
 
@@ -227,7 +228,8 @@
             markActiveNavigation('nav-health');
             renderPetSwitcher();
             renderEventHistory();
-        } else if (returnPage === 'petPage') showPet();
+        } else if (returnPage === 'homePage') showHome();
+        else if (returnPage === 'petPage') showPet();
         else showHealth();
     }
 

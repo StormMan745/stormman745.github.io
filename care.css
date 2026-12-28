@@ -4,9 +4,7 @@
 .sync-status-bar button { border:1px solid currentColor;border-radius:10px;background:white;padding:8px 12px;font:inherit;color:inherit;min-height:40px;cursor:pointer; }
 .sync-status-bar button[hidden] { display:none; }
 #fileQueueStatus { flex:1 1 100%; }
-.care-hub,.care-card,.care-onboarding { padding:20px;border:1px solid #d9e5d2;border-radius:21px;background:#fffef9;margin:18px 0;box-shadow:0 4px 0 #e5ecdf; }
-.care-hub { display:grid;gap:12px; }
-.care-hub h3,.care-card h3,.care-onboarding h3 { margin:0 0 12px; }
+.care-card,.care-onboarding { padding:20px;border:1px solid #d9e5d2;border-radius:21px;background:#fffef9;margin:18px 0;box-shadow:0 4px 0 #e5ecdf; }
 .care-button,.care-actions button,.care-dialog button:not(.care-close) { display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;margin:0;border:1px solid #cdddc4;border-radius:12px;background:#f0f6e9;color:#2b553b;font:inherit;font-size:14px;line-height:1.4;text-align:center;cursor:pointer;overflow-wrap:anywhere; }
 .care-button:disabled { cursor:default;opacity:.55; }
 .health-passport>.care-button { width:100%;margin-top:20px; }
@@ -49,7 +47,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline:3px solid #
 .care-page :focus-visible,.care-dialog :focus-visible,.sync-status-bar :focus-visible { outline:3px solid #547a57;outline-offset:4px; }
 .care-page :is(input,button,textarea,select),.care-dialog :is(input,button,textarea,select) { scroll-margin-top:30px; }
 .profile-item:is(button) { width:100%;text-align:left;font:inherit;color:inherit; }
-@media(max-width:600px) { .care-grid { grid-template-columns:minmax(0,1fr); }.care-card,.care-onboarding,.care-hub { padding:16px; }.care-actions>* { flex:1 1 130px; }.care-dialog { padding:18px; } }
+@media(max-width:600px) { .care-grid { grid-template-columns:minmax(0,1fr); }.care-card,.care-onboarding { padding:16px; }.care-actions>* { flex:1 1 130px; }.care-dialog { padding:18px; } }
 @media(prefers-reduced-motion:reduce) { .care-page *,.care-dialog * { scroll-behavior:auto!important;transition:none!important;animation:none!important; } }
 
 /* Daily care uses the same warm palette as the rest of PetCare. */
@@ -84,26 +82,13 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline:3px solid #
 .care-dose button[data-status="skipped"][aria-pressed="true"] { background:#875b35;border-color:#875b35; }
 .care-dose button[data-status="clear"] { grid-column:1/-1;background:transparent;border-color:transparent;color:#617357;min-height:36px;font-size:12px; }
 .care-dose button[hidden] { display:none; }
-.care-hub { grid-template-columns:repeat(2,minmax(0,1fr));padding:24px;background:linear-gradient(140deg,#f6f8f0,#fffef9);box-shadow:0 4px 0 #e5ecdf,0 16px 35px #344b2610; }
-.care-hub-heading { grid-column:1/-1; }
-.care-hub-heading h3 { margin:7px 0; }
-.care-hub-heading p { color:#52664d;font-size:14px;line-height:1.5;margin:0 0 10px; }
-.care-hub-link { justify-content:flex-start;gap:13px;padding:18px;text-align:left;background:#fffefb;border-color:#dce6d4;border-radius:17px; }
-.care-hub-icon { width:39px;height:42px;flex:0 0 39px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#f5f8eb,#e0eacb);box-shadow:0 3px 0 #cbd8ba,inset 0 1px white;font-size:23px;font-weight:700; }
-.care-hub-text { display:grid;gap:5px; }
-.care-hub-text strong { font-size:15px;font-weight:650; }
-.care-hub-text small { color:#596d51;line-height:1.45;font-size:12px!important; }
-.care-hub-arrow { margin-left:auto;color:#658454; }
 .care-more-menu { display:grid;gap:12px; }
 .care-more-menu button { display:grid!important;text-align:left!important;justify-content:start!important;gap:5px;padding:18px!important; }
 .care-more-menu small { font-weight:400;color:#566c50; }
 .bottom-menu .care-nav-label { font:inherit; }
 .bottom-menu .care-nav-more { display:none; }
-@media(hover:hover) and (pointer:fine) { .care-hub-link:hover { border-color:#8ca878;background:#f6f9ef;transform:translateY(-2px);box-shadow:0 5px 14px #405b2420; }.care-hub-link { transition:transform .15s,box-shadow .15s; } }
 @media(max-width:599px) {
- .care-hub { grid-template-columns:minmax(0,1fr);padding:17px; }
  .care-section-intro { padding:18px; }
- .care-hub-link { padding:15px; }
 }
 @media(max-width:759px) {
  .bottom-menu { gap:3px;justify-content:space-between;padding:8px!important; }

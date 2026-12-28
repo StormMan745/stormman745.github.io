@@ -221,6 +221,83 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--quick-create')){
+    page.setDefaultTimeout(7500);
+    const add=page.locator('#homePage .home-create');
+    const menu=page.getByRole('dialog',{name:'Что добавить?'});
+    const launch=async kind=>{
+      await add.click();
+      await menu.locator('[data-target="new-'+kind+'"]').click();
+      await menu.waitFor({state:'hidden'});
+    };
+    for (const width of [320,375,390,768,1024,1161,1280,1331,1366,1440,1536,1600]){
+      await page.setViewportSize({width,height:width<=375?568:850});
+      await page.evaluate(()=>showProfile());
+      assert.equal(await page.locator('#profilePage .profile-item:visible').count(),8);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.evaluate(()=>showHome());
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      if(width>1160)assert(await page.evaluate(async()=>{
+        await document.fonts.ready;
+        const header=document.querySelector('#homePage .top-header');
+        const rects=[...header.children].map(element=>element.getBoundingClientRect());
+        return Math.max(...rects.map(r=>r.top)) < Math.min(...rects.map(r=>r.bottom));
+      }),'Desktop actions should stay on one row at '+width);
+      await add.focus();
+      await page.keyboard.press('Enter');
+      await menu.waitFor();
+      assert.equal(await menu.locator('#careQuickAdd button').count(),6);
+      assert.equal(await menu.locator('.quick-pet').textContent(),'Барни');
+      assert(await menu.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state:'hidden'});
+      assert(await add.evaluate(el=>el===document.activeElement));
+    }
+    await page.setViewportSize({width:390,height:844});
+    for(const [kind,id] of [['task','routineDialog'],['health','healthForm'],['reminder','reminderForm'],['visit','appointmentForm'],['document','documentEditor']]){
+      await launch(kind);
+      await page.locator('#'+id).waitFor();
+      if(kind==='task')await page.keyboard.press('Escape');
+      if(kind==='document'){
+        assert(await page.locator('#documentEditor').evaluate(el=>el.open));
+        await page.locator('#documentsPage .page-header button').first().click();
+        await add.waitFor();
+      }
+      await page.evaluate(()=>showHome());
+    }
+    await launch('expense');
+    await page.fill('#expenseTitle','Миска');
+    await page.fill('#expenseAmount','120,50');
+    await page.click('#extrasDialog button[type="submit"]');
+    await page.locator('#extrasDialog').waitFor({state:'hidden'});
+    await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    const expenses=profiles.get(uid).data.expenses;
+    assert.equal(expenses.length,1);
+    assert.equal(expenses[0].amountKopecks,12050);
+    assert.equal(expenses[0].petId,'pet-one');
+    await page.clock.setFixedTime(new Date('2026-12-28T11:00:00+03:00'));
+    await page.evaluate(()=>{
+      appData.pet.dailyRoutine=[
+        {id:'walk',name:'Прогулка',time:'08:00',checks:3,times:['08:00','19:00','12:00'],icon:'🚶'},
+        {id:'meal',name:'Обед',time:'13:00',checks:1,icon:'🍖'}
+      ];
+      PetCareRoutine.render(true);
+    });
+    const upcoming=page.locator('#dailyTaskList time[aria-current="time"]');
+    assert.equal(await upcoming.textContent(),'12:00');
+    await page.click('[data-task-id="walk"][data-step="3"]');
+    await page.waitForFunction(()=>document.querySelector('.task.upcoming')?.dataset.task==='meal');
+    assert.equal(await upcoming.textContent(),'13:00');
+    await page.clock.setFixedTime(new Date('2026-12-28T13:01:00+03:00'));
+    await page.evaluate(()=>PetCareRoutine.render());
+    assert.equal(await upcoming.textContent(),'19:00');
+    await page.clock.setFixedTime(new Date('2026-12-28T20:01:00+03:00'));
+    await page.evaluate(()=>PetCareRoutine.render());
+    assert.equal(await upcoming.count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: quick creation, keyboard return, six editors, account expense, profile layout and upcoming unfinished time slots.');
+    return;
+  }
   if(process.argv.includes('--local-first')){
     const stored=()=>page.evaluate(()=>PetCareSync.get('profiles',activeUserId));
     const saveHealth=page.locator('[data-pc-click="health-save"]');

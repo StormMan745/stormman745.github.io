@@ -108,6 +108,7 @@ module.exports = async ({page,context,profiles,uid,other,session,setAvailable}) 
     assert.equal(await el('#reminderTime').inputValue(),'09:00');
     await el('#reminderForm .form-commit button').evaluate(b=>{b.click();b.click();});
     await el('#remindersPage').waitFor();
+    await saved();
     const reminders = profiles.get(uid).data.reminders;
     assert.equal(reminders.length,1);
     assert.equal(reminders[0].petId,'kitty');
@@ -119,10 +120,10 @@ module.exports = async ({page,context,profiles,uid,other,session,setAvailable}) 
     await el('#recordName').fill('Контрольный осмотр');
     await tap('#healthForm .form-commit button');
     await el('#healthPage').waitFor();
+    await saved();
     const records=profiles.get(uid).data.healthRecords;
     assert.equal(records.length,1);
     assert.equal(records[0].petId,'pet-one');
-    await saved();
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
     setAvailable(false);
     await context.setOffline(true);
