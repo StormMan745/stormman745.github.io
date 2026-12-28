@@ -221,6 +221,63 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--pet-studio')){
+    page.setDefaultTimeout(7500);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const launch=page.locator('#openPetStudio'), studio=page.locator('#petStudio');
+    const canvas=page.locator('.hero-pet-scene canvas');
+    const label=await canvas.getAttribute('data-model');
+    const original=await canvas.elementHandle();
+    const frame=()=>studio.locator('canvas').screenshot();
+    const pause=page.locator('#studioPause');
+    await launch.click();
+    await studio.locator('canvas').waitFor();
+    assert.equal(await studio.locator('canvas').getAttribute('data-model'),label);
+    assert.equal(await page.locator('.pet-scene canvas').count(),1);
+    assert.equal(await pause.getAttribute('aria-label'),'Продолжить анимацию');
+    assert.equal(await studio.locator('#studioTitle').textContent(),await page.locator('#homePetName').textContent());
+    const rest=await frame();
+    await studio.locator('#studioGreet').click();
+    const paw=await frame();
+    assert(!rest.equals(paw),'Gesture must change the pose');
+    assert(paw.equals(await frame()),'Reduced motion must keep the pose still');
+    await page.keyboard.press('ArrowRight');
+    const side=await frame();
+    assert(!paw.equals(side),'Keyboard turn must update the model');
+    const rect=await studio.locator('canvas').boundingBox();
+    const x=rect.x+rect.width*.31,y=rect.y+rect.height*.5;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+rect.width*.37,y,{steps:5});
+    await page.mouse.up();
+    assert(!side.equals(await frame()),'Dragging should turn the pet');
+    await pause.click();
+    assert.equal(await pause.getAttribute('aria-label'),'Приостановить анимацию');
+    const playing=await frame();
+    await page.waitForTimeout(240);
+    assert(!playing.equals(await frame()),'Play must animate the model');
+    await pause.click();
+    assert((await frame()).equals(await frame()),'Pause must hold the pose');
+    await page.keyboard.press('Escape');
+    await canvas.waitFor();
+    assert(await original.evaluate(node=>node.closest('.hero-pet-scene')!==null));
+    await page.waitForFunction(()=>document.activeElement?.id==='openPetStudio');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    for (const [width,height] of [[320,568],[740,360],[1440,900]]){
+      await page.setViewportSize({width,height});
+      await launch.click();
+      await studio.locator('canvas').waitFor();
+      assert(await studio.evaluate(el=>el.clientHeight>=el.scrollHeight-1&&el.clientWidth>=el.scrollWidth-1),'Dialog overflow at '+width);
+      await studio.locator('#studioTurn').click();
+      await studio.locator('#studioGreet').click();
+      await studio.locator('#studioClose').click();
+      await canvas.waitFor();
+      assert.equal(await page.locator('.pet-scene canvas').count(),1);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS: 3D studio, gesture, drag, keyboard, pause, motion preference, phone and desktop layout, shared canvas and focus return.');
+    return;
+  }
   if(process.argv.includes('--quick-create')){
     page.setDefaultTimeout(7500);
     const add=page.locator('#homePage .home-create');

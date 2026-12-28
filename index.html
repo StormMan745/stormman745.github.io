@@ -41,10 +41,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <link rel="preload" as="script" href="assets/vendor/supabase/supabase-2.118.0.min.js">
-    <link rel="preload" as="script" href="app.bundle.js?v=7fc41086573f">
+    <link rel="preload" as="script" href="app.bundle.js?v=f95d0e5bd949">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261227-recovery"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=d7d7b69f7429">
+    <link rel="stylesheet" href="app.bundle.css?v=4fcc8a4da582">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -339,6 +339,101 @@
 </svg>
 <div class="app">
 
+    <dialog id="petStudio" aria-labelledby="studioTitle" aria-describedby="studioHint">
+        <div class="studio-meadow">
+            <svg class="studio-scenery" aria-hidden="true" viewBox="0 0 480 490" preserveAspectRatio="xMidYMax slice">
+                <defs>
+                    <linearGradient id="meadowLand" x2="0" y2="1">
+                        <stop stop-color="#f6e8ac"/><stop offset="1" stop-color="#9dcb93"/>
+                    </linearGradient>
+                    <g id="meadowTree">
+                        <path d="M0 0Q-25 8-47 3L-22-29L-39-27L-18-60L-28-56L-12-85L-19-83L0-127L18-83L11-86L29-52L17-57L40-26L23-30L46 2Q25 9 0 0"/>
+                        <path d="M0-108L4-12L32-4L1-2V15H-4Z" fill="#163f36" opacity=".17"/>
+                    </g>
+                    <g id="meadowBloom">
+                        <path d="M-1 1L0 22Q-3 10-13 9Q-11 20 0 22Q11 20 12 11Q4 10 0 20L1 1" fill="#478c63"/>
+                        <path d="M0-3C-6-15-13-3-4 0C-17 1-8 12-2 4C-5 16 8 12 4 3C15 9 15-5 4-2C12-11 0-15 0-3" fill="#fffdf3"/>
+                        <circle r="3.6" fill="#ffb747"/>
+                    </g>
+                </defs>
+                <circle cx="364" cy="118" r="44" fill="#fff4c4"/>
+                <g fill="#fffdf1" opacity=".79" class="studio-clouds">
+                    <path d="M-14 175q13-19 35-13c11-35 63-36 74-1q31-2 38 14Z"/>
+                    <path d="M299 137q8-11 23-10c8-20 33-29 54-6q15-9 27 6q18-1 26 10Z"/>
+                </g>
+                <path d="M0 237Q84 175 155 226T335 217Q408 170 480 191V421H0" fill="#8bbcb1"/>
+                <path d="M0 238C167 273 195 362 480 218V438H0" fill="#609e92"/>
+                <g fill="#417f71">
+                    <use href="#meadowTree" transform="translate(85 337) scale(.66)"/>
+                    <use href="#meadowTree" transform="translate(409 334) scale(.83)"/>
+                    <use href="#meadowTree" transform="translate(461 336) scale(1.34)"/>
+                </g>
+                <path d="M0 315Q63 277 199 315T480 293V430H0" fill="#87b983"/>
+                <g fill="#236958">
+                    <use href="#meadowTree" transform="translate(18 356) scale(1.44)"/>
+                    <use href="#meadowTree" transform="translate(65 356) scale(.82)"/>
+                    <use href="#meadowTree" transform="translate(452 362) scale(.97)"/>
+                </g>
+                <path d="M0 365Q238 302 480 360V490H0" fill="url(#meadowLand)"/>
+                <path d="M0 400Q140 473 480 397V490H0" fill="#86bc80" opacity=".6"/>
+                <g class="studio-flowers">
+                    <use href="#meadowBloom" transform="translate(22 395) rotate(-19) scale(.76)"/>
+                    <use href="#meadowBloom" transform="translate(66 429) rotate(23)"/>
+                    <use href="#meadowBloom" transform="translate(103 441) rotate(-15) scale(.76)"/>
+                    <use href="#meadowBloom" transform="translate(425 394) rotate(16) scale(.66)"/>
+                    <use href="#meadowBloom" transform="translate(393 437) rotate(14)"/>
+                    <use href="#meadowBloom" transform="translate(458 415) rotate(-16)"/>
+                </g>
+            </svg>
+            <svg class="studio-scenery studio-water" aria-hidden="true" viewBox="0 0 480 490" preserveAspectRatio="xMidYMax slice">
+                <defs>
+                    <linearGradient id="studioSea" x2="0" y2="1">
+                        <stop stop-color="#def9ea"/><stop offset=".46" stop-color="#69d0d5"/><stop offset="1" stop-color="#287d93"/>
+                    </linearGradient>
+                    <g id="seaFern">
+                        <path d="M0 0C-50-67 4-109-24-170C33-103-27-67 0 0" fill="#287c79"/>
+                        <path d="M0 0C4-50-10-88 40-114C13-84 39-50 0 0" fill="#41ad91"/>
+                        <path d="M0 0Q-48-28-50-97Q-10-75 0 0" fill="#72cf9d"/>
+                        <path d="M0 0Q10-27 53-61Q46-7 0 0" fill="#a4db87"/>
+                    </g>
+                </defs>
+                <path fill="url(#studioSea)" d="M0 0H480V490H0Z"/>
+                <path fill="#ffffdc" opacity=".23" d="M70 0H105L229 368ZM131 0H227L286 427ZM350 0H394L340 387Z"/>
+                <g stroke="white" fill="#fff" fill-opacity=".08" stroke-opacity=".5" stroke-width="2" class="studio-bubbles">
+                    <circle cx="102" cy="174" r="13"/><circle cx="81" cy="149" r="5"/><circle cx="330" cy="121" r="8"/>
+                    <circle cx="391" cy="324" r="16"/><circle cx="404" cy="277" r="6"/><circle cx="74" cy="314" r="7"/>
+                </g>
+                <path fill="#167184" d="M0 351Q72 332 123 387T360 353Q423 315 480 326V490H0Z"/>
+                <use href="#seaFern" transform="translate(40 446) scale(1.34)"/>
+                <use href="#seaFern" transform="translate(445 415) scale(-1 1)"/>
+                <path d="M0 418Q96 445 240 407Q360 374 480 420V490H0Z" fill="#e1cf9d"/>
+                <path d="M0 427Q89 392 240 430T480 433V490H0Z" fill="#f3e5b7"/>
+                <use href="#seaFern" transform="translate(107 461) scale(.47)"/>
+                <use href="#seaFern" transform="translate(407 450) scale(-.58 .58)"/>
+                <ellipse cx="70" cy="458" rx="31" ry="15" fill="#809693"/>
+                <ellipse cx="378" cy="454" rx="23" ry="11" fill="#9fae96"/>
+                <ellipse cx="400" cy="457" rx="13" ry="9" fill="#64878e"/>
+            </svg>
+            <header>
+                <div><span class="studio-label"><span data-icon="cube"></span>Питомец в 3D</span>
+                    <h2 id="studioTitle" data-selected-pet-name>Мой питомец</h2>
+                </div>
+                <button type="button" id="studioClose" aria-label="Закрыть просмотр" data-icon="dismissStudio" autofocus></button>
+            </header>
+            <div class="pet-scene" data-pet-scene="studio" aria-hidden="true"></div>
+        </div>
+        <footer>
+            <p id="studioHint">Проведите в сторону, чтобы повернуть</p>
+            <div class="studio-controls">
+                <button type="button" id="studioTurn" data-icon="rotate" aria-label="Повернуть на 90 градусов"></button>
+                <button type="button" id="studioGreet"><span data-icon="pet"></span><span>Дай лапу</span></button>
+                <button type="button" id="studioPause" aria-label="Приостановить анимацию">
+                    <span data-icon="pauseStudio"></span><span data-icon="playStudio"></span>
+                </button>
+            </div>
+        </footer>
+    </dialog>
+
     <dialog id="coverDialog" aria-labelledby="coverTitle">
         <header class="cover-heading">
             <h2 id="coverTitle">Заставка на главной</h2>
@@ -486,6 +581,9 @@
             </div>
             <div class="pet-scene hero-pet-scene" data-pet-scene="profile" data-animal="🐶" role="group" aria-label="Объёмная модель питомца">
                 <span class="pet-scene-fallback" aria-hidden="true">🐾</span>
+                <button type="button" id="openPetStudio" aria-haspopup="dialog" aria-controls="petStudio" aria-label="Рассмотреть питомца в 3D">
+                    <span><span data-icon="cube"></span>3D</span>
+                </button>
                 <button type="button" class="scene-rotate" data-pet-rotate aria-label="Повернуть 3D-модель питомца" data-icon="rotate"></button>
             </div>
         </section>
@@ -559,19 +657,64 @@
         </section>
         <nav class="home-services" aria-label="Полезное">
             <button type="button" class="clinic-entry" data-pc-click="clinics-open">
-                <span class="clinic-entry-icon" data-icon="pin"></span><strong>Места рядом</strong>
+                <svg class="clinic-entry-icon" viewBox="0 0 48 48" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="pinEnamel" x1="0" x2=".4" y1="0" y2="1">
+                            <stop stop-color="#ffbe92"/><stop offset=".46" stop-color="#ff7751"/><stop offset="1" stop-color="#d54833"/>
+                        </linearGradient>
+                    </defs>
+                    <path fill="#fffdf3" d="M5 22L17 19L31 23L42 19L46 39L31 44L17 40L1 44Z"/>
+                    <path fill="#67bbaa" d="M7 24L17 21V38L4 41Z"/><path fill="#228e7b" d="M17 21L31 25V41L17 38Z"/>
+                    <path fill="#8bcfa5" d="M31 25L40 22L43 37L31 41Z"/>
+                    <path d="M5 34L14 30L23 35L40 26" stroke="#fff4ba" stroke-width="2.6" fill="none"/>
+                    <ellipse cx="25" cy="33" rx="8" ry="2.4" fill="#115744" opacity=".48"/>
+                    <path fill="url(#pinEnamel)" d="M25 33C22 30 12 22 12 15a13 13 0 1 1 26 0C38 22 28 31 25 33"/>
+                    <circle cx="25" cy="15" r="6.1" fill="#b13d24"/><circle cx="25" cy="16" r="5.6" fill="#fff8da"/>
+                    <path d="M16 13Q17 7 23 6" stroke="#ffedd0" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+                </svg><strong>Места рядом</strong>
                 <small>Клиники и магазины на карте</small>
             </button>
             <button type="button" class="clinic-entry" data-pc-click="guides-open">
-                <span class="clinic-entry-icon" data-icon="book"></span><strong>Инструкции</strong>
+                <svg class="clinic-entry-icon" viewBox="0 0 48 48" aria-hidden="true">
+                    <defs><linearGradient id="guidePages" x2="1" y2="0">
+                        <stop stop-color="#ffecbd"/><stop offset=".35" stop-color="#fffcf5"/><stop offset=".52" stop-color="#edc58b"/>
+                        <stop offset=".75" stop-color="#fffae7"/><stop offset="1" stop-color="#ffe2a8"/>
+                    </linearGradient></defs>
+                    <g transform="rotate(-8 24 24)">
+                        <path d="M2 12Q12 8 24 13Q37 8 46 12V39Q35 36 24 42Q12 37 2 39Z" fill="#c1602f"/>
+                        <path d="M2 10Q12 6 24 11Q37 6 46 10V37Q35 34 24 40Q12 34 2 37Z" fill="#f69747"/>
+                        <path d="M5 8Q16 6 24 11Q33 6 43 8V34Q34 32 24 37Q16 32 5 34Z" fill="url(#guidePages)"/>
+                        <path d="M10 15L19 16M10 20L19 21M10 25L16 26M30 19L38 18M30 24L38 23" stroke="#c58d50" stroke-width="2.2" stroke-linecap="round"/>
+                        <path d="M31 8Q35 6 38 7V17L34 14L31 17Z" fill="#269384"/>
+                    </g>
+                </svg><strong>Инструкции</strong>
                 <small>Для поездок и экстренных ситуаций</small>
             </button>
             <button type="button" class="clinic-entry memory-shortcut" data-pc-click="nav-stories">
-                <span class="clinic-entry-icon" data-icon="photos"></span><strong>Воспоминания</strong>
+                <svg class="clinic-entry-icon" viewBox="0 0 48 48" aria-hidden="true">
+                    <defs><linearGradient id="filmEnamel" x2=".55" y2=".92">
+                        <stop stop-color="#92e7ff"/><stop offset="1" stop-color="#2a78b7"/>
+                    </linearGradient></defs>
+                    <g transform="rotate(8 24 24)">
+                        <rect x="4" y="12" width="40" height="30" rx="7" fill="#20578a"/>
+                        <rect x="4" y="10" width="40" height="29" rx="7" fill="url(#filmEnamel)"/>
+                        <path d="M7 13L41 6" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+                        <path d="M4 13L45 5" stroke="#3678a1" stroke-width="7" stroke-dasharray="6,5"/>
+                        <path d="M20 20Q20 18 22 19L32 25Q34 26 32 27L22 33Q20 34 20 32Z" fill="#fffdf5"/>
+                    </g>
+                </svg><strong>Воспоминания</strong>
                 <small>Видео из любимых фото</small>
             </button>
             <button type="button" class="clinic-entry assistant-shortcut" data-pc-click="nav-assistant">
-                <span class="clinic-entry-icon" data-icon="assistant"></span><strong>Ассистент</strong>
+                <svg class="clinic-entry-icon" viewBox="0 0 48 48" aria-hidden="true">
+                    <defs><radialGradient id="chatGlaze" cx=".35" cy=".2" r=".83">
+                        <stop stop-color="#d6b7ff"/><stop offset=".53" stop-color="#a48cf4"/><stop offset="1" stop-color="#6253b2"/>
+                    </radialGradient></defs>
+                    <path d="M9 35C-6 21 6 5 23 5C49 5 53 39 22 40L8 45Z" fill="url(#chatGlaze)"/>
+                    <path d="M9 18Q11 12 18 11" fill="none" stroke="#e9ddff" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M23 13Q24 23 33 24Q24 25 23 35Q21 25 13 24Q22 23 23 13" fill="#fff9ee"/>
+                    <path d="M38 1Q39 9 46 10Q39 11 38 19Q37 11 30 10Q37 9 38 1" fill="#ffb534"/>
+                </svg><strong>Ассистент</strong>
                 <small>Вопросы о питомце</small>
             </button>
         </nav>
@@ -1585,6 +1728,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=7fc41086573f"></script>
+<script src="app.bundle.js?v=f95d0e5bd949"></script>
 </body>
 </html>

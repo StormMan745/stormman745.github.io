@@ -16,6 +16,12 @@ function loadRenderer() {
 // A single canvas is shared by the visible pet card.
 const slots = [...document.querySelectorAll('[data-pet-scene]')];
 const coverDialog = document.getElementById('coverDialog');
+const studio = document.getElementById('petStudio');
+const studioSlot = studio?.querySelector('[data-pet-scene]');
+const homeSlot = slots.find(slot => slot.dataset.petScene === 'profile');
+let clock = 0, greetingStart = -Infinity;
+let paused = false, drag = null;
+let gazeX = 0, gazeY = 0, lookX = 0, lookY = 0;
 let enginePromise;
 let activeSlot;
 let currentAnimal;
@@ -33,7 +39,12 @@ const kinds = { '🐶': 'dog', '🐕': 'puppy', '🐱': 'cat', '🐰': 'rabbit',
 async function createEngine() {
     const T = await loadRenderer();
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 1.7));
+    // Some WebKit builds lose the visible buffer if it is resized after the
+    // first frame. Keep one bounded surface there and fit the camera instead.
+    const fixedSurface = !window.OffscreenCanvas && navigator.vendor?.startsWith('Apple');
+    const maxRatio = fixedSurface ? 1.25 : matchMedia('(pointer: coarse)').matches ? 1.5 : 1.7;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, maxRatio));
+    if (fixedSurface) renderer.setSize(400, 400, false);
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -46,9 +57,9 @@ async function createEngine() {
     const camera = new T.PerspectiveCamera(32, 1, 0.1, 50);
     camera.position.set(2.4, 2.15, 5.8);
     camera.zoom = 1.05;
-    scene.add(new T.HemisphereLight(0xfffcf0, 0xaab6a1, 2.1));
-    const light = new T.DirectionalLight(0xfff4e3, 3.5);
-    light.position.set(-3, 7, 5);
+    scene.add(new T.HemisphereLight(0xfff9f2, 0xb9ae9e, 2.24));
+    const light = new T.DirectionalLight(0xfff2e4, 3.25);
+    light.position.set(-3, 6, 5);
     light.castShadow = true;
     light.shadow.mapSize.set(512, 512);
     light.shadow.camera.left = light.shadow.camera.bottom = -3;
@@ -57,8 +68,8 @@ async function createEngine() {
     light.shadow.bias = -0.0001;
     light.shadow.radius = 4;
     scene.add(light);
-    const rim = new T.DirectionalLight(0xd6e5ff, 2.4);
-    rim.position.set(4, 3, -3);
+    const rim = new T.DirectionalLight(0xdbeaff, 3.1);
+    rim.position.set(4, 2, -4);
     scene.add(rim);
     const modelRoot = new T.Group();
     scene.add(modelRoot);
@@ -173,13 +184,13 @@ async function createEngine() {
         for (let i = 0; i < position.count; i++) {
             const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
             const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
-            const size = length * (.45 + .65*random());
+            const size = length * (.46 + .50*random());
             const dx = (random() - .5)*size, dy = (random() - .5)*size;
             const tx = nz * size * .29, tz = -nx * size * .29;
             const red = color.getX(i), green = color.getY(i), blue = color.getZ(i);
-            const value = .79 + .36*random();
+            const value = .86 + .24*random();
             points.push(x+dx+tx, y+dy, z+tz, x+dx-tx, y+dy, z-tz,
-                x+dx+size*(nx*.55+x*spread), y+dy+size*(ny*.45-.83), z+size*(nz*.51-.15));
+                x+dx+size*(nx*.55+x*spread), y+dy+size*(ny*.53-.66), z+size*(nz*.59-.12));
             for (let j = 0; j < 3; j++) {
                 normals.push(nx, ny, nz);
                 const k = j === 2 ? value*1.14 : value;
@@ -192,6 +203,7 @@ async function createEngine() {
         shell.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
         const hair = painted(item, shell);
         hair.castShadow = false;
+        return hair;
     }
 
     // The tongue is a flexible volume. A section's upper surface follows
@@ -218,7 +230,7 @@ async function createEngine() {
             }
         }
         tongue.frustumCulled = false;
-        return (time, phase, lick) => {
+        return (time, phase, lick, hello) => {
             tongue.visible = !cat || lick > .01;
             if (!tongue.visible) return;
             for (let i = 0; i <= rows; i++) {
@@ -234,10 +246,11 @@ async function createEngine() {
                     z = .475 + .132 * Math.sqrt(lick) * Math.sin(t*1.89);
                     angle = t*2.15;
                 } else {
-                    x = bend*(.024 + .019*Math.sin(time*2.8) + .008*wave);
-                    y = -.253 - .015*t - (.196+.036*wave)*bend + .010*wave;
-                    z = .44 + (.345+.016*wave)*Math.sin(t*1.58) - .027*bend*bend;
-                    angle = -.07 - 1.68*Math.pow(t,1.42) + .12*bend*wave;
+                    const curl = .5+.5*Math.sin(phase-.83);
+                    x = bend*(.025 + .024*Math.sin(time*2.8) + .009*wave + .023*hello);
+                    y = -.253 - .018*t - (.201+.034*wave+.022*hello)*bend + .017*curl*bend*bend;
+                    z = .44 + (.347+.013*wave)*Math.sin(t*1.58) - (.029-.027*curl)*bend*bend;
+                    angle = -.07 - 1.68*Math.pow(t,1.42) + .35*bend*bend*curl;
                 }
                 const cos = Math.cos(angle), sin = Math.sin(angle);
                 for (let j = 0; j < sides; j++) {
@@ -308,7 +321,7 @@ async function createEngine() {
             [.45,-.04,.083,.073],[-.19,.44,-.15,.082],[-.387,.24,-.151,.066],
             [-.24,.16,-.39,.094],[.18,.27,-.38,.088],[.32,-.09,-.29,.066],[-.05,.01,-.454,.086]];
         const eyes = [], ears = [];
-        const headHeight = cat ? 1.455 + .98*(height-1) : .974*height + .565 + (puppy ? .04 : 0);
+        const headHeight = cat ? 1.44 + .98*(height-1) : .974*height + .519 + (puppy ? .04 : 0);
         const sides = [-1, 1];
         const body = sculpt(torso, [
             [-.05,0,0,-.17],[-.016,.31,.36,-.17],[.13,.425,.485,-.16],
@@ -348,8 +361,12 @@ async function createEngine() {
         }, style.rosettes ? 108 : spotted ? 84 : 54, spotted || style.rosettes ? 9 : 4);
         body.scale.x = cat ? .85 : 1;
         coat(body, .024*fluff);
+        let wavingArm, wrist;
         for (const side of sides) {
-            const leg = group(torso, side*(cat ? .155 : .213), 0, .314);
+            const hip = group(torso, side*(cat ? .155 : .213), 0, .314);
+            const shoulder = group(hip, 0, .74, -.09);
+            const leg = group(shoulder, 0, -.74, .09);
+            if (side === 1) wavingArm = shoulder;
             leg.scale.x = cat ? .78 : 1;
             const legSpots = [[.06*side,.42,.105,.052],[-.084*side,.625,.065,.064],[.122*side,.236,0,.052]];
             const thigh = sculpt(torso, [
@@ -380,7 +397,7 @@ async function createEngine() {
             }, spotted ? 36 : 24, spotted ? 8 : 4);
             coat(shin, cat ? .018*fluff : .018);
             for (const front of [true,false]) {
-                const foot = sculpt(leg, [
+                const foot = sculpt(front ? leg : hip, [
                     [-.05,0,0,.117],[-.04,.151,.185,.127],[.028,.187,.213,.113],
                     [.105,.158,.17,.09],[.15,.12,.128,.043],[.168,0,0,.028]
                 ], bibbed ? 0xfffaf1 : style.point ? style.dark : style.cream ?? (cat ? 0xfaf5ef : 0xf5d9b7), (p, shade, u, v) => {
@@ -390,9 +407,16 @@ async function createEngine() {
                     shade.multiplyScalar(.94-.32*toes+.09*v);
                 }, 40);
                 if (!front) {
-                    foot.position.set(side*(cat ? .33 : .234), 0, -.201);
-                    foot.scale.set(.92,.94,.87);
+                    foot.position.set(side*(cat ? .33 : .234)*leg.scale.x, 0, -.201);
+                    foot.scale.set(.92*leg.scale.x,.94,.87);
                     foot.rotation.y = side*.22;
+                } else if (side === 1) {
+                    wrist = foot;
+                    const pad = cat ? 0xd7817b : 0x69403b;
+                    ball(foot, pad, 0, -.043, .088, .078, .013, .059);
+                    for (let toe = -1; toe <= 1; toe++) {
+                        ball(foot, pad, toe*.074, -.039, .218-.027*Math.abs(toe), .03, .012, .038);
+                    }
                 }
             }
         }
@@ -422,20 +446,20 @@ async function createEngine() {
         const head = group(pet, 0, headHeight, .171);
         head.scale.setScalar(puppy ? 1.15 : cat ? 1.086 : 1.064);
         head.scale.x *= style.width || 1;
-        const eyeX = cat ? .207 : .215;
+        const eyeX = cat ? .21 : .222;
         const skull = sculpt(head, cat ? [
             [-.394,0,0,.11],[-.356,.209,.204,.095],[-.249,.407,.362,.033],
-            [-.126,.528,.425,0],[.044,.493,.439,-.012],[.237,.419,.377,-.039],
+            [-.126,.513,.433,0],[.044,.499,.439,-.012],[.237,.431,.377,-.039],
             [.373,.263,.26,-.054],[.428,.127,.123,-.058],[.442,0,0,-.057]
         ] : [
             [-.422,0,0,.041],[-.361,.215,.247,.043],[-.239,.361,.365,.037],
-            [-.104,.458,.439,.018],[.053,.476,.455,0],[.188,.455,.442,-.022],
+            [-.104,.473,.439,.018],[.053,.483,.455,0],[.188,.462,.442,-.022],
             [.336,.392,.381,-.045],[.445,.259,.256,-.064],[.495,.125,.129,-.061],[.51,0,0,-.059]
         ], fur, (p, shade, u, v) => {
             const x = Math.abs(p.x), y = p.y;
             const socket = falloff((x-eyeX)/.116)*falloff((y-.042)/.105)*clamp(v*2);
             const brow = falloff((x-eyeX)/.137)*falloff((y-.164+.042*u*u)/.062)*clamp(v*2);
-            p.z += .035*brow - .015*socket;
+            p.z += .031*brow - .018*socket + .016*falloff((x-.27)/.17)*falloff((y+.096)/.126)*clamp(v*2);
             if (cat && style.point) {
                 // A colourpoint mask wraps from the nose around both eyes.
                 const edge = .368 - Math.hypot(.87*x,y+.037) + .048*Math.cos(14*x);
@@ -550,7 +574,7 @@ async function createEngine() {
             ball(head,0xffac76,0,.47,.19,.042);
         }
         const innerEar = new T.Color(mask || short ? 0x844743 : 0xe59a88);
-        const eyeSize = style.eyeSize || (cat ? 1 : short ? .985 : .85);
+        const eyeSize = (style.eyeSize || (cat ? 1 : short ? .985 : .85))*(cat ? 1.06 : 1.14);
         const upright = !!style.ears;
         const [earHeight,earWidth,earLean] = earProfiles[style.ears] || [];
         for (const side of sides) {
@@ -562,15 +586,28 @@ async function createEngine() {
             const liner = 0x21181a;
             ball(eye, liner, 0, .002, 0, .112, .104, .055);
             const iris = (side === 1 && style.secondEye) || style.eyes || (cat ? 0x8ac9b1 : 0xb46a32);
-            const ring = cat ? (style.eyes ? new T.Color(iris).multiplyScalar(.42).getHex() : 0x3e7976) : style.eyes ? 0x277495 : 0x6a392a;
-            ball(eye, ring, 0, -.006, .014, .099, .093, .05);
-            ball(eye, iris, 0, -.024, .023, .087, .069, .042);
+            // A shaded iris with a dark rim and a brighter lower crescent.
+            const lens = new T.SphereGeometry(1,32,20);
+            const vertices = lens.attributes.position;
+            const shades = new T.Float32BufferAttribute(new Float32Array(vertices.count*3),3);
+            const hue = new T.Color(iris);
+            for (let i=0; i<vertices.count; i++) {
+                const x=vertices.getX(i), y=vertices.getY(i);
+                const stripe = .96+.04*Math.cos(21*Math.atan2(x,y));
+                const light = stripe*(.21+1.32*clamp(.53-.64*y))*(1-.63*clamp((x*x+y*y-.76)*4));
+                shades.setXYZ(i,hue.r*light,hue.g*light,hue.b*light);
+            }
+            lens.setAttribute('color', shades);
+            const irisMesh = painted(eye, lens, .38);
+            irisMesh.scale.set(.099,.094,.051);
+            irisMesh.position.set(0,-.006,.014);
             const pupil = group(eye, 0, .006, .034);
             eyes.push({eye, pupil});
-            ball(pupil, 0x100d0e, 0, 0, 0, cat ? .059 : .076, .081, .045);
-            const gleam = ball(pupil, 0xffffff, -.026, .035, .043, .020, .022, .007);
+            ball(pupil, 0x100d0e, 0, 0, 0, cat ? .063 : .073, .081, .045);
+            const gleam = ball(pupil, 0xffffff, -.026, .035, .041, .023, .024, .009);
             gleam.castShadow = gleam.receiveShadow = false;
-            ball(pupil, 0xfff9df, .033, -.031, .042, .008);
+            const glint = ball(pupil, 0xfff9df, .033, -.031, .040, .01);
+            glint.castShadow = glint.receiveShadow = false;
             const ear = group(head, side*(cat ? .308 : upright ? .305 : .386), cat ? .205 : upright ? .264 : .247, -.059);
             ears.push({ear, side});
             const shape = style.folded ? [
@@ -799,43 +836,76 @@ async function createEngine() {
             }
         }
         tube.computeVertexNormals();
-        coat(painted(tail, tube), (cat ? .017 : .029)*fluff, .17);
+        const tailFur = coat(painted(tail, tube), (cat ? .017 : .024)*fluff, .17);
+        // The hair triangles follow the same rings as the skin. Rotate from
+        // the rest pose each frame so the root stays fixed and drift-free.
+        const layers = [tube, tailFur?.geometry].filter(Boolean).map((shape,index) => {
+            const {position, normal} = shape.attributes;
+            return {position, normal, rest:position.array.slice(), normals:normal.array.slice(),
+                stride:(radial+1)*(index ? 9 : 3)};
+        });
+        function swish(phase, amount) {
+            for (let ring=1; ring<=steps; ring++) {
+                const u = ring/steps;
+                const angle = u*u*amount*Math.sin(phase-u*1.35);
+                const c = Math.cos(angle), s = Math.sin(angle);
+                for (const {position,normal,rest,normals,stride} of layers) {
+                    for (let k=ring*stride; k<(ring+1)*stride; k+=3) {
+                        position.array[k] = c*rest[k]+s*rest[k+2];
+                        position.array[k+2] = c*rest[k+2]-s*rest[k];
+                        normal.array[k] = c*normals[k]+s*normals[k+2];
+                        normal.array[k+2] = c*normals[k+2]-s*normals[k];
+                    }
+                }
+            }
+            for (const layer of layers) layer.position.needsUpdate = layer.normal.needsUpdate = true;
+        }
 
         // Independent, overlapping gestures keep breathing, looking around and
         // blinking on different rhythms. No geometry is allocated while moving.
         const pulse = (t, start, duration) => Math.sin(Math.PI*clamp((t-start)/duration))**2;
-        companion = time => {
+        companion = (time, hello=0, elapsed=0) => {
             const t = time/1000*(style.speed || 1)*(puppy ? 1.13 : 1);
             const breath = Math.sin(t*(cat ? 2.24 : 2.71));
-            const phase = t*9.1 + .83*Math.sin(t*1.85);
+            const phase = t*8.6 + .83*Math.sin(t*1.85) + .58*hello;
             const pant = Math.sin(phase);
             const lick = cat ? pulse(t%8.6, 2.1, .77) : 0;
             const listen = cat ? pulse(t%10.5, 1, 2.41) - .67*pulse(t%10.5, 5.2, 2.3)
                 : pulse(t%10.5, 3.2, 2.81) - .61*pulse(t%10.5, 7.31, 2.75);
-            const blink = Math.max(pulse(t%8.6, cat ? 2.23 : 1.62, cat ? .46 : .22),
+            const blink = Math.max(cat ? hello*pulse(elapsed,.77,.52) : 0, pulse(t%8.6, cat ? 2.23 : 1.62, cat ? .46 : .22),
                 pulse(t%8.6, 6.35, cat ? .38 : .24), .73*pulse(t%8.6, 6.72, .19));
+            const wave = hello*Math.sin(elapsed*(cat ? 8 : 10.5));
+            wavingArm.rotation.set(-(cat ? 1.19 : 1.32)*hello+.084*wave, -.14*hello, .29*hello+.14*wave);
+            wrist.rotation.x = -.35*hello-.105*wave;
+            wrist.rotation.z = .134*wave;
+            body.position.x = -.032*hello;
             body.scale.y = 1+.013*breath;
             body.scale.z = 1+.019*breath;
-            tag.rotation.z = .09*listen+.04*breath;
-            head.position.y = headHeight + .014*breath + (cat ? 0 : .005*pant);
-            head.rotation.set(-.101+.02*breath-.058*listen-.084*lick,
-                .251+.095*Math.sin(t*.92)+.14*listen, (cat ? .042 : -.042)+.036*Math.sin(t*1.28)-.153*listen);
+            tag.rotation.z = .09*listen+.04*breath+.125*wave;
+            head.position.x = -.068*hello;
+            head.position.y = headHeight + .014*breath + (cat ? 0 : .005*pant) + .024*hello;
+            head.rotation.set(-.101+.02*breath-.058*listen-.084*lick+.085*lookY-.052*hello,
+                .265+.095*Math.sin(t*.92)+.14*listen+.145*lookX+.096*hello,
+                (cat ? .042 : -.042)+.036*Math.sin(t*1.28)-.153*listen+.128*hello);
             for (const {eye, pupil} of eyes) {
                 eye.scale.y = eyeSize*(1-.96*blink);
                 eye.position.y = (cat ? .031 : .059) - blink*.015;
-                pupil.position.x = .006*Math.sin(t*1.86) + .008*listen;
+                pupil.position.x = .005*Math.sin(t*1.86) + .006*listen + .012*lookX;
+                pupil.position.y = .006 - .009*lookY;
                 pupil.visible = blink < .82;
             }
             for (const {ear, side} of ears) {
-                const twitch = pulse(t%5.9, side > 0 ? 1.2 : 4.7, .39);
+                const twitch = Math.max(pulse(t%5.9, side > 0 ? 1.2 : 4.7, .39), hello*(.65+.25*wave));
                 ear.rotation.z = side*(cat || upright ? -.059-.191*twitch : .04+.093*twitch+.022*pant);
                 ear.rotation.y = side*(cat || upright ? .33+.26*twitch : -.038+.04*breath);
                 ear.rotation.x = cat || upright ? .09*twitch+.095*listen : .039*Math.sin(phase-.65)+.037*listen;
             }
-            jaw.rotation.x = cat ? .076*lick : .053 - .048*pant;
-            tongue(t, phase, lick);
-            tail.rotation.y = cat ? .23*Math.sin(t*1.42) : (style.curl ? .24 : .42)*Math.sin(t*6.92+.86*breath);
-            tail.rotation.z = cat ? .042*Math.sin(t*2.35) : .083*Math.sin(t*6.92-.43);
+            jaw.rotation.x = cat ? .076*lick : .053 - .048*pant + .05*hello;
+            tongue(t, phase, lick, hello);
+            const wag = cat ? t*1.52+.55*hello : t*6.42+.72*breath+.65*hello;
+            tail.rotation.y = (cat ? .12 : style.curl ? .14 : .24)*Math.sin(wag);
+            tail.rotation.z = (cat ? .052 : .078)*Math.sin(wag-.43)+.055*hello;
+            swish(wag, (cat ? .16 : style.curl ? .15 : .24) + .15*hello);
         };
     }
 
@@ -851,6 +921,7 @@ async function createEngine() {
         camera.zoom = turtle ? Math.min(1.09,camera.aspect*1.14)
             : fish ? Math.min(1.23,camera.aspect*1.29)
             : bird ? Math.min(naturalZoom,camera.aspect*1.26) : naturalZoom;
+        if (activeSlot === studioSlot) camera.zoom = Math.min(camera.zoom*1.045, camera.aspect*1.22);
         camera.updateProjectionMatrix();
     }
     function buildAnimal(key) {
@@ -887,7 +958,7 @@ async function createEngine() {
         if (!width || !height || (viewWidth === width && viewHeight === height)) return false;
         viewWidth = width;
         viewHeight = height;
-        renderer.setSize(width, height, false);
+        if (!fixedSurface) renderer.setSize(width, height, false);
         camera.aspect = width / height;
         frameModel();
         return true;
@@ -900,7 +971,7 @@ async function createEngine() {
     function attach(slot) {
         if (renderer.domElement.parentElement !== slot) {
             resizeObserver.disconnect();
-            pedestal.visible = rimBase.visible = !['profile', 'cover'].includes(slot.dataset.petScene);
+            pedestal.visible = rimBase.visible = !['profile', 'cover', 'studio'].includes(slot.dataset.petScene);
             floor.position.y = pedestal.visible ? -.275 : -.05;
             frameModel();
             slot.prepend(renderer.domElement);
@@ -909,21 +980,31 @@ async function createEngine() {
         }
         resize();
     }
-    function draw(time = 0, snap = false) {
-        const gentle = reducedMotion.matches;
-        modelRoot.rotation.y += ((rotation + tilt - 0.1) - modelRoot.rotation.y) * (snap ? 1 : 0.10);
-        if (companion) companion(gentle ? 0 : time);
+    function draw(time = 0, snap = false, dt = 33) {
+        const follow = snap ? 1 : 1 - Math.exp(-dt/(drag ? 42 : 138));
+        modelRoot.rotation.y += ((rotation + tilt - 0.1) - modelRoot.rotation.y) * follow;
+        lookX += (gazeX-lookX)*follow;
+        lookY += (gazeY-lookY)*follow;
+        const elapsed = (time-greetingStart)*.001;
+        const greeting = elapsed >= 0 && elapsed < 1.75;
+        const hello = greeting ? ease(elapsed/.4)*(1-ease((elapsed-1.09)/.66)) : 0;
+        if (companion) companion(time, hello, greeting ? elapsed : 0);
         else {
-            if (pet) pet.rotation.z = gentle ? 0 : Math.sin(time * 0.0008) * 0.014;
-            if (tail) tail.rotation.y = gentle ? 0 : Math.sin(time * 0.0022) * 0.14;
+            if (pet) pet.rotation.z = Math.sin(time * 0.0008) * 0.014;
+            if (tail) tail.rotation.y = Math.sin(time * 0.0022) * 0.14;
         }
         renderer.render(scene, camera);
+    }
+    function ease(x) {
+        const u = clamp(x);
+        return u*u*(3-2*u);
     }
     renderer.domElement.addEventListener('webglcontextlost', event => {
         event.preventDefault();
         contextLost = true;
         cancelAnimationFrame(animationId);
         activeSlot?.classList.remove('has-model');
+        if (studio?.open) studio.close();
     });
     renderer.domElement.addEventListener('webglcontextrestored', () => {
         contextLost = false;
@@ -938,16 +1019,26 @@ function canDraw() {
     return visible && !document.hidden && !obscured && !contextLost;
 }
 
+function still() {
+    return studio?.open ? paused : reducedMotion.matches;
+}
+
 function resume(alreadyDrawn = false) {
     const generation = ++animationGeneration;
     cancelAnimationFrame(animationId);
     if (!canDraw() || !enginePromise) return;
     enginePromise.then(engine => {
         if (!engine || !canDraw() || generation !== animationGeneration) return;
-        if (reducedMotion.matches) { if (alreadyDrawn !== true) engine.draw(0, true); return; }
+        if (still()) { if (alreadyDrawn !== true) engine.draw(clock, true); return; }
+        lastFrame = performance.now();
         const tick = time => {
             if (!canDraw() || generation !== animationGeneration) return;
-            if (time - lastFrame > 32) { engine.draw(time); lastFrame = time; }
+            const dt = time - lastFrame;
+            if (dt >= (drag || clock-greetingStart<1750 ? 15 : 32)) {
+                lastFrame = time;
+                clock += Math.min(dt,80);
+                engine.draw(clock,false,dt);
+            }
             animationId = requestAnimationFrame(tick);
         };
         animationId = requestAnimationFrame(tick);
@@ -955,7 +1046,9 @@ function resume(alreadyDrawn = false) {
 }
 
 async function chooseSlot() {
+    if (studio?.open && (homeSlot.hidden || !homeSlot.getClientRects().length)) studio.close();
     const slot = slots.find(item => !item.hidden && (!coverDialog?.open || item.dataset.petScene === 'cover')
+        && (studio?.open ? item === studioSlot : item !== studioSlot)
         && item.getClientRects().length && item.closest('.page')?.style.display !== 'none');
     if (!slot) { activeSlot = null; visible = false; resume(); return; }
     const kind = slot.dataset.animal === '🐊' && PetCareExperience.hasWinterPet() ? 'crocodile' : kinds[slot.dataset.animal] || 'dog';
@@ -972,10 +1065,12 @@ async function chooseSlot() {
     if (!enginePromise) enginePromise = createEngine().catch(error => { enginePromise = null; console.warn('PetCare 3D unavailable:', error.name); return null; });
     const engine = await enginePromise;
     if (!engine || activeSlot !== slot || currentAnimal !== animal) return;
-    rotation = tilt = 0;
+    rotation = tilt = gazeX = gazeY = lookX = lookY = clock = 0;
+    greetingStart = -Infinity;
+    drag = null;
     engine.attach(slot);
     engine.buildAnimal(animal);
-    if (canDraw()) engine.draw(performance.now(), true);
+    if (canDraw()) engine.draw(clock, true);
     resume(true);
 }
 
@@ -987,7 +1082,7 @@ const visibilityObserver = new IntersectionObserver(entries => {
     }
 });
 const mutationObserver = new MutationObserver(() => {
-    obscured = !!document.querySelector('dialog[open]:not(#coverDialog)');
+    obscured = !!document.querySelector('dialog[open]:not(#coverDialog):not(#petStudio)');
     if (obscured) resume();
     else chooseSlot();
 });
@@ -996,15 +1091,87 @@ slots.forEach(slot => {
     visibilityObserver.observe(slot);
     mutationObserver.observe(slot, { attributes: true, attributeFilter: ['data-animal', 'data-dog-model', 'data-cat-model', 'data-small-pet-model', 'hidden'] });
     slot.addEventListener('pointermove', event => {
-        if (event.pointerType !== 'mouse' || slot !== activeSlot || reducedMotion.matches) return;
-        const rect = slot.getBoundingClientRect(); tilt = ((event.clientX - rect.left) / rect.width - 0.5) * 0.45;
+        if (event.pointerType !== 'mouse' || slot !== activeSlot || still() || drag) return;
+        const rect = slot.getBoundingClientRect();
+        gazeX = (event.clientX - rect.left)/rect.width*2-1;
+        gazeY = (event.clientY - rect.top)/rect.height*2-1;
+        tilt = slot === studioSlot ? 0 : gazeX*.16;
     });
-    slot.addEventListener('pointerleave', () => { tilt = 0; });
-    slot.querySelector('[data-pet-rotate]')?.addEventListener('click', () => {
-        rotation += Math.PI / 2;
-        if (reducedMotion.matches) enginePromise?.then(engine => engine?.draw(0, true));
-    });
+    slot.addEventListener('pointerleave', () => { tilt = gazeX = gazeY = 0; });
+    slot.querySelector('[data-pet-rotate]')?.addEventListener('click', () => turn(Math.PI/2));
 });
+function turn(angle) {
+    rotation += angle;
+    if (still()) resume();
+}
+if (studioSlot && homeSlot) {
+    const pauseButton = document.getElementById('studioPause');
+    const greetButton = document.getElementById('studioGreet');
+    function setPaused(value) {
+        paused = value;
+        studio.classList.toggle('is-paused',paused);
+        pauseButton.setAttribute('aria-label',paused ? 'Продолжить анимацию' : 'Приостановить анимацию');
+        if (studio.open) resume(true);
+    }
+    function greet() {
+        if (activeSlot !== studioSlot || !canDraw()) return;
+        // Bring the pet back to face the viewer by the shortest turn.
+        rotation = Math.round(rotation/(2*Math.PI))*2*Math.PI;
+        if (paused) {
+            // A single, still pose is also available with reduced motion.
+            greetingStart = clock-greetingStart < 1750 ? -Infinity : clock-670;
+            resume();
+        } else if (clock-greetingStart >= 1750) greetingStart = clock;
+    }
+    document.getElementById('openPetStudio').addEventListener('click', () => {
+        if (studio.open || activeSlot !== homeSlot || contextLost) return;
+        const {animal} = homeSlot.dataset;
+        for (const key of ['animal','dogModel','catModel','smallPetModel']) {
+            studioSlot.dataset[key] = homeSlot.dataset[key] || '';
+        }
+        greetButton.lastElementChild.textContent = ['🐶','🐕','🐱'].includes(animal) ? 'Дай лапу'
+            : animal === '🐊' ? 'Помаши' : 'Поиграть';
+        setPaused(reducedMotion.matches);
+        studio.showModal();
+    });
+    document.getElementById('studioClose').addEventListener('click', () => studio.close());
+    document.getElementById('studioTurn').addEventListener('click', () => turn(Math.PI/2));
+    pauseButton.addEventListener('click', () => setPaused(!paused));
+    greetButton.addEventListener('click',greet);
+    studio.addEventListener('keydown',event => {
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            turn((event.key === 'ArrowLeft' ? -1 : 1)*Math.PI/8);
+        }
+    });
+    studioSlot.addEventListener('pointerdown',event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        studioSlot.setPointerCapture(event.pointerId);
+        drag = {id:event.pointerId,x:event.clientX,angle:rotation,moved:false};
+        gazeX = gazeY = 0;
+    });
+    studioSlot.addEventListener('pointermove',event => {
+        if (drag?.id !== event.pointerId) return;
+        const dx = event.clientX-drag.x;
+        if (Math.abs(dx)<5 && !drag.moved) return;
+        drag.moved = true;
+        rotation = drag.angle + dx*2*Math.PI/studioSlot.clientWidth;
+        if (paused) resume();
+    });
+    studioSlot.addEventListener('pointerup',event => {
+        if (drag?.id === event.pointerId && !drag.moved) greet();
+    });
+    studioSlot.addEventListener('lostpointercapture',() => { drag = null; });
+    studio.addEventListener('close', () => {
+        // The trigger is temporarily hidden when its canvas moves to the dialog.
+        if (activeSlot === homeSlot && !studio.open &&
+            (document.activeElement === document.body || studio.contains(document.activeElement))) {
+            document.getElementById('openPetStudio').focus({preventScroll:true});
+        }
+    });
+    window.addEventListener('petcare:account-reset', () => studio.close());
+    reducedMotion.addEventListener('change', () => setPaused(reducedMotion.matches));
+}
 document.querySelectorAll('.page').forEach(page => mutationObserver.observe(page, { attributes: true, attributeFilter: ['style'] }));
 document.addEventListener('visibilitychange', resume);
 reducedMotion.addEventListener('change', resume);
