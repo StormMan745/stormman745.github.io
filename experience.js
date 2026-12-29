@@ -332,6 +332,7 @@
         container.dataset.sky = scene;
         const group = covers.get(scene)?.group;
         container.classList.toggle('nature-sky', group === 'nature');
+        container.classList.toggle('painted-sky', group === 'places' || (group === 'classic' && scene !== 'photo'));
         container.classList.toggle('depth-sky', group === 'depth');
         const artwork = document.getElementById('landscape-' + scene);
         const layer = container.querySelector('.cover-art');
@@ -339,7 +340,6 @@
             container.querySelector('.depth-view')?.remove();
             if (artwork && group === 'depth') buildDepthView(layer.closest('.pet-landscape'),artwork);
         }
-        container.classList.toggle('illustrated-sky', !!artwork && scene !== 'peaks' && scene !== 'sea');
         if (artwork) layer.setAttribute('href', '#' + artwork.id);
         else layer.removeAttribute('href');
     }
