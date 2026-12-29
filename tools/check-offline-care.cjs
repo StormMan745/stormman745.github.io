@@ -1436,13 +1436,15 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const home=page.locator('.studio-welcome'),modal=page.locator('#coverDialog');
     const open=()=>page.locator('#coverOpen').click();
     const places=['fjord','lavender','bamboo','dunes','blossom','balloons','autumn','winter','savanna','city','aurora','space'];
-    const depth=['islands','reef','lights','mill','harbor','falls','rail','orbit'];
-    const nature=['alpine','sunset','grove','lodge'];
+    const depth=['express','wheel','camp','biplane','jelly','castle','canyon','pond','observatory','fairy','harbor','falls','rail','orbit','islands','reef','lights','mill'];
+    const atlases=['sunlit-trails','quiet-waters','afterglow','wild-places'];
+    const nature=['meadow','lagoon','vineyard','redwoods','cascade','marina','lotus','baikal','mesa','cape','galaxy','drizzle','alpine','sunset','grove','lodge'];
     const group=name=>depth.includes(name)?'depth':nature.includes(name)?'nature':places.includes(name)?'places':'classic';
     const filter=group=>modal.locator('[data-collection="'+group+'"]').click();
     const choose=async name=>{
       const option=modal.locator('[data-cover="'+name+'"]');
-      if(!await option.isVisible())await filter(group(name));
+      if(await modal.locator('#coverChoices').getAttribute('data-group')!==group(name))await filter(group(name));
+      for(let i=0;i<3&&!await option.isVisible();i++)await modal.locator('#coverPager button').last().click();
       await option.click();
     };
     const save=async()=>{await modal.locator('#coverSave').click();await modal.waitFor({state:'hidden'});};
@@ -1453,13 +1455,44 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await modal.locator('[data-pet-scene=cover] canvas').waitFor();
     for (const [width,height] of [[320,568],[375,667],[1180,720],[1440,900],[390,844]]) {
       await page.setViewportSize({width,height});
-      for (const [collection,count] of [['classic',8],['places',12],['nature',4],['depth',8]]) {
+      for (const [collection,count] of [['classic',8],['places',12],['nature',4],['depth',6]]) {
         await filter(collection);
         assert.equal(await modal.locator('[data-cover]:visible').count(),count);
+        assert.equal(await modal.locator('#coverPager').isVisible(),['nature','depth'].includes(collection));
         assert(await modal.locator('#coverChoices').evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),'Cover grid '+collection+' at '+width);
+        assert(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Cover dialog at '+width);
       }
     }
+    const visible=()=>modal.locator('[data-cover]:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.cover));
+    for(const [collection,scenes,count] of [['nature',nature,4],['depth',depth,6]]){
+      await filter(collection);
+      await modal.locator('#coverPager button').first().click();
+      assert.deepEqual(await visible(),scenes.slice(-count),'Previous wraps to the last page');
+      await modal.locator('#coverPager button').last().click();
+      assert.deepEqual(await visible(),scenes.slice(0,count));
+      assert.equal(await modal.locator('.cover-preview').getAttribute('data-sky'),original);
+    }
     const crops=new Set();
+    // Swiping changes only the page. A quick stationary tap then selects once,
+    // even on browsers that suppress a synthetic click after a gesture.
+    await filter('nature');
+    const gesture=await modal.locator('#coverChoices').evaluate(grid=>{
+      function touch(target,type,x,y) {
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        const point={clientX:x,clientY:y};
+        Object.assign(event,{touches:type==='touchstart'?[point]:[],changedTouches:[point]});
+        target.dispatchEvent(event);
+      }
+      const current=grid.querySelector('[data-cover=lagoon]');
+      touch(current,'touchstart',215,330);touch(current,'touchend',80,331);
+      const art=grid.querySelector('[data-cover=baikal]');
+      const rect=art.getBoundingClientRect();
+      let clicks=0;
+      art.addEventListener('click',()=>clicks++,{once:true});
+      for(const type of ['touchstart','touchend'])touch(art,type,rect.x+rect.width/2,rect.y+rect.height/2);
+      return [grid.dataset.page,art.getAttribute('aria-pressed'),clicks];
+    });
+    assert.deepEqual(gesture,['1','true',1]);
     for (const scene of ['morning','day','dusk','night',...artwork,...nature,'day']) {
       await choose(scene);
       assert.equal(await modal.locator('.cover-preview').getAttribute('data-sky'),scene);
@@ -1473,9 +1506,9 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
             const s=getComputedStyle(el,'::before');
             return {url:s.backgroundImage,pos:s.backgroundPosition,w:parseFloat(s.width),h:parseFloat(s.height),width:el.clientWidth,height:el.clientHeight};
           });
-          assert.match(crop.url,/wild-places\.webp/);
+          assert(crop.url.includes(atlases[Math.floor(nature.indexOf(scene)/4)]+'.webp'),scene);
           assert(crop.w>=crop.width&&crop.h>=crop.height);
-          crops.add(crop.pos);
+          crops.add(crop.url+crop.pos);
         }
         if(depth.includes(scene)&&target==='.cover-preview'){
           const planes=modal.locator(target+' .depth-plane');
@@ -1487,7 +1520,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       }
       assert.equal(await home.getAttribute('data-sky'),original);
     }
-    assert.equal(crops.size,4);
+    assert.equal(crops.size,nature.length);
     await page.keyboard.press('Escape');
     await home.locator('canvas').waitFor();
     assert.equal(await home.getAttribute('data-sky'),original);
@@ -1496,7 +1529,19 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const preview=modal.locator('.cover-preview');
     const homeEffect=home.locator('.sky-weather i').first();
     assert.equal(await homeEffect.evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
+    for (const [width,height] of [[320,568],[375,667],[1180,720],[390,844]]){
+      await page.setViewportSize({width,height});
+      for (const scene of ['redwoods','express']){
+        await choose(scene);
+        assert(await modal.evaluate(el=>{
+          const grid=el.querySelector('#coverChoices');
+          return grid.scrollHeight<=grid.clientHeight+1 && el.scrollHeight<=el.clientHeight+1;
+        }),'Both rows and save button fit with motion controls at '+width+' for '+scene);
+      }
+    }
     const detail={islands:'.sky-stream',reef:'.sky-swim',lights:'.sky-float',mill:'.sky-rotor',
+      express:'.roam-track',wheel:'.roam-wheel',camp:'.roam-fire',biplane:'.roam-plane',jelly:'.roam-jelly',
+      castle:'.roam-flag',canyon:'.roam-road',pond:'.roam-dragonfly',observatory:'.roam-scope',fairy:'.roam-butterfly',
       falls:'.sky-foam',harbor:'.sky-beam',rail:'.sky-cable',orbit:'.moon-orbit i'};
     for(const scene of ['day',...places,...nature,...depth]){
       await choose(scene);
@@ -1509,7 +1554,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
         assert.notEqual(await node.evaluate(el=>getComputedStyle(el).animationName),'none',scene+' detail');
       }
     }
-    for(const scene of ['blossom','lodge','mill']){
+    for(const scene of ['blossom','lodge','drizzle','wheel','mill']){
       await choose(scene);
       await modal.locator('#coverMotion').uncheck();
       assert.equal(await preview.locator('.sky-weather').count(),0);
@@ -1538,7 +1583,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       assert.equal(await page.locator('body').getAttribute('data-scenery'),null);
       assert.equal(await home.locator('.depth-view').count(),0);
       assert.deepEqual(errors,[]);
-      console.log('PASS: all 32 covers, responsive filters, depth, camera, animations, reduced motion and account reset.');
+      console.log('PASS: all 54 covers, responsive filters, depth, camera, animations, reduced motion and account reset.');
       return;
     }
     await page.locator('#homePage [data-kind=features]').click();
@@ -1572,20 +1617,29 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await open();await choose('lodge');await save();
     await page.reload();await home.waitFor();
     assert.equal(await home.getAttribute('data-sky'),'lodge');
-    assert(await page.evaluate(async()=>{
-      const image=new Image();image.src='/assets/wild-places.webp';
+    for(const atlas of atlases)assert(await page.evaluate(async name=>{
+      const image=new Image();image.src='/assets/'+name+'.webp';
       await image.decode();return image.naturalWidth>1500;
-    }),'Offline nature atlas');
+    },atlas),'Offline nature atlas '+atlas);
     await open();
     assert.equal(await modal.locator('[data-collection=nature]').getAttribute('aria-pressed'),'true');
-    await modal.locator('#coverCancel').click();
-    await open();await choose('islands');await modal.locator('#coverMotion').uncheck();await save();
+    assert(await modal.locator('[data-cover=lodge]').isVisible());
+    await choose('galaxy');await save();
+    await page.reload();await home.waitFor();
+    assert.equal(await home.getAttribute('data-sky'),'galaxy');
+    await open();assert(await modal.locator('[data-cover=galaxy]').isVisible());
+    await choose('islands');await save();
     await page.reload();await home.waitFor();
     assert.equal(await home.getAttribute('data-sky'),'islands');
+    await open();assert(await modal.locator('[data-cover=islands]').isVisible());
+    await choose('fairy');await modal.locator('#coverMotion').uncheck();await save();
+    await page.reload();await home.waitFor();
+    assert.equal(await home.getAttribute('data-sky'),'fairy');
     assert.equal(await home.locator('.depth-plane').count(),4);
     assert.equal(await home.locator('.depth-world').evaluate(el=>getComputedStyle(el).animationName),'none');
     await open();
     assert.equal(await modal.locator('[data-collection=depth]').getAttribute('aria-pressed'),'true');
+    assert(await modal.locator('[data-cover=fairy]').isVisible());
     assert(!await modal.locator('#coverMotion').isChecked());
     await modal.locator('#coverCancel').click();
     await page.emulateMedia({reducedMotion:'reduce'});

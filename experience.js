@@ -180,11 +180,19 @@
         places: {fjord:'Фьорд', lavender:'Лаванда', bamboo:'Бамбук', dunes:'Дюны',
             blossom:'Сакура', balloons:'Полёт', autumn:'Осень', winter:'Зима',
             savanna:'Саванна', city:'Город', aurora:'Сияние', space:'Космос'},
-        nature: {alpine:'Горное озеро', sunset:'Тихий океан', grove:'Золотая роща', lodge:'Вечер в горах'},
-        depth: {harbor:'Свет маяка', falls:'Лесной водопад', rail:'Канатная дорога', orbit:'Лунная орбита',
+        nature: {meadow:'Ромашковый луг', lagoon:'Голубая лагуна', vineyard:'Виноградники', redwoods:'Секвойи',
+            cascade:'Лесная заводь', marina:'У причала', lotus:'Лотосы', baikal:'Лёд Байкала',
+            mesa:'Красные скалы', cape:'На краю мыса', galaxy:'Млечный Путь', drizzle:'После дождя',
+            alpine:'Горное озеро', sunset:'Тихий океан', grove:'Золотая роща', lodge:'Вечер в горах'},
+        depth: {express:'Горный экспресс', wheel:'Колесо обозрения', camp:'У костра',
+            biplane:'Выше облаков', jelly:'Светящиеся медузы', castle:'Снежный замок',
+            canyon:'Дорога в каньон', pond:'Над прудом', observatory:'Обсерватория', fairy:'Лесная сказка',
+            harbor:'Свет маяка', falls:'Лесной водопад', rail:'Канатная дорога', orbit:'Лунная орбита',
             islands:'Парящие острова', reef:'Коралловый риф', lights:'Небесные фонарики', mill:'Мельница'}
     };
     const shortNames = {harbor:'Маяк', falls:'Водопад', rail:'Канатка', orbit:'Орбита',
+        express:'Экспресс', wheel:'Колесо', biplane:'Биплан', jelly:'Медузы', castle:'Замок',
+        canyon:'Каньон', observatory:'Телескоп', fairy:'Сказка', meadow:'Ромашки', lagoon:'Лагуна',
         islands:'Острова', reef:'Риф', lights:'Фонари'};
     const covers = new Map(Object.entries(collections).flatMap(([group,items]) =>
         Object.entries(items).map(([scene,name])=>[scene,{name,group}])));
@@ -192,8 +200,12 @@
     const preview = coverDialog.querySelector('.cover-preview');
     const scenery = welcome.querySelector('.pet-landscape').cloneNode(true);
     preview.prepend(scenery.cloneNode(true));
+    const swatch = scenery.cloneNode(true);
+    swatch.querySelector('.cover-park').replaceChildren();
     const choices = document.getElementById('coverChoices');
     const filters = document.getElementById('coverCollections');
+    const pager = document.getElementById('coverPager');
+    const pageSize = {nature:4, depth:6};
     const motion = document.getElementById('coverMotion');
     const modelChoices = document.getElementById('dogChoices');
     const modelSearch = document.getElementById('dogSearch');
@@ -286,6 +298,11 @@
         fjord:'glints', lavender:'pollen', bamboo:'leaves', dunes:'dust', blossom:'petals', balloons:'pollen',
         autumn:'leaves', winter:'snow', savanna:'dust', city:'stars', aurora:'stars', space:'stars',
         alpine:'glints', sunset:'glints', grove:'leaves', lodge:'snow',
+        meadow:'pollen', lagoon:'glints', vineyard:'dust', redwoods:'pollen',
+        cascade:'spray', marina:'glints', lotus:'fireflies', baikal:'snow',
+        mesa:'dust', cape:'glints', galaxy:'stars', drizzle:'rain',
+        express:'pollen', wheel:'fireflies', camp:'embers', biplane:'dust', jelly:'bubbles',
+        castle:'snow', canyon:'dust', pond:'petals', observatory:'stars', fairy:'fireflies',
         harbor:'glints', falls:'spray', rail:'snow', orbit:'stars', islands:'pollen', reef:'bubbles', lights:'fireflies', mill:'pollen'
     };
     function setWeather(landscape, scene) {
@@ -433,23 +450,66 @@
         }
     }
 
-    function selectCollection(group) {
+    function selectCollection(group, page) {
         for (const tab of filters.children) tab.setAttribute('aria-pressed',String(tab.dataset.collection === group));
+        const scenes = Object.keys(collections[group]);
+        const size = pageSize[group] || scenes.length;
+        const total = Math.ceil(scenes.length / size);
+        const selected = Math.max(0, scenes.indexOf(draft.scene));
+        const current = page === undefined ? Math.floor(selected / size) : (page + total) % total;
+        const start = current * size;
+        const visible = new Set(scenes.slice(start, start + size));
         choices.dataset.group = group;
-        for (const option of choices.children) option.hidden = covers.get(option.dataset.cover).group !== group;
+        choices.dataset.page = current;
+        for (const option of choices.children) option.hidden = !visible.has(option.dataset.cover);
+        pager.hidden = total === 1 || choices.hidden;
+        pager.querySelector('span[role=status]').textContent = (start + 1) + '–' + (start + visible.size) + ' из ' + scenes.length;
     }
+    function turnCoverPage(step) {
+        if (pager.hidden || pager.inert || !draft) return;
+        selectCollection(choices.dataset.group, Number(choices.dataset.page) + step);
+        if (!reducedMotion.matches) choices.animate?.([
+            {opacity:.55, transform:'translateX(' + step * 12 + 'px)'}, {opacity:1, transform:'none'}
+        ], {duration:185, easing:ease});
+    }
+    pager.firstElementChild.addEventListener('click', () => turnCoverPage(-1));
+    pager.lastElementChild.addEventListener('click', () => turnCoverPage(1));
+    let swipeStart, lastSwipe = -Infinity;
+    choices.addEventListener('touchstart', event => {
+        swipeStart = !pager.hidden && event.touches.length === 1 ? event.touches[0] : null;
+    }, {passive:true});
+    choices.addEventListener('touchcancel', () => { swipeStart = null; }, {passive:true});
+    choices.addEventListener('touchend', event => {
+        if (!swipeStart) return;
+        const touch = event.changedTouches[0];
+        const dx = swipeStart.clientX - touch.clientX, dy = swipeStart.clientY - touch.clientY;
+        swipeStart = null;
+        if (Math.abs(dx) > Math.max(40, 1.5 * Math.abs(dy))) {
+            if (event.cancelable) event.preventDefault();
+            lastSwipe = event.timeStamp;
+            turnCoverPage(Math.sign(dx));
+        } else if (event.cancelable && event.timeStamp - lastSwipe < 500 && Math.hypot(dx, dy) < 10) {
+            // Chrome can consume the first tap after a fast swipe to stop a fling.
+            // Accept only a stationary tap ending on the same visible swatch.
+            const option = event.target.closest('[data-cover]');
+            if (option && option.contains(document.elementFromPoint(touch.clientX, touch.clientY))) {
+                event.preventDefault();
+                option.click();
+            }
+        }
+    }, {passive:false});
     filters.addEventListener('click', event => {
         const tab = event.target.closest('[data-collection]');
         if (tab && draft) selectCollection(tab.dataset.collection);
     });
     function buildChoices() {
-        for (const [scene, {name}] of covers) {
+        for (const [scene, {name,group}] of covers) {
             const option = document.createElement('button');
             option.type = 'button';
             option.dataset.cover = scene;
             const thumb = document.createElement('span');
             thumb.className = 'cover-thumb';
-            thumb.append(scenery.cloneNode(true));
+            thumb.append((group === 'classic' ? scenery : swatch).cloneNode(true));
             if (scene === 'auto') {
                 const night = document.createElement('span');
                 night.dataset.sky = 'night';
@@ -470,6 +530,7 @@
 
     function switchPanel(showModels) {
         choices.hidden = filters.hidden = showModels;
+        pager.hidden = showModels || !pageSize[choices.dataset.group];
         modelChoices.hidden = !showModels;
         modelSearch.parentElement.hidden = !showModels;
         if (showModels) {
@@ -572,7 +633,7 @@
     function coverBusy(busy, saving = false) {
         save.disabled = busy;
         save.textContent = saving ? 'Сохранение…' : 'Сохранить';
-        choices.inert = filters.inert = busy;
+        choices.inert = filters.inert = pager.inert = busy;
         modes.inert = modelChoices.inert = modelSearch.disabled = busy;
         document.getElementById('coverReplace').disabled = busy;
         model.disabled = motion.disabled = focus.disabled = busy;
