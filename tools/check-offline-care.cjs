@@ -316,6 +316,8 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const original=await canvas.elementHandle();
     // Keep focus outlines and the floating orbit controls out of pose comparisons.
     const frame=async()=>{
+      // WebKit can present the previous WebGL buffer until the next paint.
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
       const {x,y,width,height}=await studio.locator('canvas').boundingBox();
       return page.screenshot({clip:{x:x+width*.22,y:y+height*.09,width:width*.56,height:height*.72}});
     };
@@ -354,6 +356,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await studio.locator('#studioGreet').click();
     const paw=await frame();
     assert(!rest.equals(paw),'Gesture must change the pose');
+    await page.waitForTimeout(200);
     assert(paw.equals(await frame()),'Reduced motion must keep the pose still');
     await page.keyboard.press('ArrowRight');
     const side=await frame();
@@ -383,7 +386,9 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await spin.click();
     await pause.click();
     assert.equal(await spin.getAttribute('aria-pressed'),'false','Pause stops automatic orbit');
-    assert((await frame()).equals(await frame()),'Pause must hold the pose');
+    const frozen=await frame();
+    await page.waitForTimeout(240);
+    assert(frozen.equals(await frame()),'Pause must hold the pose');
     await page.keyboard.press('Escape');
     await canvas.waitFor();
     assert(await original.evaluate(node=>node.closest('.hero-pet-scene')!==null));
