@@ -41,10 +41,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PetCare">
     <link rel="preload" as="script" href="assets/vendor/supabase/supabase-2.118.0.min.js">
-    <link rel="preload" as="script" href="app.bundle.js?v=f95d0e5bd949">
+    <link rel="preload" as="script" href="app.bundle.js?v=9865d7f5214f">
     <script src="frameguard.js"></script>
     <script src="install.js?v=20261227-recovery"></script>
-    <link rel="stylesheet" href="app.bundle.css?v=4fcc8a4da582">
+    <link rel="stylesheet" href="app.bundle.css?v=26731e211bc1">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -335,6 +335,359 @@
                 <ellipse cx="598" cy="224" rx="19" ry="6"/><ellipse cx="622" cy="213" rx="8" ry="3"/>
             </g>
         </g>
+        <!-- Landscapes are shared by the welcome card and its local picker. -->
+        <g id="skyGulls" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M0 0q8-2 13 5 1-7 12-10M25 14q5-1 9 3 2-6 10-7M42-13q6-2 10 2 0-5 8-7"/>
+        </g>
+        <linearGradient id="waterIce" x2="0" y2="1">
+            <stop stop-color="#b3eef1"/><stop offset="1" stop-color="#388ca5"/>
+        </linearGradient>
+        <g id="redCabin">
+            <path fill="#d35338" d="M0 0v-20l15-14 14 14V0Z"/>
+            <path fill="#a83734" d="M29 0v-21h32V0Z"/>
+            <path fill="#2c4858" d="M15-34h32l17 15H31Z"/>
+            <path fill="none" stroke="#fff4e5" stroke-width="4" d="M-2-17 15-34 31-18h32"/>
+            <path fill="#ffecc6" d="M6-17h6v7H6zm10 0h6v17h-6zm21 3h7v8h-7zm12 0h7v8h-7Z"/>
+        </g>
+        <g id="landscape-fjord">
+            <circle cx="386" cy="68" r="44" fill="#ffffda"/>
+            <path fill="#94bcca" d="M0 88 209 39 333 131 436 79 505 91 640 30V170H0Z"/>
+            <path fill="#5e8ca7" d="M0 98 144 47 256 84 310 36 382 119 483 134 553 54 638-4 640 171H0Z"/>
+            <path fill="#40708e" d="M310 36 271 119 327 94 390 137 381 115ZM555 57 527 112 638 28 638-4Z"/>
+            <path fill="#f3f8f6" d="M225 85 310 36 382 119 325 80 325 91 304 69 271 89 282 75ZM553 54 638-4 572 72 572 61 512 112Z"/>
+            <path fill="#226275" d="M0 82Q203 116 319 144L514 148 643 40V160H0Z"/>
+            <path fill="url(#waterIce)" d="M0 150H640V260H0Z"/>
+            <path fill="#508ca6" opacity=".58" d="M0 150H310L244 210ZM387 155 640 148V229L518 182Z"/>
+            <path fill="#234f59" d="M0 130 300 139 401 158 361 169H0Z"/>
+            <use href="#redCabin" transform="translate(288 148) scale(.86)"/>
+            <use href="#redCabin" transform="translate(344 156) scale(.56)"/>
+            <path fill="#b9e8e7" d="M0 221Q239 205 404 206T640 176V260H0Z"/>
+            <path fill="#336c6c" d="M0 239Q218 220 304 245Q359 199 446 218Q527 232 648 179V260H0Z"/>
+            <path stroke="#effefa" stroke-width="2.8" stroke-linecap="round" fill="none" d="M314 173h34m21 0h24m-26 8h52m-89 3h21m-43 8h71m200-23h28m-205 30h47"/>
+            <g fill="#194758">
+                <use href="#coverPine" transform="translate(611 106) scale(1.35)"/>
+                <use href="#coverPine" transform="translate(579 161) scale(.76)"/>
+                <use href="#coverPine" transform="translate(241 64) scale(.93)"/>
+            </g>
+            <use href="#skyGulls" x="378" y="49" color="#25455b"/>
+        </g>
+        <linearGradient id="purpleRows" x2="0" y2="1">
+            <stop stop-color="#efadc6"/><stop offset=".55" stop-color="#aa79cb"/><stop offset="1" stop-color="#7547a0"/>
+        </linearGradient>
+        <g id="cypressTree">
+            <path d="M0 0v-38" stroke="#5d4344" stroke-width="4"/>
+            <path d="M0-12Q-21-9 0-85Q20-9 0-12" fill="#374c57"/>
+            <path d="M-5-13Q-16-18 0-85L-2-28Z" fill="#658384"/>
+        </g>
+        <g id="landscape-lavender">
+            <circle cx="337" cy="74" r="53" fill="#ffe6aa" opacity=".27"/><circle cx="337" cy="74" r="39" fill="#fff5c9"/>
+            <path fill="#e69b9c" d="M0 129Q116 66 241 115T425 104Q537 51 646 90V168H0Z"/>
+            <path fill="#ae7392" d="M0 137Q279 88 397 127Q550 148 643 86V185H0Z"/>
+            <path fill="#665586" d="M0 147Q179 161 286 126T484 137L640 99V190H0Z"/>
+            <path fill="#799375" d="M0 180Q174 102 373 136Q534 154 640 122V200H0Z"/>
+            <use href="#cypressTree" transform="translate(309 135) scale(.66)"/>
+            <use href="#cypressTree" transform="translate(319 137) scale(.9)"/>
+            <use href="#cypressTree" transform="translate(411 143) scale(.78)"/>
+            <path fill="#ffddaa" d="M328 141v-24l16-15 17 15v23Z"/>
+            <path fill="#b56760" d="m344 102 40 1 18 15h-43l-15-13-16 14-3-3Z"/>
+            <path fill="#e79d7b" d="M359 118h40v25h-40Z"/>
+            <path fill="#453e61" d="M342 143v-14a4 4 0 0 1 8 0v14zm-8-24h5v6h-5zm33 5h6v8h-6zm16 0h6v8h-6Z"/>
+            <path fill="#ffe4a0" d="M0 166Q225 134 375 140T640 161V260H0Z"/>
+            <path fill="#614b87" d="M0 166Q264 134 379 151Q551 173 640 141V260H0Z"/>
+            <path fill="url(#purpleRows)" d="M10 260Q186 159 323 148Q197 167 119 260Zm152 0Q239 165 338 149Q243 185 236 260Zm124 0Q286 177 354 149Q330 170 376 260Zm133 0Q349 176 372 151Q373 172 552 260Zm221-31Q533 225 395 155Q516 193 640 173Z"/>
+            <path fill="none" stroke="#e9b6ee" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 7" d="M316 267Q295 194 347 154M473 262Q372 190 371 159M210 258Q224 201 286 175"/>
+            <use href="#cypressTree" transform="translate(592 182) scale(1.42)"/>
+            <use href="#cypressTree" transform="translate(618 174) scale(1.09)"/>
+            <use href="#skyGulls" x="367" y="56" color="#7b4c74"/>
+        </g>
+        <g id="bambooStem">
+            <path d="M0 302Q5 135 50-42" stroke="#246052" stroke-width="16" fill="none"/>
+            <path d="M-5 217l19 2m-11-67 20 3m-6-69 17 4m-5-70 18 5" stroke="#7ea56b" stroke-width="4" fill="none"/>
+            <path d="M18 146Q-6 97-76 78Q-34 96 24 154ZM19 140Q-22 135-39 91Q-26 132 19 140ZM8 104Q-35 77-24 34Q-15 58 8 104ZM31 77Q91 32 91 5Q48 20 31 77ZM32 84Q66 37 108 66Q72 64 32 84ZM9 204Q-23 169-79 196Q-28 195 9 204ZM10 203Q-23 189-49 225Q-24 208 10 203Z" fill="#215845"/>
+        </g>
+        <g id="landscape-bamboo">
+            <circle cx="349" cy="73" r="44" fill="#ffb47c"/>
+            <path d="M0 165 205 102Q256 4 282 62Q307 117 343 96Q377 45 393 81Q439 159 480 78Q504-11 523 36Q542 98 643 43V205H0Z" fill="#7fb5a0"/>
+            <path fill="#539483" d="M0 134Q288 78 322 145Q361 149 424 87Q459 57 479 127Q492 145 571 60L640 73V171H0Z"/>
+            <path fill="#d0edcd" d="M0 149H640V260H0Z"/>
+            <path fill="#246d65" d="M0 110Q222 62 301 154H0ZM398 152Q550 98 654 54V156Z"/>
+            <path d="M288 156Q350 70 419 157L413 161Q353 97 294 161Z" fill="#953e31"/>
+            <path d="M289 153V134M311 135V117M338 123V104M365 124V105M392 136V117M414 153V134M284 140Q347 70 418 140" stroke="#d0523d" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path d="M297 165Q355 223 412 165Q361 245 297 165Z" fill="#6fb6a4"/>
+            <path d="M248 176h64m11-9h49m-80 17h51m15 4h53m-84 11h29m8-18h14" stroke="#fffae5" stroke-width="3" stroke-linecap="round"/>
+            <path fill="#76a765" d="M0 175Q95 212 235 198Q310 205 359 231Q405 201 531 196L640 133V260H0Z"/>
+            <path fill="#377b53" d="M0 254Q222 207 304 239Q403 274 544 219L640 154V260H0Z"/>
+            <use href="#bambooStem" transform="translate(568 -18)"/>
+            <use href="#bambooStem" transform="translate(603 18) rotate(-8)"/>
+            <use href="#bambooStem" transform="translate(271 17) scale(-1 1)"/>
+            <path fill="none" stroke="#fffcea" stroke-width="4" stroke-linecap="round" d="M317 53q19-3 27 9q0-12 15-20M360 76q9 0 15 7 0-7 11-11"/>
+        </g>
+        <g id="desertPalm">
+            <path d="M0 6Q25-52 13-118Q41-36 12 7Z" fill="#733d41"/>
+            <path d="M15-108Q-29-177-77-123Q-13-140 15-108Q-52-134-45-70Q-24-108 15-108Q44-149 100-109Q62-162 25-122Q55-184 16-171Q26-146 15-121Q-4-188-47-176Q-4-153 15-108ZM16-112Q67-133 62-68Q43-106 16-112Z" fill="#553651"/>
+        </g>
+        <g id="landscape-dunes">
+            <circle cx="365" cy="86" r="71" fill="#ffe397" opacity=".3"/>
+            <circle cx="365" cy="86" r="54" fill="#fff3bb"/>
+            <path fill="#c46155" d="M0 128 238 109 268 81 282 90 303 85 376 136 470 121 526 76 555 99 615 48 640 56V179H0Z"/>
+            <path fill="#994752" d="M0 121Q171 159 280 111L381 157 505 119 556 142 640 86V205H0Z"/>
+            <path fill="#ffa75c" d="M0 175Q154 107 296 144Q356 157 392 146Q535 92 640 156V260H0Z"/>
+            <path fill="#ca5a46" d="M165 133Q259 110 357 168L479 207Q198 136 140 151ZM376 163Q523 110 641 151V183Q551 136 376 163Z"/>
+            <path fill="#ffd182" d="M0 211Q137 152 310 184Q391 187 497 167Q558 153 640 170V260H0Z"/>
+            <path fill="#e8864c" d="M0 191Q222 148 343 212Q483 250 640 168V260H0Z"/>
+            <path fill="#ac4941" d="M0 221Q215 163 344 216Q125 177 47 260H0Z"/>
+            <path fill="#72394b" d="M0 237Q195 189 319 249Q472 291 640 175V260H0Z"/>
+            <use href="#desertPalm" transform="translate(571 221) scale(.98)"/>
+            <use href="#desertPalm" transform="translate(593 225) rotate(18) scale(.6)"/>
+            <use href="#desertPalm" transform="translate(249 184) scale(-.73 .73)"/>
+            <use href="#skyGulls" x="331" y="71" color="#843e48"/>
+            <path d="M336 193q58 9 142-11m-137 18q32 7 55-2" stroke="#f8a754" stroke-linecap="round" stroke-width="3" fill="none"/>
+        </g>
+        <!-- Four independent depth planes per diorama, ordered from the horizon towards the viewer. -->
+        <radialGradient id="cloudPearl" cx=".35" cy=".1" r=".92">
+            <stop stop-color="#fffef7"/><stop offset=".52" stop-color="#fff6e2"/><stop offset=".83" stop-color="#f8d8ca"/><stop offset="1" stop-color="#ddaeb5"/>
+        </radialGradient>
+        <g id="softCloud">
+            <ellipse cy="6" rx="98" ry="33" fill="url(#cloudPearl)"/>
+            <circle cx="23" cy="-19" r="44" fill="url(#cloudPearl)"/>
+            <circle cx="-24" cy="-10" r="37" fill="url(#cloudPearl)"/>
+            <circle cx="-65" cy="3" r="27" fill="url(#cloudPearl)"/>
+            <ellipse cy="4" rx="75" ry="24" fill="url(#cloudPearl)"/>
+        </g>
+        <radialGradient id="plushGrass" cx=".29" cy=".19" r=".79">
+            <stop stop-color="#e1f98c"/><stop offset=".43" stop-color="#aed95f"/><stop offset=".8" stop-color="#53ae78"/><stop offset="1" stop-color="#298575"/>
+        </radialGradient>
+        <radialGradient id="mintTree" cx=".25" cy=".18" r=".88">
+            <stop stop-color="#e2ff99"/><stop offset=".35" stop-color="#7dcf71"/><stop offset=".79" stop-color="#218c6c"/><stop offset="1" stop-color="#1b665f"/>
+        </radialGradient>
+        <g id="softTree">
+            <ellipse rx="15" ry="5" fill="#397754" opacity=".45"/>
+            <path d="M0 0v-30" stroke="#755349" stroke-width="6" stroke-linecap="round"/>
+            <ellipse cy="-39" rx="19" ry="29" fill="url(#mintTree)"/>
+            <ellipse cx="-5" cy="-53" rx="5" ry="8" fill="#ffffcd" opacity=".46" transform="rotate(18 -5 -53)"/>
+        </g>
+        <linearGradient id="skyRock" x1="0" x2=".92" y2=".3">
+            <stop stop-color="#fba481"/><stop offset=".34" stop-color="#bb6e70"/><stop offset=".75" stop-color="#804c78"/><stop offset="1" stop-color="#584f83"/>
+        </linearGradient>
+        <linearGradient id="skyStream" x2="0" y2="1">
+            <stop stop-color="#75fafa"/><stop offset=".6" stop-color="#5adaff"/><stop offset="1" stop-color="#cbfffe" stop-opacity=".2"/>
+        </linearGradient>
+        <g id="skyIsland">
+            <path fill="url(#skyRock)" d="M-83 0Q-84 23-61 26Q-57 43-34 40Q-31 60-13 57Q-1 75 13 57Q36 56 41 36Q59 41 65 21Q84 16 84 0Z"/>
+            <path fill="#623363" opacity=".34" d="M-83 2Q-85 16-65 19L-50 26Q-42 17-28 25Q-12 34 10 26Q35 36 42 21Q59 31 80 10V1Z"/>
+            <ellipse rx="87" ry="21" fill="url(#plushGrass)"/>
+            <ellipse cx="-13" cy="-4" rx="29" ry="8" fill="#58d5de"/>
+            <path fill="url(#skyStream)" d="M-27 0Q-25 16-29 28L-35 93H-5L-9 24Q-11 6-5 1Z"/>
+            <path stroke="#fff" opacity=".74" stroke-width="3" stroke-linecap="round" fill="none" d="M-23 13l-2 23m5 17-1 17m7-66v27"/>
+            <use href="#softTree" transform="translate(-51 -6) scale(.8)"/>
+            <use href="#softTree" transform="translate(-33 -12) scale(.52)"/>
+            <use href="#softTree" transform="translate(57 -4) scale(.54)"/>
+            <path fill="#ffefca" d="M1 0v-30l18-21 17 21V0Z"/>
+            <path fill="#edb07a" d="M36-29h20V0H36Z"/>
+            <path fill="#cd4f42" d="M19-52h22l21 24H36Z"/>
+            <path stroke="#fa8052" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" d="M-3-27 18-51 37-27"/>
+            <path d="M12 0v-13a7 7 0 0 1 14 0V0Z" fill="#76474c"/>
+            <circle cx="18" cy="-31" r="5" fill="#6d7598"/><rect x="41" y="-19" width="10" height="11" rx="2" fill="#fff3b0"/>
+            <g fill="#fff7c0"><circle cx="-57" r="2"/><circle cx="-43" cy="5" r="2"/><circle cx="47" cy="6" r="3"/></g>
+        </g>
+        <g id="landscape-islands">
+            <g>
+                <circle cx="399" cy="66" r="50" fill="#ffefd7" opacity=".38"/><circle cx="399" cy="66" r="40" fill="#fff8d2"/>
+                <use href="#softCloud" transform="translate(471 73) scale(.64)"/>
+                <use href="#softCloud" transform="translate(219 84) scale(.82)"/>
+                <use href="#skyGulls" x="257" y="46" color="#43719b"/>
+            </g>
+            <g>
+                <use href="#skyIsland" transform="translate(565 93) scale(.44)"/>
+                <use href="#softCloud" transform="translate(597 143) scale(.7)"/>
+                <use href="#softCloud" transform="translate(242 189) scale(.77)"/>
+            </g>
+            <g class="sky-glide">
+                <use href="#skyIsland" transform="translate(345 104) scale(.84)"/>
+                <use href="#softCloud" transform="translate(307 185) scale(.49)"/>
+            </g>
+            <g>
+                <path fill="#f3c7c7" d="M0 225Q128 133 303 209T640 176V260H0Z"/>
+                <use href="#softCloud" transform="translate(570 229) scale(1.38)"/>
+                <use href="#softCloud" transform="translate(400 237) scale(1.2)"/>
+                <use href="#softCloud" transform="translate(230 251) scale(1.3)"/>
+                <use href="#softCloud" transform="translate(601 267) scale(.88)"/>
+            </g>
+        </g>
+        <radialGradient id="reefBubble" cx=".49" cy=".44" r=".55">
+            <stop stop-color="#f8ffff" stop-opacity=".04"/><stop offset=".76" stop-color="#9dffff" stop-opacity=".15"/>
+            <stop offset="1" stop-color="#cffeff" stop-opacity=".85"/>
+        </radialGradient>
+        <g id="airPearl">
+            <circle r="13" fill="url(#reefBubble)"/>
+            <path d="M-8-4q2-5 7-5" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/>
+            <circle cx="7" cy="5" r="1.7" fill="white"/>
+        </g>
+        <radialGradient id="reefFish" cx=".38" cy=".12" r=".95">
+            <stop stop-color="#ffeb8c"/><stop offset=".5" stop-color="#ffa03a"/><stop offset=".82" stop-color="#f8653c"/><stop offset="1" stop-color="#cd3d48"/>
+        </radialGradient>
+        <g id="goldFish">
+            <path fill="url(#reefFish)" d="M-18 0Q-52-37-48-11Q-45-4-48 12Q-51 30-18 0ZM-18-11Q-14-31 6-20L13-15Z"/>
+            <ellipse rx="30" ry="18" fill="url(#reefFish)"/>
+            <path d="M-20-13Q-19 1-24 11L-15 16Q-11 0-13-16ZM5-18Q15 0 3 18L13 16Q25 2 14-16Z" fill="#fff5df"/>
+            <circle cx="21" cy="-2" r="4" fill="#162745"/><circle cx="22" cy="-3.5" r="1.5" fill="#fff"/>
+            <path fill="url(#reefFish)" d="M4 3C-3-7-21 1-12 11Q-7 15 4 3"/>
+        </g>
+        <linearGradient id="fanCoral" x2=".8" y2="1">
+            <stop stop-color="#ffc38d"/><stop offset=".42" stop-color="#ff7774"/><stop offset="1" stop-color="#9e306e"/>
+        </linearGradient>
+        <g id="coralFan" stroke-linecap="round" fill="none">
+            <path d="M0 5Q-11-17 1-46T4-92M-4-16Q-37-21-38-59M-32-37Q-50-37-50-52M1-36Q35-36 35-68M17-40Q25-52 20-60M4-53Q-18-61-18-81M7-67Q24-71 26-86" stroke="url(#fanCoral)" stroke-width="12"/>
+            <path d="M-42-57l1 7m20-30v5M1-91v6m30 18-1 6" stroke="#ffdaa3" stroke-width="3"/>
+        </g>
+        <path id="kelpRibbon" d="M0 0Q-26-26-15-52T-27-110Q13-103 6-60T7 0Z"/>
+        <g id="reefKelp">
+            <use href="#kelpRibbon" fill="#088290"/>
+            <use href="#kelpRibbon" fill="#26b7ae" transform="rotate(32) scale(.8)"/>
+            <use href="#kelpRibbon" fill="#61d6b3" transform="rotate(-32) scale(.63)"/>
+        </g>
+        <g id="landscape-reef">
+            <g>
+                <path fill="#edfff8" opacity=".19" d="M379-1 180 260H234L403-1ZM445-1 342 260H379L459-1ZM476-1 457 260H585L499-1ZM414-1 287 250 435-1Z"/>
+                <path d="M0 178Q190 94 280 146T610 135L640 100V262H0Z" fill="#145780" opacity=".6"/>
+                <path d="M309 68l-13-4 3 7-2 7 12-6q16 5 20-2-9-8-20-2Zm30 8-8-3 1 4-1 5 8-3q11 4 15-1-8-6-15-2Zm-39 12-7-2v7l7-2q10 3 11-2-5-3-11-1Z" fill="#25628a"/>
+                <use href="#airPearl" transform="translate(338 47) scale(.42)"/>
+            </g>
+            <g>
+                <use href="#reefKelp" transform="translate(294 213) scale(.78)"/>
+                <use href="#reefKelp" transform="translate(545 212) scale(1.3)"/>
+                <use href="#coralFan" transform="translate(586 211)"/>
+                <path fill="#377491" d="M0 208Q223 137 355 207Q418 233 640 133V260H0Z"/>
+                <use href="#goldFish" transform="translate(535 78) scale(-.49 .49)"/>
+                <use href="#goldFish" transform="translate(570 104) scale(-.32 .32)"/>
+            </g>
+            <g class="sky-swim">
+                <use href="#goldFish" transform="translate(344 97) rotate(-8)"/>
+                <use href="#goldFish" transform="translate(323 134) scale(.56)"/>
+                <use href="#airPearl" transform="translate(393 70) scale(.52)"/>
+                <use href="#airPearl" transform="translate(403 48) scale(.87)"/>
+                <use href="#airPearl" transform="translate(382 34) scale(.34)"/>
+            </g>
+            <g>
+                <path fill="#6fbcbf" d="M0 225Q215 159 343 206T640 178V260H0Z"/>
+                <path fill="#295983" d="M0 197Q161 252 295 225T640 243V260H0Z"/>
+                <use href="#reefKelp" transform="translate(604 269) scale(1.28)"/>
+                <use href="#coralFan" transform="translate(302 267) rotate(-9) scale(.82)"/>
+                <use href="#coralFan" transform="translate(533 264) scale(.65)"/>
+                <use href="#reefKelp" transform="translate(363 265) scale(.63)"/>
+                <use href="#airPearl" x="581" y="139"/>
+                <use href="#airPearl" transform="translate(366 170) scale(.64)"/>
+                <use href="#airPearl" transform="translate(352 183) scale(.29)"/>
+            </g>
+        </g>
+        <radialGradient id="lanternGlow">
+            <stop stop-color="#ffe392" stop-opacity=".85"/><stop offset=".52" stop-color="#ffab46" stop-opacity=".37"/><stop offset="1" stop-color="#fd8745" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="lanternSilk" cx=".49" cy=".78" r=".89">
+            <stop stop-color="#fffcbe"/><stop offset=".36" stop-color="#ffd063"/><stop offset=".7" stop-color="#ff8142"/><stop offset="1" stop-color="#ec4651"/>
+        </radialGradient>
+        <g id="paperLantern">
+            <circle r="63" fill="url(#lanternGlow)"/>
+            <path fill="url(#lanternSilk)" d="M-21-19Q-20-26-12-27Q2-29 15-26Q24-24 22-10L14 20Q0 31-15 20Z"/>
+            <path d="M-8-26Q-11-8-5 20M9-26Q10-4 5 20" fill="none" stroke="#fff9a6" stroke-width="1.8" opacity=".53"/>
+            <ellipse cy="20" rx="14" ry="5" fill="#bd4640"/>
+            <ellipse cy="19" rx="11" ry="3" fill="#fff6ac"/>
+        </g>
+        <linearGradient id="lakeSunset" x2="0" y2="1">
+            <stop stop-color="#ea8690"/><stop offset=".47" stop-color="#915797"/><stop offset="1" stop-color="#372e6e"/>
+        </linearGradient>
+        <g id="landscape-lights">
+            <g>
+                <use href="#constellation" opacity=".73"/>
+                <path fill="#8a5489" d="M0 113Q152 103 220 70Q267 85 312 123Q345 137 421 107Q494 87 640 114V170H0Z"/>
+                <path fill="#533c79" d="M0 97Q200 73 370 154Q480 119 640 96V182H0Z"/>
+                <path fill="url(#lakeSunset)" d="M0 153H640V260H0Z"/>
+                <path d="M266 145h26m4 0h8m11 1h7m9-1h4m9 2h3m12 0h1m8 0h5m8-1h5m11 0h3m9-1h34m12-2h10" stroke="#ffda82" stroke-width="3" stroke-linecap="round"/>
+                <g stroke="#ffbf77" stroke-linecap="round" fill="none">
+                    <path d="M319 161h64m9 0h14m-66 6h28m-51 9h53m-32 6h41m-58 6h13m7 4h15m-4 7h21m27-26h31" stroke-width="3"/>
+                    <path d="M298 157h95m-45 18h42m-63 7h6m22 13h8m28-27h28m-81 38h12" stroke-width="1.5"/>
+                </g>
+            </g>
+            <g class="sky-glide">
+                <use href="#paperLantern" transform="translate(266 41) rotate(-8) scale(.46)"/>
+                <use href="#paperLantern" transform="translate(288 115) rotate(12) scale(.28)"/>
+                <use href="#paperLantern" transform="translate(389 34) rotate(7) scale(.31)"/>
+                <use href="#paperLantern" transform="translate(405 114) scale(.26)"/>
+                <use href="#paperLantern" transform="translate(438 66) rotate(7) scale(.5)"/>
+                <use href="#paperLantern" transform="translate(569 68) rotate(10) scale(.68)"/>
+                <use href="#paperLantern" transform="translate(603 107) rotate(-9) scale(.32)"/>
+            </g>
+            <g>
+                <use href="#paperLantern" transform="translate(343 79) rotate(-10) scale(1.09)"/>
+                <use href="#paperLantern" transform="translate(383 121) rotate(6) scale(.48)"/>
+                <use href="#paperLantern" transform="translate(537 126) rotate(-6) scale(.54)"/>
+                <path fill="#372859" d="M0 186Q180 152 310 204Q371 226 426 210Q552 178 640 123V260H0Z"/>
+            </g>
+            <g fill="#191c3b">
+                <use href="#coverPine" transform="translate(596 84) scale(1.61)"/>
+                <use href="#coverPine" transform="translate(555 148) scale(.88)"/>
+                <use href="#coverPine" transform="translate(237 102) scale(1.26)"/>
+                <path d="M0 231Q200 182 320 223Q416 260 640 202V260H0Z"/>
+                <g fill="#ffdb75">
+                    <circle cx="337" cy="214" r="2"/><circle cx="350" cy="229" r="3"/>
+                    <circle cx="399" cy="213" r="1.8"/><circle cx="575" cy="153" r="3.3"/><circle cx="563" cy="171" r="2"/>
+                    <circle cx="314" cy="187" r="3.5"/><circle cx="294" cy="191" r="1.6"/>
+                    <circle cx="386" cy="94" r="1.7"/><circle cx="318" cy="119" r="2.4"/>
+                </g>
+            </g>
+        </g>
+        <linearGradient id="millStone">
+            <stop stop-color="#f8be87"/><stop offset=".29" stop-color="#fff5c3"/><stop offset=".72" stop-color="#ffc38b"/><stop offset="1" stop-color="#b97053"/>
+        </linearGradient>
+        <g id="millSail">
+            <path fill="#fffcdb" stroke="#874336" stroke-width="2.4" d="M-1-55H13V-13H-1Z"/>
+            <path fill="none" stroke="#c88050" stroke-width="2" d="M0-45h13M0-36h13M0-27h13M0-18h13"/>
+            <path stroke="#843e38" stroke-width="4" d="M0-57V1"/>
+        </g>
+        <g id="millFlower">
+            <path d="M0 2v31q0-20 13-21Q13 25 0 30Q-15 21-14 12Q-6 10 0 25" fill="#33855b"/>
+            <path d="M0-7Q13-21 11-2Q9 11 0 11Q-12 8-11-10Q-9-17 0-7Z" fill="url(#lanternSilk)"/>
+        </g>
+        <g id="landscape-mill">
+            <g>
+                <use href="#softCloud" transform="translate(243 71) scale(.76)"/>
+                <use href="#softCloud" transform="translate(506 92) scale(1.21)"/>
+                <use href="#skyGulls" x="385" y="46" color="#43719b"/>
+                <path fill="#78b7a3" d="M0 129Q124 66 242 123Q340 155 419 112Q537 49 640 106V220H0Z"/>
+            </g>
+            <g>
+                <path fill="url(#plushGrass)" d="M0 147Q127 56 391 158Q490 213 640 109V260H0Z"/>
+                <use href="#softTree" transform="translate(270 140) scale(.91)"/>
+                <use href="#softTree" transform="translate(400 150) scale(.64)"/>
+            </g>
+            <g>
+                <path fill="url(#millStone)" d="M315 154 330 78H363L376 157Q348 166 315 154Z"/>
+                <path fill="url(#skyRock)" d="M322 82Q341 31 369 82Q348 88 322 82Z"/>
+                <path d="M337 159v-17a8 8 0 0 1 16 0v18ZM340 103h11v14h-11Z" fill="#6c4740"/>
+                <path d="M319 124Q341 130 371 126" fill="none" stroke="#da774c" stroke-width="4"/>
+                <g transform="translate(345 83) rotate(23)">
+                    <g class="sky-rotor">
+                        <use href="#millSail"/><use href="#millSail" transform="rotate(90)"/>
+                        <use href="#millSail" transform="rotate(180)"/><use href="#millSail" transform="rotate(270)"/>
+                    </g>
+                    <circle r="8" fill="url(#lanternSilk)" stroke="#874336" stroke-width="3"/>
+                </g>
+                <path fill="url(#plushGrass)" d="M0 192Q265 166 422 150Q578 134 640 101V260H0Z"/>
+                <path fill="#ffe59e" d="M343 157Q445 181 385 206Q367 235 488 260H317Q296 230 351 201Q419 176 343 157Z"/>
+                <use href="#softTree" transform="translate(574 179) scale(1.41)"/>
+                <use href="#softTree" transform="translate(616 164) scale(1.04)"/>
+            </g>
+            <g>
+                <path fill="url(#plushGrass)" d="M0 183Q240 166 346 231Q504 171 640 193V260H0Z"/>
+                <use href="#millFlower" transform="translate(263 212) rotate(-20)"/>
+                <use href="#millFlower" transform="translate(291 230) rotate(27) scale(.8)"/>
+                <use href="#millFlower" transform="translate(579 202) rotate(14)"/>
+                <use href="#millFlower" transform="translate(601 236) rotate(24) scale(1.45)"/>
+                <use href="#millFlower" transform="translate(552 232) rotate(-24) scale(.94)"/>
+                <use href="#millFlower" transform="translate(377 242) rotate(8)"/>
+                <use href="#millFlower" transform="translate(351 227) rotate(-12) scale(.67)"/>
+            </g>
+        </g>
     </defs>
 </svg>
 <div class="app">
@@ -447,6 +800,11 @@
             <strong id="coverPetName"></strong>
             <div class="pet-scene" data-pet-scene="cover" hidden><span class="pet-scene-fallback"></span></div>
         </div>
+        <div id="coverCollections" role="group" aria-label="Коллекция заставок">
+            <button type="button" data-collection="classic" aria-controls="coverChoices">Основные</button>
+            <button type="button" data-collection="places" aria-controls="coverChoices">Пейзажи</button>
+            <button type="button" data-collection="depth" aria-controls="coverChoices"><span data-icon="cube" aria-hidden="true"></span>3D-фоны</button>
+        </div>
         <div id="coverChoices" role="group" aria-label="Выберите фон"></div>
         <div class="dog-search" hidden>
             <span data-icon="search" aria-hidden="true"></span>
@@ -459,6 +817,7 @@
             <button id="coverReplace" type="button">Заменить фото</button>
             <label>Кадр<input type="range" id="coverFocus" min="0" max="100" step="1" value="50" aria-label="Положение фотографии"></label>
         </div>
+        <label class="cover-model" hidden><span>Движение фона</span><input type="checkbox" id="coverMotion" role="switch" checked></label>
         <label class="cover-model"><span>Показывать питомца в 3D</span><input type="checkbox" id="coverModel" role="switch" checked></label>
         <p id="coverHint" aria-live="polite"></p>
         <footer class="cover-footer">
@@ -491,7 +850,9 @@
                         <path d="M26 3A19 19 0 1 0 43 29Q15 33 26 3"/><use href="#twinkle" x="37" y="13"/>
                     </g>
                 </svg>
-                <span id="todayDate"></span>
+                <button type="button" class="home-calendar" data-pc-click="calendar-open" title="Открыть календарь напоминаний">
+                    <span data-icon="calendar"></span><span id="todayDate"></span><span data-icon="forward"></span>
+                </button>
             </div>
             <div class="header-actions">
                 <button type="button" class="history-open-button" data-pc-click="history-open" data-history-type="all" aria-label="Открыть историю записей"><span data-icon="history"></span>История</button>
@@ -908,6 +1269,10 @@
                 <h3>Медицинская карточка</h3>
                 <button type="button" class="home-reminders-link" data-pc-click="pet-edit-health">Изменить</button>
             </div>
+            <div id="passportEmpty" hidden>
+                <span data-icon="health"></span>
+                <p>Укажите аллергии, лекарства и контакты клиники, чтобы они были под рукой.</p>
+            </div>
             <div class="passport-grid">
                 <div><small>Аллергии</small><strong id="healthAllergies">Не указаны</strong></div>
                 <div><small>Постоянные лекарства</small><strong id="healthMedications">Не указаны</strong></div>
@@ -1106,18 +1471,28 @@
             <button type="button" data-phone-jump="pushSettingsCard"><span data-icon="reminders"></span>Уведомления</button>
         </div>
         <section class="reminders-active">
-            <h3 class="section-title"><svg class="stat-illustration" viewBox="0 0 72 64" aria-hidden="true"><use href="#artBell"/></svg>Активные напоминания</h3>
+            <h3 class="section-title"><svg class="stat-illustration" viewBox="0 0 72 64" aria-hidden="true"><use href="#artBell"/></svg>Активные напоминания<span id="activeReminderCount"></span></h3>
             <div id="remindersList"></div>
+            <template id="reminderRest">
+                <div class="reminder-rest">
+                    <strong>Пока всё свободно</strong>
+                    <button type="button" data-pc-click="history-open" data-history-type="reminder">История напоминаний</button>
+                </div>
+            </template>
         </section>
 
         <section class="calendar-card" id="calendarSection" aria-label="Календарь ухода" tabindex="-1">
+            <div class="calendar-toolbar">
+                <h3><span data-icon="calendar"></span>Календарь</h3>
+                <button type="button" data-pc-click="calendar-today">Сегодня</button>
+            </div>
             <div class="calendar-heading">
                 <button type="button" data-pc-click="calendar-previous" aria-label="Предыдущий месяц">‹</button>
                 <h3 id="calendarMonthLabel"></h3>
                 <button type="button" data-pc-click="calendar-next" aria-label="Следующий месяц">›</button>
             </div>
             <div class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
-            <div id="calendarGrid" class="calendar-grid"></div>
+            <div id="calendarGrid" class="calendar-grid" role="group" aria-labelledby="calendarMonthLabel"></div>
             <div id="calendarDayEvents" class="calendar-day-events" aria-live="polite"></div>
         </section>
 
@@ -1230,7 +1605,7 @@
 
         <section id="memoryLibrary" class="memory-library" aria-labelledby="memoryLibraryTitle">
             <div class="section-heading"><div><h3 id="memoryLibraryTitle">Фотобиблиотека</h3><p id="memoryLibraryPet" class="field-hint"></p></div><button type="button" class="secondary-button" id="memoryLibraryUpload">＋ Добавить фото</button></div>
-            <p class="field-hint">Храните любимые снимки отдельно от фильмов. До 20 фото за загрузку, до 20 МБ каждое. Фото оптимизируются для хранения.</p>
+            <p class="field-hint">За раз можно добавить до 20 фото по 20 МБ каждое. Для хранения PetCare уменьшает размер снимков.</p>
             <input id="memoryLibraryInput" class="story-file-input" type="file" multiple accept="image/*,.heic,.heif" aria-label="Добавить фотографии в библиотеку питомца">
             <div class="memory-library-toolbar"><label for="memoryLibraryMonth">Месяц<select id="memoryLibraryMonth"><option value="">Все фотографии</option></select></label><button type="button" class="secondary-button" id="memoryLibraryMovie" disabled>Создать фильм из выбранных</button><button type="button" class="secondary-button" id="memoryLibraryClear">Снять выбор</button></div>
             <p id="memoryLibraryStatus" role="status" aria-live="polite"></p>
@@ -1520,6 +1895,26 @@
 
     <!-- НИЖНЕЕ МЕНЮ -->
     <!-- ИИ-АССИСТЕНТ -->
+<template id="assistantSky">
+    <svg viewBox="0 0 360 128" class="assistant-sky" aria-hidden="true">
+        <path d="M25 67C63 50 44 108 95 92S106 23 71 52Q55 67 86 66C149 65 138 23 183 30S271 103 295 63Q305 44 284 51C267 58 287 98 340 66"
+            fill="none" stroke="#88ae9b" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"/>
+        <g fill="#eaa842">
+            <path d="M107 13Q109 27 121 28Q109 30 107 43Q105 30 93 28Q105 27 107 13"/>
+            <path d="M304 78Q306 89 315 90Q306 92 304 102Q303 92 294 90Q303 89 304 78"/>
+            <circle cx="68" cy="106" r="3.5"/>
+        </g>
+        <g fill="#2a8974">
+            <path d="M259 26Q261 39 272 40Q261 42 259 54Q257 42 246 40Q257 39 259 26"/>
+            <path d="M48 43Q50 52 57 53Q50 54 48 62Q47 54 39 53Q47 52 48 43"/>
+            <circle cx="109" cy="99" r="3.5"/>
+        </g>
+        <g fill="#ed9674">
+            <path d="M247 88C236 76 225 91 247 103C268 87 254 76 247 88"/>
+            <circle cx="126" cy="17" r="3"/><circle cx="291" cy="32" r="3"/>
+        </g>
+    </svg>
+</template>
 <section class="page" id="assistantPage" aria-labelledby="assistantPageTitle" style="display: none;">
 
     <div class="page-header">
@@ -1728,6 +2123,6 @@
 
 <!-- Same-origin pinned SDK; classic loading also supports opening index.html from disk. -->
 <script src="assets/vendor/supabase/supabase-2.118.0.min.js"></script>
-<script src="app.bundle.js?v=f95d0e5bd949"></script>
+<script src="app.bundle.js?v=9865d7f5214f"></script>
 </body>
 </html>

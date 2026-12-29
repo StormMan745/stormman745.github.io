@@ -173,17 +173,24 @@
     }
     const welcome = document.querySelector('.studio-welcome');
     const greetings = { morning: 'Доброе утро!', day: 'Добрый день!', dusk: 'Добрый вечер!', night: 'Доброй ночи!' };
-    const covers = new Map([
-        ['auto','Авто'], ['morning','Утро'], ['day','День'], ['dusk','Закат'],
-        ['night','Ночь'], ['peaks','Горы'], ['sea','Море'], ['photo','Своё фото'],
-        ['blossom','Сакура'], ['balloons','Полёт'], ['autumn','Осень'], ['winter','Зима'],
-        ['savanna','Саванна'], ['city','Город'], ['aurora','Сияние'], ['space','Космос']
-    ]);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const collections = {
+        classic: {auto:'Авто', photo:'Своё фото', morning:'Утро', day:'День',
+            dusk:'Закат', night:'Ночь', peaks:'Горы', sea:'Море'},
+        places: {fjord:'Фьорд', lavender:'Лаванда', bamboo:'Бамбук', dunes:'Дюны',
+            blossom:'Сакура', balloons:'Полёт', autumn:'Осень', winter:'Зима',
+            savanna:'Саванна', city:'Город', aurora:'Сияние', space:'Космос'},
+        depth: {islands:'Парящие острова', reef:'Коралловый риф', lights:'Небесные фонарики', mill:'Мельница'}
+    };
+    const covers = new Map(Object.entries(collections).flatMap(([group,items]) =>
+        Object.entries(items).map(([scene,name])=>[scene,{name,group}])));
     const coverDialog = document.getElementById('coverDialog');
     const preview = coverDialog.querySelector('.cover-preview');
     const scenery = welcome.querySelector('.pet-landscape').cloneNode(true);
     preview.prepend(scenery.cloneNode(true));
     const choices = document.getElementById('coverChoices');
+    const filters = document.getElementById('coverCollections');
+    const motion = document.getElementById('coverMotion');
     const modelChoices = document.getElementById('dogChoices');
     const modelSearch = document.getElementById('dogSearch');
     const modelCount = document.getElementById('dogCount');
@@ -197,6 +204,9 @@
 
     function readCover(value) {
         if (!covers.has(value?.scene)) return {scene:'auto'};
+        if (covers.get(value.scene).group === 'depth') {
+            return {scene:value.scene, model:value.model !== false, motion:value.motion !== false};
+        }
         if (value.scene !== 'photo') return {scene:value.scene, model:value.model !== false};
         const photo = value.photo;
         if (typeof photo !== 'string' || photo.length > 524288 || !photo.startsWith('data:image/jpeg;base64,')) return {scene:'auto'};
@@ -204,12 +214,70 @@
             focus:Number.isFinite(value.focus) ? Math.min(100, Math.max(0, value.focus)) : 50};
     }
 
-    // Each scene is defined once. The hero, preview and miniature reference the same artwork.
+    // The small swatches use a single flat SVG. In the two large views the same
+    // four groups sit at distinct camera depths, so there is no second WebGL context.
+    function buildDepthView(landscape, artwork) {
+        const view = document.createElement('div');
+        view.className = 'depth-view';
+        const camera = document.createElement('div');
+        camera.className = 'depth-camera';
+        const world = document.createElement('div');
+        world.className = 'depth-world';
+        for (const layer of artwork.children) {
+            const plane = landscape.querySelector('svg').cloneNode(false);
+            plane.classList.add('depth-plane');
+            plane.append(layer.cloneNode(true));
+            world.append(plane);
+        }
+        camera.append(world);
+        view.append(camera);
+        landscape.append(view);
+    }
+
+    function enableDepthView(container) {
+        let frame = 0, x = 0, y = 0;
+        const rest = () => {
+            cancelAnimationFrame(frame);
+            frame = 0;
+            container.querySelector('.depth-camera')?.style.removeProperty('transform');
+        };
+        const move = event => {
+            if (!container.classList.contains('moving-sky') || reducedMotion.matches) return;
+            x = event.clientX;
+            y = event.clientY;
+            if (frame) return;
+            frame = requestAnimationFrame(()=>{
+                frame = 0;
+                const camera = container.querySelector('.depth-camera');
+                if (!camera || !container.classList.contains('moving-sky')) return;
+                const box = container.getBoundingClientRect();
+                if (!box.width || !box.height) return;
+                const angle = n => Math.max(-1,Math.min(1,n*2-1));
+                camera.style.transform = 'rotateX('+(-3*angle((y-box.top)/box.height))+'deg) rotateY('+
+                    (4*angle((x-box.left)/box.width))+'deg)';
+            });
+        };
+        container.addEventListener('pointermove',move,{passive:true});
+        for (const name of ['pointerleave','pointercancel','pointerup']) container.addEventListener(name,rest);
+        if (window.IntersectionObserver) {
+            new IntersectionObserver(([entry])=>{
+                container.classList.toggle('sky-visible',entry.isIntersecting);
+                if (!entry.isIntersecting) rest();
+            }).observe(container);
+        } else container.classList.add('sky-visible');
+    }
+    enableDepthView(welcome);
+    enableDepthView(preview);
+
     function setSky(container, scene) {
         if (container.dataset.sky === scene) return;
         container.dataset.sky = scene;
         const artwork = document.getElementById('landscape-' + scene);
         const layer = container.querySelector('.cover-art');
+        if (container === welcome || container === preview) {
+            container.querySelector('.depth-view')?.remove();
+            if (artwork && covers.get(scene)?.group === 'depth') buildDepthView(layer.closest('.pet-landscape'),artwork);
+        }
         container.classList.toggle('illustrated-sky', !!artwork && scene !== 'peaks' && scene !== 'sea');
         if (artwork) layer.setAttribute('href', '#' + artwork.id);
         else layer.removeAttribute('href');
@@ -219,6 +287,9 @@
         const custom = cover.scene === 'photo';
         container.classList.toggle('park-sky', cover.scene === 'auto' && hasPet);
         setSky(container, cover.scene === 'auto' ? (hasPet ? timeOfDay : 'friends') : cover.scene);
+        const moving = covers.get(cover.scene)?.group === 'depth' && cover.motion !== false;
+        container.classList.toggle('moving-sky',moving);
+        if (!moving) container.querySelector('.depth-camera')?.style.removeProperty('transform');
         const image = container.querySelector('.cover-photo');
         image.hidden = !custom;
         if (custom) {
@@ -230,6 +301,8 @@
     function showCover(cover) {
         activeCover = readCover(cover);
         showBackground(welcome, activeCover);
+        if (activeCover.scene === 'auto' || activeCover.scene === 'photo') delete document.body.dataset.scenery;
+        else document.body.dataset.scenery = activeCover.scene;
         welcome.querySelector('.hero-pet-scene').hidden = !hasPet || activeCover.model === false;
     }
 
@@ -258,7 +331,9 @@
     }
     function previewCover() {
         const photo = draft.scene === 'photo';
+        const depth = covers.get(draft.scene).group === 'depth';
         const choosingModel = !modelChoices.hidden;
+        motion.parentElement.hidden = choosingModel || !depth || reducedMotion.matches;
         showBackground(preview, draft);
         const pet = draft.catalog ? {...appData.pet, [draft.catalog.field]:draft.choice} : appData.pet;
         setScene(preview.querySelector('.pet-scene'), pet);
@@ -281,6 +356,7 @@
             return;
         }
         coverHint(photo ? 'Фото сохранится в аккаунте, пока выбрано заставкой.'
+            : depth ? covers.get(draft.scene).name + (reducedMotion.matches ? ' · Движение отключено в системе' : ' · 3D-фон')
             : draft.scene === 'auto' ? 'Фон меняется в течение дня.' : 'Одна заставка для всех ваших питомцев.');
     }
 
@@ -297,6 +373,7 @@
             }
         }
         draft.scene = scene;
+        selectCollection(covers.get(scene).group);
         previewCover();
         if (!reducedMotion.matches) {
             preview.querySelector('.pet-landscape')?.animate?.([
@@ -306,8 +383,17 @@
         }
     }
 
+    function selectCollection(group) {
+        for (const tab of filters.children) tab.setAttribute('aria-pressed',String(tab.dataset.collection === group));
+        choices.dataset.group = group;
+        for (const option of choices.children) option.hidden = covers.get(option.dataset.cover).group !== group;
+    }
+    filters.addEventListener('click', event => {
+        const tab = event.target.closest('[data-collection]');
+        if (tab && draft) selectCollection(tab.dataset.collection);
+    });
     function buildChoices() {
-        for (const [scene, name] of covers) {
+        for (const [scene, {name}] of covers) {
             const option = document.createElement('button');
             option.type = 'button';
             option.dataset.cover = scene;
@@ -329,7 +415,7 @@
     }
 
     function switchPanel(showModels) {
-        choices.hidden = showModels;
+        choices.hidden = filters.hidden = showModels;
         modelChoices.hidden = !showModels;
         modelSearch.parentElement.hidden = !showModels;
         if (showModels) {
@@ -416,6 +502,8 @@
             modelSearch.setAttribute('aria-label',modelSearch.placeholder);
         }
         draft = {...activeCover, uid:activeUserId, petId:getActivePetKey(), catalog, choice:manualModel(appData.pet,catalog)};
+        selectCollection(covers.get(activeCover.scene).group);
+        motion.checked = activeCover.motion !== false;
         model.checked = activeCover.model !== false;
         model.parentElement.hidden = !hasPet;
         focus.value = draft.focus ?? 50;
@@ -430,16 +518,23 @@
     function coverBusy(busy, saving = false) {
         save.disabled = busy;
         save.textContent = saving ? 'Сохранение…' : 'Сохранить';
-        choices.inert = busy;
+        choices.inert = filters.inert = busy;
         modes.inert = modelChoices.inert = modelSearch.disabled = busy;
         document.getElementById('coverReplace').disabled = busy;
-        model.disabled = focus.disabled = busy;
+        model.disabled = motion.disabled = focus.disabled = busy;
         document.getElementById('coverCancel').disabled = saving;
         coverDialog.querySelector('.cover-close').disabled = saving;
     }
     document.getElementById('coverOpen').addEventListener('click', openCover);
     document.getElementById('coverReplace').addEventListener('click', () => file.click());
     model.addEventListener('change', previewCover);
+    motion.addEventListener('change', () => {
+        draft.motion = motion.checked;
+        previewCover();
+    });
+    reducedMotion.addEventListener?.('change', () => {
+        if (draft && coverDialog.open) previewCover();
+    });
     focus.addEventListener('input', () => {
         draft.focus = focus.valueAsNumber;
         previewCover();
@@ -598,7 +693,6 @@
         document.querySelectorAll('[data-demo-animal]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
         setScene(document.querySelector('[data-pet-scene="demo"]'), { animal: button.dataset.demoAnimal });
     }));
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const bottomNav = matchMedia('(max-width: 899px)');
     const phone = matchMedia('(max-width: 759px)');
     for (const button of document.querySelectorAll('[data-phone-jump]')) {

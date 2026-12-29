@@ -116,8 +116,10 @@ function clearAccountViews() {
         if (!['checkbox','radio','button','submit','range','hidden'].includes(input.type)) input.value = '';
     }
     for (const list of document.querySelectorAll('.pet-switcher-select')) list.replaceChildren();
+    const grid = document.getElementById("calendarGrid");
+    if (grid) grid.onclick = grid.onkeydown = null;
     const privateNodes = [
-        'userEmail','assistantMessages','dailyTaskList','routineDialogDescription','homeRemindersList',
+        'activeReminderCount','userEmail','assistantMessages','dailyTaskList','routineDialogDescription','homeRemindersList',
         'homePetPhoto','homePetName','homePetBreed','coverPetName','petPhoto','petPhotoPreview',
         'petName','petBreed','petAge','petWeight','petSex','petColor','petChip',
         'healthAvatar','healthPetName','healthAllergies','healthMedications','healthVetClinic','healthVetPhone',
@@ -129,6 +131,7 @@ function clearAccountViews() {
 }
 
 function resetActiveAccountData() {
+    setCalendarDate(new Date());
     window.dispatchEvent(new Event('petcare:account-reset'));
     if (activeUserId) clearAccountViews();
     cancelAssistantRequest();
@@ -1417,6 +1420,10 @@ function updatePetOnScreen() {
         else healthAvatar.replaceChildren();
     }
 
+    const noDetails = ![pet.allergies, pet.medications, pet.vetClinic, pet.vetPhone].some(value => String(value || "").trim());
+    document.getElementById("passportEmpty").hidden = !noDetails;
+    document.querySelector("#healthPage .passport-grid").hidden = noDetails;
+    document.querySelector("#healthPage [data-pc-click=pet-edit-health]").textContent = noDetails ? "Заполнить" : "Изменить";
     const healthFields = {
         healthAllergies: pet.allergies || "Не указаны",
         healthMedications: pet.medications || "Не указаны",
@@ -1990,55 +1997,108 @@ function renderEventHistory() {
     });
 }
 
+function sortedWeights(pet) {
+    return (pet?.weightHistory || [])
+        .filter(row => Number.isFinite(Number(row.value)) && Number(row.value) > 0 && row.date)
+        .sort((a,b) => String(a.date).localeCompare(String(b.date)));
+}
+
 function renderWeightHistory() {
     const chart = document.getElementById("weightChart");
     const latest = document.getElementById("weightLatest");
     if (!chart) return;
-    const entries = [...(appData.pet?.weightHistory || [])]
-        .filter(entry => Number(entry.value) > 0 && entry.date)
-        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const entries = sortedWeights(appData.pet);
+    const kg = number => Number(number).toLocaleString("ru-RU",{maximumFractionDigits:3})+" кг";
+    const last = entries.at(-1);
+    latest.textContent = last && entries.length===1 ? kg(last.value) : "";
+    latest.hidden = !last;
     chart.replaceChildren();
-    if (!entries.length) {
-        chart.textContent = "Добавьте первое взвешивание, чтобы увидеть динамику.";
-        if (latest) latest.textContent = "";
+    if (entries.length < 2) {
+        const hint = document.createElement("p");
+        hint.textContent = last ? "Первое взвешивание · "+formatHistoryDate(last.date)+". Добавьте ещё одно для сравнения."
+            : "Запишите вес питомца. После второго взвешивания здесь появится график.";
+        chart.append(PetCareExperience.icon("scale"),hint);
         return;
     }
-    if (latest) latest.textContent = `${entries[entries.length - 1].value} кг`;
-    if (entries.length > 1) {
-        const values = entries.slice(-8);
-        const minValue = Math.min(...values.map(entry => Number(entry.value)));
-        const maxValue = Math.max(...values.map(entry => Number(entry.value)));
-        const spread = maxValue - minValue || 1;
-        const points = values.map((entry, index) => {
-            const x = values.length === 1 ? 50 : 6 + index * 88 / (values.length - 1);
-            const y = 66 - ((Number(entry.value) - minValue) / spread) * 48;
-            return `${x},${y}`;
-        }).join(" ");
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("viewBox", "0 0 100 76");
-        svg.setAttribute("role", "img");
-        svg.setAttribute("aria-label", "График истории веса");
-        const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-        line.setAttribute("points", points);
-        line.setAttribute("fill", "none");
-        line.setAttribute("stroke", "#37835b");
-        line.setAttribute("stroke-width", "2.8");
-        line.setAttribute("stroke-linecap", "round");
-        line.setAttribute("stroke-linejoin", "round");
-        svg.appendChild(line);
-        values.forEach((entry, index) => {
-            const [x, y] = points.split(" ")[index].split(",");
-            const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-            dot.setAttribute("cx", x);
-            dot.setAttribute("cy", y);
-            dot.setAttribute("r", "2.6");
-            dot.setAttribute("fill", "#37835b");
-            svg.appendChild(dot);
+
+    // One equal-width touch target per measurement, including same-day entries.
+    const samples = entries.slice(-8);
+    const values = samples.map(entry => Number(entry.value));
+    const low = Math.min(...values), range = Math.max(...values)-low;
+    const readout = document.createElement("div");
+    readout.className = "weight-readout";
+    readout.setAttribute("role","status");
+    const current = document.createElement("button");
+    current.type = "button";
+    current.className = "weight-current";
+    current.textContent = "К последнему";
+    current.addEventListener("click",()=>{ select(samples.length-1); marks.at(-1).focus({preventScroll:true}); });
+    latest.append(current);
+    const graph = document.createElement("div");
+    graph.className = "weight-plot";
+    graph.setAttribute("role","group");
+    graph.setAttribute("aria-label","Выберите взвешивание для сравнения с предыдущим");
+    const vector = (tag,attrs) => {
+        const el = document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for (const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+        return el;
+    };
+    const svg = vector("svg",{viewBox:"0 0 100 100",preserveAspectRatio:"none","aria-hidden":"true"});
+    const fade = vector("linearGradient",{id:"weightFade",x2:0,y2:1});
+    fade.append(vector("stop",{"stop-color":"#2fa184","stop-opacity":.28}),
+        vector("stop",{offset:1,"stop-color":"#2fa184","stop-opacity":0}));
+    const dots = values.map((value,i) => ({
+        x:(i+.5)*100/samples.length, y:range ? 83-(value-low)*66/range : 50
+    }));
+    const points = dots.map(({x,y})=>x+","+y).join(" ");
+    svg.append(fade,vector("polygon",{points:dots[0].x+",100 "+points+" "+dots.at(-1).x+",100",fill:"url(#weightFade)"}),
+        vector("polyline",{points,fill:"none",stroke:"currentColor","stroke-width":3,"stroke-linejoin":"round","vector-effect":"non-scaling-stroke"}));
+    graph.append(svg);
+
+    const marks = samples.map((entry,i) => {
+        const mark = document.createElement("button");
+        mark.type = "button";
+        mark.style.setProperty("--level",dots[i].y+"%");
+        mark.setAttribute("aria-label",formatHistoryDate(entry.date)+", "+kg(entry.value));
+        mark.addEventListener("click",()=>select(i));
+        graph.append(mark);
+        return mark;
+    });
+    graph.addEventListener("keydown",event=>{
+        if (event.altKey || event.metaKey || event.ctrlKey) return;
+        const i = marks.indexOf(event.target);
+        const next = {ArrowLeft:i-1, ArrowRight:i+1, Home:0, End:marks.length-1}[event.key];
+        if (i<0 || next===undefined) return;
+        event.preventDefault();
+        if (!marks[next]) return;
+        select(next);
+        marks[next].focus({preventScroll:true});
+    });
+    function select(index) {
+        marks.forEach((button,i)=>{
+            button.setAttribute("aria-pressed",String(index===i));
+            button.tabIndex = index===i ? 0 : -1;
         });
-        chart.appendChild(svg);
-    } else {
-        chart.textContent = "Добавьте ещё одно взвешивание, чтобы увидеть динамику.";
+        current.hidden = index === samples.length-1;
+        latest.hidden = current.hidden;
+        const entry = samples[index];
+        const previous = entries[entries.length-samples.length+index-1];
+        const date = document.createElement("span");
+        const weight = document.createElement("strong");
+        date.textContent = formatHistoryDate(entry.date);
+        weight.textContent = kg(entry.value);
+        const description = document.createElement("small");
+        if (previous) {
+            const delta = Math.round((Number(entry.value)-Number(previous.value))*1000)/1000;
+            description.textContent = (delta ? (delta>0 ? "+" : "−")+kg(Math.abs(delta)) : "Без изменений")
+                +" с "+formatHistoryDate(previous.date);
+        } else description.textContent = "Первое взвешивание";
+        readout.replaceChildren(weight,date,description);
     }
+    const caption = document.createElement("small");
+    caption.textContent = entries.length>8 ? "Последние 8 взвешиваний · выберите точку" : "Выберите точку, чтобы посмотреть вес";
+    select(samples.length-1);
+    chart.append(readout,graph,caption);
 }
 
 async function savePetWeight() {
@@ -2046,14 +2106,15 @@ async function savePetWeight() {
     const dateInput = document.getElementById("weightLogDate");
     const value = Number(valueInput?.value);
     const date = dateInput?.value || getLocalDateInputValue();
-    if (!(value > 0)) {
+    if (!Number.isFinite(value) || !(value > 0)) {
         alert("Укажите вес больше нуля.");
         return;
     }
     const entry = { id: `weight-${Date.now()}`, date, value };
     const pet=appData.pet, oldWeight=pet.weight;
-    appData.pet.weight = value;
-    appData.pet.weightHistory = [...(appData.pet.weightHistory || []), entry];
+    pet.weightHistory = [...(pet.weightHistory || []), entry];
+    // Backfilled measurements must not replace the most recent weight.
+    pet.weight = Number(sortedWeights(pet).at(-1).value);
     addActivityEvent("weight", `Взвешивание · ${value} кг`, date, "Изменение веса", `weight-${entry.id}`);
     try {
         if (!await saveOnDevice() || pet !== appData.pet) return;
@@ -2396,7 +2457,7 @@ function renderAppointments() {
 // НАПОМИНАНИЯ — ФОРМА
 // ==============================
 
-function openReminderForm() {
+function openReminderForm(date = getLocalDateInputValue()) {
     clearReminderPhotos();
 
     hideAllPages();
@@ -2408,7 +2469,7 @@ function openReminderForm() {
     const typeInput = document.getElementById("reminderType");
     const nameInput = document.getElementById("reminderName");
     const timeInput = document.getElementById("reminderTime");
-    if (dateInput) dateInput.value = getLocalDateInputValue();
+    if (dateInput) dateInput.value = date;
     if (typeInput) typeInput.value = "";
     if (nameInput) nameInput.value = "";
     if (timeInput) timeInput.value = "";
@@ -2466,9 +2527,8 @@ async function saveReminder(current) {
     }
     if (!current()) return;
     window.PetCareCare?.recordEvent("reminder_created");
-    renderReminders();
+    setCalendarDate(parseReminderDate(reminder.date) || new Date());
     renderHomeReminders();
-    renderCalendar();
     clearReminderPhotos();
     closeReminderForm();
 }
@@ -2480,9 +2540,10 @@ async function saveReminder(current) {
 
 function isReminderCompleted(reminder) {
     if(reminder.endDate && getLocalDateInputValue()>reminder.endDate)return true;
-    if (reminder.repeat === "once") return Boolean(reminder.completed);
+    if (!reminder.repeat || reminder.repeat === "once") return Boolean(reminder.completed);
     const dueDate = getNextReminderDate(reminder);
     const dueDateKey = dueDate ? getLocalDateInputValue(dueDate) : getLocalDateInputValue();
+    if (reminder.endDate && dueDateKey > reminder.endDate) return true;
     return reminder.completedForDate === dueDateKey || (Array.isArray(reminder.completedDates)&&reminder.completedDates.includes(dueDateKey));
 }
 
@@ -2516,61 +2577,53 @@ function createReminderActions(reminder, completed) {
     return actions;
 }
 
-function addHomeReminderToScreen(reminder) {
-    const container = document.getElementById("homeRemindersList");
-    if (!container) return;
+function activeRemindersByDate() {
+    const petId = getActivePetKey();
+    return appData.reminders
+        .filter(row => String(row.petId ?? petId) === petId && !isReminderCompleted(row))
+        .map(reminder => ({reminder, date: getNextReminderDate(reminder)}))
+        .sort((a,b) => (a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity)
+            || String(a.reminder.time || "24:00").localeCompare(String(b.reminder.time || "24:00")));
+}
 
-    const card = document.createElement("article");
-    card.className = "home-reminder";
-
+function reminderCard({reminder, date}, home = false) {
+    const card = document.createElement(home ? "article" : "div");
+    card.className = home ? "home-reminder" : "reminder";
     const icon = document.createElement("div");
     icon.className = "reminder-icon";
     icon.append(PetCareExperience.icon(entryIcon(reminder.type)));
-
     const info = document.createElement("div");
-    info.className = "record-info home-reminder-info";
+    info.className = home ? "record-info home-reminder-info" : "record-info";
     const title = document.createElement("strong");
     title.textContent = reminder.name;
+    const when = document.createElement("span");
+    when.className = "reminder-when";
+    const key = date && getLocalDateInputValue(date);
+    const today = getLocalDateInputValue();
+    const overdue = key && key < today;
+    if (overdue || key === today) card.dataset.due = overdue ? "past" : "today";
+    const stamp = [date ? formatReminderDate(date) : "Без даты", reminder.time].filter(Boolean).join(" · ");
+    when.textContent = overdue ? "Просрочено"+(home ? "\n" : " · ")+stamp : stamp;
+    const repeat = { daily: "Каждый день", weekly: "Каждую неделю" }[reminder.repeat];
     const detail = document.createElement("small");
-    const nextDate = getNextReminderDate(reminder);
-    const repeatLabels = { daily: "Каждый день", weekly: "Каждую неделю" };
-    detail.textContent = [
-        reminder.type,
-        nextDate ? formatReminderDate(nextDate) : "Дата не указана",
-        repeatLabels[reminder.repeat],
-        reminder.time
-    ].filter(Boolean).join(" · ");
-    info.append(title, detail);
-
+    detail.textContent = [reminder.type !== reminder.name && reminder.type, repeat].filter(Boolean).join(" · ");
+    info.append(when, title);
+    if (detail.textContent) info.append(detail);
+    if (!home) appendAttachmentPhotos(info, reminder, "reminders");
     const actions = createReminderActions(reminder, false);
     const remove = actions.querySelector(".entry-delete-button");
     remove.title = "Удалить напоминание";
     remove.replaceChildren(PetCareExperience.icon("trash"));
     card.append(icon, info, actions);
-    container.appendChild(card);
+    return card;
 }
 
 function renderHomeReminders() {
     const container = document.getElementById("homeRemindersList");
     if (!container) return;
-    container.replaceChildren();
-
-    const activePetId = getActivePetKey();
-    const reminders = appData.reminders
-        .filter(reminder => String(reminder.petId ?? activePetId) === activePetId)
-        .filter(reminder => !isReminderCompleted(reminder))
-        .sort((left, right) => {
-            const leftDate = getNextReminderDate(left)?.getTime() ?? Number.MAX_SAFE_INTEGER;
-            const rightDate = getNextReminderDate(right)?.getTime() ?? Number.MAX_SAFE_INTEGER;
-            return leftDate - rightDate || String(left.time || "").localeCompare(String(right.time || ""));
-        });
-
-    if (!reminders.length) {
-        container.appendChild(document.getElementById("homeRemindersEmpty").content.cloneNode(true));
-        return;
-    }
-
-    reminders.forEach(addHomeReminderToScreen);
+    const items = activeRemindersByDate();
+    if (items.length) container.replaceChildren(...items.map(item => reminderCard(item,true)));
+    else container.replaceChildren(document.getElementById("homeRemindersEmpty").content.cloneNode(true));
 }
 
 // Local bylines also work offline. The server verifies the author on sync.
@@ -2642,42 +2695,6 @@ async function toggleReminderCompletion(reminderId) {
     renderAppointments();
 }
 
-function addReminderToScreen(reminder) {
-    const container = document.getElementById("remindersList");
-
-    if (!container) {
-        return;
-    }
-
-    const reminderElement = document.createElement("div");
-    reminderElement.className = "reminder";
-    const completed = isReminderCompleted(reminder);
-    reminderElement.classList.toggle("done", completed);
-
-    const iconElement = document.createElement("div");
-    iconElement.className = "reminder-icon";
-    iconElement.append(PetCareExperience.icon(entryIcon(reminder.type)));
-
-    const info = document.createElement("div");
-    info.className = "record-info";
-    const title = document.createElement("strong");
-    title.textContent = reminder.name;
-    const detail = document.createElement("small");
-    const nextDate = getNextReminderDate(reminder);
-    const repeatLabels = { daily: "Каждый день", weekly: "Каждую неделю" };
-    const dateLabel = nextDate ? formatReminderDate(nextDate) : "Дата не указана";
-    detail.textContent = [reminder.type, repeatLabels[reminder.repeat], dateLabel, reminder.time]
-        .filter(Boolean)
-        .join(" · ");
-    info.append(title, detail);
-    appendAttachmentPhotos(info, reminder, "reminders");
-
-    reminderElement.append(iconElement, info, createReminderActions(reminder, completed));
-
-    container.appendChild(reminderElement);
-}
-
-
 function parseReminderDate(value) {
     if (!value) return null;
     const [year, month, day] = value.split("-").map(Number);
@@ -2704,7 +2721,7 @@ function getNextReminderDate(reminder) {
 
     if (reminder.repeat === "daily" && startDate < today) return today;
     if (reminder.repeat === "weekly" && startDate < today) {
-        const daysSinceStart = Math.floor((today - startDate) / 86400000);
+        const daysSinceStart = Math.round((today - startDate) / 86400000);
         startDate.setDate(startDate.getDate() + Math.ceil(daysSinceStart / 7) * 7);
     }
     return startDate;
@@ -2721,44 +2738,94 @@ function formatReminderDate(date) {
 
     if (day.getTime() === today.getTime()) return "Сегодня";
     if (day.getTime() === tomorrow.getTime()) return "Завтра";
-    return day.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    const year = day.getFullYear() === today.getFullYear() ? undefined : "numeric";
+    return day.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year });
+}
+
+function setCalendarDate(date) {
+    calendarCursor = new Date(date.getFullYear(),date.getMonth(),1);
+    selectedCalendarDate = getLocalDateInputValue(date);
 }
 
 function changeCalendarMonth(offset) {
-    calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + offset, 1);
-    selectedCalendarDate = getLocalDateInputValue(calendarCursor);
+    const year = calendarCursor.getFullYear(), month = calendarCursor.getMonth()+offset;
+    const day = parseReminderDate(selectedCalendarDate).getDate();
+    setCalendarDate(new Date(year,month,Math.min(day,new Date(year,month+1,0).getDate())));
     renderCalendar();
     window.PetCareExperience.slide(document.getElementById("calendarGrid"), offset);
 }
 
+function selectCalendarDay(date, focus) {
+    setCalendarDate(date);
+    renderCalendar();
+    if (focus) document.querySelector("#calendarGrid .selected")?.focus({preventScroll:true});
+}
+
+function showCalendarAgenda(dayEvents, events) {
+    const heading = document.createElement("strong");
+    heading.className = "calendar-selected-date";
+    heading.textContent = formatHistoryDate(selectedCalendarDate);
+    const add = document.createElement("button");
+    add.type = "button";
+    add.dataset.pcClick = "reminder-add";
+    add.dataset.calendarAdd = "";
+    add.append(PetCareExperience.icon("plus"),"Добавить");
+    add.setAttribute("aria-label", "Добавить напоминание на "+heading.textContent);
+    const header = document.createElement("div");
+    header.className = "agenda-heading";
+    header.append(heading, add);
+    dayEvents.replaceChildren(header);
+    if (!events.length) {
+        const empty = document.createElement("small");
+        empty.textContent = "На этот день напоминаний нет";
+        dayEvents.appendChild(empty);
+        return;
+    }
+    events.sort((a,b) => String(a.time || "24:00").localeCompare(String(b.time || "24:00")));
+    for (const reminder of events) {
+        const row = document.createElement("div");
+        row.className = "calendar-event-row";
+        const stamp = document.createElement("span");
+        stamp.textContent = reminder.time || "Весь день";
+        const title = document.createElement("span");
+        title.textContent = reminder.name;
+        row.append(stamp, PetCareExperience.icon(entryIcon(reminder.type)), title);
+        dayEvents.appendChild(row);
+    }
+}
+
+const calendarDateLabel = new Intl.DateTimeFormat("ru-RU", {day:"numeric",month:"long",year:"numeric"});
 function renderCalendar() {
     const grid = document.getElementById("calendarGrid");
     const label = document.getElementById("calendarMonthLabel");
     const dayEvents = document.getElementById("calendarDayEvents");
     if (!grid || !label || !dayEvents) return;
+    if (document.getElementById("remindersPage").style.display !== "block") {
+        // Only the open calendar needs a month of buttons and a copy of the agenda.
+        grid.onclick = grid.onkeydown = null;
+        grid.replaceChildren();
+        dayEvents.replaceChildren();
+        return;
+    }
     const year = calendarCursor.getFullYear();
     const month = calendarCursor.getMonth();
     label.textContent = calendarCursor.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
     const firstDay = new Date(year, month, 1);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const eventsByDate = new Map();
-    const addEvent = (date, title, icon, kind) => {
-        if (!date) return;
-        const key = typeof date === "string" ? date : getLocalDateInputValue(date);
-        if (!key.startsWith(`${year}-${String(month + 1).padStart(2, "0")}-`)) return;
-        if (!eventsByDate.has(key)) eventsByDate.set(key, []);
-        eventsByDate.get(key).push({ title, icon, kind });
-    };
+    const monthKey = getLocalDateInputValue(firstDay).slice(0,7);
+    const restoreFocus = grid.contains(document.activeElement);
     const activeId = getActivePetKey();
     const completedReminderIds = new Set(appData.activityHistory
         .filter(event => String(event.petId ?? activeId) === activeId && event.kind === "reminder")
         .map(event => String(event.id)));
     const addPlannedReminder = (date, reminder) => {
         const key = typeof date === "string" ? date : getLocalDateInputValue(date);
-        if(reminder.endDate&&key>reminder.endDate)return;
+        if (!key.startsWith(monthKey) || (reminder.endDate && key > reminder.endDate)) return;
         if(Array.isArray(reminder.completedDates)&&reminder.completedDates.includes(key))return;
         if (reminder.completedForDate === key || completedReminderIds.has(`reminder-${reminder.id}-${key}`)) return;
-        addEvent(date, reminder.name, entryIcon(reminder.type), "reminder");
+        if (!eventsByDate.has(key)) eventsByDate.set(key,[]);
+        eventsByDate.get(key).push(reminder);
     };
     const monthStart = new Date(year, month, 1);
     const monthEnd = new Date(year, month + 1, 0);
@@ -2775,7 +2842,10 @@ function renderCalendar() {
             }
         } else if (reminder.repeat === "weekly") {
             const cursor = new Date(start);
-            while (cursor < monthStart) cursor.setDate(cursor.getDate() + 7);
+            if (cursor < monthStart) {
+                const days = Math.round((monthStart - cursor) / 86400000);
+                cursor.setDate(cursor.getDate() + 7*Math.ceil(days/7));
+            }
             while (cursor <= monthEnd) {
                 addPlannedReminder(cursor, reminder);
                 cursor.setDate(cursor.getDate() + 7);
@@ -2800,10 +2870,15 @@ function renderCalendar() {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "calendar-day";
-        if (dateKey === todayKey) button.classList.add("today");
+        button.dataset.date = dateKey;
+        button.tabIndex = dateKey === selectedCalendarDate ? 0 : -1;
+        if (dateKey === todayKey) {
+            button.classList.add("today");
+            button.setAttribute("aria-current","date");
+        }
         if (dateKey === selectedCalendarDate) button.classList.add("selected");
         button.setAttribute("aria-pressed", String(dateKey === selectedCalendarDate));
-        button.setAttribute("aria-label", `${day} ${calendarCursor.toLocaleDateString("ru-RU", { month: "long" })}${events.length ? `, событий: ${events.length}` : ""}`);
+        button.setAttribute("aria-label", calendarDateLabel.format(date)+(events.length ? ", событий "+events.length : ""));
         button.append(document.createTextNode(String(day)));
         if (events.length) {
             const marker = document.createElement("span");
@@ -2811,10 +2886,6 @@ function renderCalendar() {
             marker.setAttribute("aria-hidden", "true");
             button.appendChild(marker);
         }
-        button.addEventListener("click", () => {
-            selectedCalendarDate = dateKey;
-            renderCalendar();
-        });
         grid.appendChild(button);
     }
     const remainder = (7 - ((offset + daysInMonth) % 7)) % 7;
@@ -2823,59 +2894,50 @@ function renderCalendar() {
         blank.className = "calendar-empty-day";
         grid.appendChild(blank);
     }
-    dayEvents.replaceChildren();
-    const heading = document.createElement("strong");
-    heading.className = "calendar-selected-date";
-    heading.textContent = formatHistoryDate(selectedCalendarDate);
-    dayEvents.appendChild(heading);
-    const chosenEvents = eventsByDate.get(selectedCalendarDate) || [];
-    if (!chosenEvents.length) {
-        const empty = document.createElement("small");
-        empty.textContent = "На этот день событий нет";
-        dayEvents.appendChild(empty);
-        return;
+    // Keep focus and the rest of the month intact when selecting a day.
+    function pick(button, focus) {
+        if (!button) return;
+        const old = grid.querySelector(".selected");
+        if (old) {
+            old.classList.remove("selected");
+            old.setAttribute("aria-pressed","false");
+            old.tabIndex = -1;
+        }
+        selectedCalendarDate = button.dataset.date;
+        button.classList.add("selected");
+        button.setAttribute("aria-pressed","true");
+        button.tabIndex = 0;
+        if (focus) button.focus({preventScroll:true});
+        showCalendarAgenda(dayEvents, eventsByDate.get(selectedCalendarDate) || []);
     }
-    chosenEvents.forEach(event => {
-        const row = document.createElement("div");
-        row.className = "calendar-event-row";
-        const icon = document.createElement("span");
-        icon.append(PetCareExperience.icon(event.icon));
-        const title = document.createElement("span");
-        title.textContent = event.title;
-        row.append(icon, title);
-        dayEvents.appendChild(row);
-    });
+    grid.onclick = event => pick(event.target.closest("button[data-date]"), true);
+    grid.onkeydown = event => {
+        const offset = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[event.key];
+        if (!offset || event.metaKey || event.altKey || event.ctrlKey) return;
+        event.preventDefault();
+        const date = parseReminderDate(selectedCalendarDate);
+        date.setDate(date.getDate()+offset);
+        const next = grid.querySelector('[data-date="'+getLocalDateInputValue(date)+'"]');
+        if (next) pick(next,true);
+        else selectCalendarDay(date,true);
+    };
+    if (restoreFocus) grid.querySelector(".selected")?.focus({preventScroll:true});
+    showCalendarAgenda(dayEvents, eventsByDate.get(selectedCalendarDate) || []);
 }
-
-
-// ==============================
-// ПОКАЗАТЬ ВСЕ НАПОМИНАНИЯ
-// ==============================
 
 function renderReminders() {
     const container = document.getElementById("remindersList");
-
-    if (!container) {
+    if (!container) return;
+    const items = activeRemindersByDate();
+    const count = document.getElementById("activeReminderCount");
+    count.textContent = items.length || "";
+    if (items.length) {
+        container.replaceChildren(...items.map(item => reminderCard(item)));
         return;
     }
-
-    container.innerHTML = "";
-
-    const reminders = appData.reminders.filter(reminder =>
-        String(reminder.petId ?? getActivePetKey()) === getActivePetKey()
-    ).filter(reminder => !isReminderCompleted(reminder));
-
-    if (reminders.length === 0) {
-        container.innerHTML = `
-            <p>Пока нет активных напоминаний. Выполненные можно посмотреть в истории.</p>
-        `;
-
-        return;
-    }
-
-    reminders.forEach(reminder => {
-        addReminderToScreen(reminder);
-    });
+    const empty = document.getElementById("reminderRest").content.cloneNode(true);
+    empty.prepend(document.getElementById("homeRemindersEmpty").content.querySelector("svg").cloneNode(true));
+    container.replaceChildren(empty);
 }
 
 // Удаление всегда ограничено открытым аккаунтом и выбранным питомцем.
@@ -2983,9 +3045,8 @@ async function deleteWeightEntry(entryId, petId = getActivePetKey()) {
 
     const userId = activeUserId;
     pet.weightHistory = pet.weightHistory.filter(item => item !== entry);
-    const remaining = pet.weightHistory.filter(item => Number(item.value) > 0)
-        .sort((left, right) => String(left.date || "").localeCompare(String(right.date || "")));
-    pet.weight = remaining.length ? Number(remaining[remaining.length - 1].value) : null;
+    const remaining = sortedWeights(pet);
+    pet.weight = remaining.length ? Number(remaining.at(-1).value) : null;
     const savedPet = appData.pets.find(item => getPetKey(item) === petId);
     if (savedPet) {
         savedPet.weightHistory = pet.weightHistory;
@@ -4968,7 +5029,7 @@ function showAssistantWelcome(container) {
     portrait.append(PetCareExperience.icon("assistant"));
     const heading = document.createElement("h3");
     heading.textContent = "Чем помочь?";
-    welcome.append(portrait, heading);
+    welcome.append(document.getElementById("assistantSky").content.cloneNode(true), portrait, heading);
     const input = document.getElementById("assistantQuestion");
     for (const [icon, question] of [
         ["calendar", "Что в планах на сегодня?"],
@@ -5177,7 +5238,15 @@ const petCareClickActions = {
     "history-reset": () => resetEntryHistoryFilters(),
     "calendar-previous": () => changeCalendarMonth(-1),
     "calendar-next": () => changeCalendarMonth(1),
-    "reminder-add": () => openReminderForm(),
+    "calendar-today": () => selectCalendarDay(new Date(), true),
+    "calendar-open": () => {
+        setCalendarDate(new Date());
+        showReminders();
+        const section = document.getElementById("calendarSection");
+        section.focus({preventScroll:true});
+        section.scrollIntoView({block:"start",behavior:"instant"});
+    },
+    "reminder-add": button => openReminderForm(button.hasAttribute("data-calendar-add") ? selectedCalendarDate : undefined),
     "reminder-close": () => closeReminderForm(),
     "reminder-save": button => submitPetEntry(button, "reminder", saveReminder),
     "reminder-delete": element => deleteReminder(element.dataset.entryId, element.dataset.petId),
@@ -5211,7 +5280,7 @@ const petCareClickActions = {
 
 const screenActions = new Set([
     'home','pet','health','reminders','pet-add','pet-edit','pet-edit-health','pet-close',
-    'health-add','health-close','reminder-add','reminder-close','appointment-add','appointment-edit',
+    'health-add','health-close','calendar-open','reminder-add','reminder-close','appointment-add','appointment-edit',
     'appointment-close','history-open','history-close','documents-open','guides-open','guides-close',
     'clinics-open','clinics-close','shops-map','shops-back','shops-catalog'
 ]);

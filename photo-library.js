@@ -26,6 +26,9 @@
         $('memoryLibraryMovie').disabled = busy || selected.size < 2 || selected.size > STORY_MAX_PHOTOS;
         $('memoryLibraryMovie').textContent = selected.size ? `Создать фильм · выбрано ${selected.size} из ${STORY_MAX_PHOTOS}` : 'Создать фильм из выбранных';
         $('memoryLibraryClear').disabled = busy || !selected.size;
+        $('memoryLibraryClear').hidden = !selected.size;
+        $('memoryLibraryMovie').hidden = !selected.size;
+        $('memoryLibraryMovie').classList.toggle('ready',selected.size>=2);
         $('memoryLibraryGrid').querySelectorAll('input,button').forEach(el => { el.disabled = busy; });
     }
     function render() {
@@ -41,7 +44,17 @@
         filter.value = [...filter.options].some(option => option.value === value) ? value : '';
         const list = all.filter(photo => !filter.value || (filter.value==='__undated__' ? !photo.date : photo.date?.startsWith(filter.value)));
         const grid = $('memoryLibraryGrid'); grid.replaceChildren();
-        if (!list.length) { const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = all.length ? 'В этом месяце фотографий нет.' : 'Здесь будут фотографии вашего питомца. Добавьте первый снимок — создавать фильм сразу не обязательно.'; grid.append(empty); }
+        filter.closest('.memory-library-toolbar').hidden = !all.length;
+        if (!list.length) {
+            const empty = document.createElement('div');
+            empty.className = 'library-start';
+            const title = document.createElement('strong');
+            title.textContent = all.length ? 'В этом месяце фотографий нет' : 'Первый снимок';
+            const hint = document.createElement('span');
+            hint.textContent = all.length ? 'Выберите другой месяц.' : 'Добавляйте фотографии по одной или сразу несколько. Фильм можно собрать позже.';
+            empty.append(PetCareExperience.icon('camera'), title, hint);
+            grid.append(empty);
+        }
         for (const photo of list.slice(0,limit)) {
             const card = document.createElement('article'); card.className = 'memory-library-photo';
             const open = document.createElement('button'); open.type = 'button'; open.className = 'memory-library-open'; open.setAttribute('aria-label', `Открыть фото: ${photo.name || 'Питомец'}, ${dateLabel(photo.date)}`);

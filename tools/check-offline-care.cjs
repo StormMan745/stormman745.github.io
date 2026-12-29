@@ -35,6 +35,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     profiles.get(uid).data.obsolete=true;
   }
   let profileReads=0,passwordCalls=0,assistantCalls=0,readMode='interrupted';
+  const assistantRequests=[];
   context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
   await context.addInitScript(({auth,uid})=>{try{if(!localStorage.getItem('test-seeded')){localStorage.setItem('sb-qexiyikdmdbdxgusqnee-auth-token',JSON.stringify(auth));localStorage.setItem('test-seeded','yes');}}catch{}window.print=()=>{window.testPrintCalls=(window.testPrintCalls||0)+1};},{auth:session(uid),uid});
   await context.route('https://qexiyikdmdbdxgusqnee.supabase.co/**',async route=>{
@@ -127,6 +128,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    }
    if(url.pathname==='/functions/v1/petcare-assistant'){
     assistantCalls++;
+    assistantRequests.push(body.action);
     if(recovery && assistantCalls===1 && body.action==='profile-status')return reply({},503);
     return reply({profileContext:{source:'account',petId:body.petId,petName:'Барни',availableEntries:0,signature:'revision-'+profiles.get(actor).revision},answer:'Тестовый ответ'});
    }
@@ -221,6 +223,90 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--care-ui')){
+    page.setDefaultTimeout(7500);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const el=css=>page.locator(css);
+    const dates=await page.evaluate(()=>{
+      const key=getActivePetKey(),today=new Date();
+      const day=i=>getLocalDateInputValue(new Date(today.getFullYear(),today.getMonth(),today.getDate()+i));
+      const row=(id,time,date,options={})=>({id,petId:key,name:'Событие '+id,type:'Уход',repeat:'once',date,time,...options});
+      appData.reminders=[
+        row(1,'20:00',day(0)),row(2,'14:00',day(0),{completed:true}),
+        row(3,'10:00',day(0)),row(4,'08:00',day(0),{petId:'another'}),
+        row(5,'15:00',day(-1)),row(6,'',day(0)),
+        row(7,'12:00',day(-7),{repeat:'weekly',completedForDate:day(0),endDate:day(9)}),
+        row(8,'19:00',day(-1),{repeat:'weekly',endDate:day(2)}),
+        row(9,'18:00',day(0),{repeat:undefined,completed:true})
+      ];
+      appData.pet.weight=25;
+      appData.pet.weightHistory=[{value:25,date:day(0),id:'today'},{value:24.5,date:day(-4),id:'before'}];
+      updatePetOnScreen();showHome();
+      return [day(0),day(-10),day(7)];
+    });
+    const names=['Событие 5','Событие 3','Событие 1','Событие 6'];
+    assert.deepEqual(await el('#homeRemindersList .record-info strong').allTextContents(),names);
+    await el('.home-calendar').click();
+    await el('#calendarSection').waitFor();
+    assert(await el('#calendarSection').evaluate(s=>s.getBoundingClientRect().top<innerHeight-100));
+    assert.deepEqual(await el('#remindersList .record-info strong').allTextContents(),names);
+    assert.equal(await el('#activeReminderCount').textContent(),'4');
+    assert.equal(await el('#calendarGrid .selected').getAttribute('data-date'),dates[0]);
+    assert.deepEqual(await el('.calendar-event-row span:first-child').allTextContents(),['10:00','20:00','Весь день']);
+    await el('#calendarGrid .selected').focus();
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await el('#calendarGrid .selected').getAttribute('data-date'),dates[2]);
+    assert.equal(await el('.calendar-event-row span:last-child').textContent(),'Событие 7');
+    await el('[data-pc-click=calendar-next]').click();
+    await el('#calendarGrid button').last().click();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await el('#calendarGrid .selected').textContent(),'1');
+    assert(await el('#calendarGrid .selected').evaluate(b=>b===document.activeElement));
+    const selected=await el('#calendarGrid .selected').getAttribute('data-date');
+    await el('[data-calendar-add]').click();
+    await el('#reminderForm').waitFor();
+    assert.equal(await el('#reminderDate').inputValue(),selected);
+    await el('#reminderType').fill('Уход');
+    await el('#reminderName').fill('Из календаря');
+    await el('#reminderTime').fill('11:30');
+    await el('[data-pc-click=reminder-save]').click();
+    await el('#calendarSection').waitFor();
+    assert.equal(await el('#calendarGrid .selected').getAttribute('data-date'),selected);
+    assert.equal(await el('.calendar-event-row span:last-child').textContent(),'Из календаря');
+    await el('[data-pc-click=calendar-today]').click();
+    assert.equal(await el('#calendarGrid .selected').getAttribute('data-date'),dates[0]);
+    await el('#remindersPage > [data-pc-click=reminder-add]').click();
+    assert.equal(await el('#reminderDate').inputValue(),dates[0]);
+    await page.evaluate(()=>showHealth());
+    const points=el('.weight-plot button');
+    assert.equal(await points.count(),2);
+    assert((await el('.weight-readout small').textContent()).includes('+0,5 кг'));
+    await points.first().click();
+    assert.equal(await el('.weight-readout strong').textContent(),'24,5 кг');
+    await points.first().press('ArrowRight');
+    assert.equal(await el('.weight-readout strong').textContent(),'25 кг');
+    await page.keyboard.press('Home');
+    assert.equal(await el('.weight-readout strong').textContent(),'24,5 кг');
+    await el('.weight-current').click();
+    assert.equal(await el('.weight-readout strong').textContent(),'25 кг');
+    await el('#weightLogValue').fill('23.2');
+    await el('#weightLogDate').fill(dates[1]);
+    await el('[data-pc-click=pet-weight-save]').click();
+    await page.waitForFunction(()=>document.querySelectorAll('.weight-plot button').length===3);
+    assert.equal(await page.evaluate(()=>appData.pet.weight),25);
+    await page.evaluate(()=>showStories());
+    assert(await el('.memory-library-toolbar').isHidden());
+    await page.evaluate(()=>showAssistant());
+    await el('.assistant-welcome button').first().click();
+    assert.equal(await el('#assistantQuestion').inputValue(),'Что в планах на сегодня?');
+    assert(assistantRequests.every(action=>action==='profile-status'),'Suggestions may check the profile but must not send a message');
+    assert(await el('.assistant-welcome').isVisible());
+    await page.evaluate(()=>resetActiveAccountData());
+    assert.equal(await el('#calendarDayEvents, #weightChart, #activeReminderCount').evaluateAll(nodes=>nodes.map(el=>el.textContent).join('')),'');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: calendar navigation, recurrence, time ordering, ownership, new reminder, backdated weight, photo and assistant empty states.');
+    return;
+  }
   if(process.argv.includes('--pet-studio')){
     page.setDefaultTimeout(7500);
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -1203,21 +1289,33 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await require('./check-family.cjs')({page,context,profiles,uid,other,base,session,setAvailable:value=>{available=value;}});
     assert.deepEqual(errors,[]);return;
   }
-  if(process.argv.includes('--covers')){
+  if(process.argv.includes('--covers')||process.argv.includes('--scenery')){
     page.setDefaultTimeout(7500);
     await page.emulateMedia({reducedMotion:'reduce'});
     const home=page.locator('.studio-welcome'),modal=page.locator('#coverDialog');
     const open=()=>page.locator('#coverOpen').click();
-    const choose=name=>modal.locator('[data-cover="'+name+'"]').click();
+    const places=['fjord','lavender','bamboo','dunes','blossom','balloons','autumn','winter','savanna','city','aurora','space'];
+    const depth=['islands','reef','lights','mill'];
+    const group=name=>depth.includes(name)?'depth':places.includes(name)?'places':'classic';
+    const filter=group=>modal.locator('[data-collection="'+group+'"]').click();
+    const choose=async name=>{
+      const option=modal.locator('[data-cover="'+name+'"]');
+      if(!await option.isVisible())await filter(group(name));
+      await option.click();
+    };
     const save=async()=>{await modal.locator('#coverSave').click();await modal.waitFor({state:'hidden'});};
     const original=await home.getAttribute('data-sky'),greeting=await page.locator('#homeGreeting').textContent();
     await open();
-    const artwork=['sea','peaks','blossom','balloons','autumn','winter','savanna','city','aurora','space'];
+    const artwork=['sea','peaks',...places,...depth];
     assert.equal(await modal.locator('[data-cover]').count(),artwork.length+6);
     await modal.locator('[data-pet-scene=cover] canvas').waitFor();
     for (const [width,height] of [[320,568],[375,667],[1180,720],[1440,900],[390,844]]) {
       await page.setViewportSize({width,height});
-      assert(await modal.locator('#coverChoices').evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),'Cover grid at '+width);
+      for (const [collection,count] of [['classic',8],['places',12],['depth',4]]) {
+        await filter(collection);
+        assert.equal(await modal.locator('[data-cover]:visible').count(),count);
+        assert(await modal.locator('#coverChoices').evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),'Cover grid '+collection+' at '+width);
+      }
     }
     for (const scene of ['morning','day','dusk','night',...artwork,'day']) {
       await choose(scene);
@@ -1226,13 +1324,43 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
         const layer=modal.locator(target+' .cover-art');
         assert.equal(await layer.getAttribute('href'),artwork.includes(scene)?'#landscape-'+scene:null);
         assert.equal(await modal.locator(target+' .cover-park').isHidden(),artwork.includes(scene));
-        if(artwork.includes(scene))assert(await layer.evaluate(el=>el.getBBox().width>0));
+        if(depth.includes(scene)&&target==='.cover-preview'){
+          const planes=modal.locator(target+' .depth-plane');
+          assert.equal(await planes.count(),4);
+          assert(await planes.evaluateAll(nodes=>nodes.every(el=>el.getBBox().width>0)));
+          assert.equal(await planes.evaluateAll(nodes=>new Set(nodes.map(el=>new DOMMatrix(getComputedStyle(el).transform).m43)).size),4);
+          assert.equal(await modal.locator('.depth-world').evaluate(el=>getComputedStyle(el).animationName),'none');
+        }else if(artwork.includes(scene))assert(await layer.evaluate(el=>el.getBBox().width>0));
       }
       assert.equal(await home.getAttribute('data-sky'),original);
     }
     await page.keyboard.press('Escape');
     await home.locator('canvas').waitFor();
     assert.equal(await home.getAttribute('data-sky'),original);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await open();await choose('mill');
+    const preview=modal.locator('.cover-preview');
+    await preview.locator('.sky-rotor').waitFor({state:'attached'});
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.cover-preview .sky-rotor')).animationPlayState==='running');
+    await preview.hover({position:{x:12,y:14}});
+    await page.waitForFunction(()=>document.querySelector('.cover-preview .depth-camera').style.transform.includes('rotateY'));
+    await modal.locator('#coverMotion').uncheck();
+    assert.equal(await preview.locator('.depth-world').evaluate(el=>getComputedStyle(el).animationName),'none');
+    assert(await modal.locator('#coverModel').isChecked());
+    await modal.locator('#coverCancel').click();
+    assert.equal(await home.getAttribute('data-sky'),original);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    if(process.argv.includes('--scenery')){
+      await open();await choose('reef');await save();
+      assert.equal(await home.locator('.depth-plane').count(),4);
+      assert.equal(await page.locator('body').getAttribute('data-scenery'),'reef');
+      await page.evaluate(()=>resetActiveAccountData());
+      assert.equal(await page.locator('body').getAttribute('data-scenery'),null);
+      assert.equal(await home.locator('.depth-view').count(),0);
+      assert.deepEqual(errors,[]);
+      console.log('PASS: all 24 covers, responsive filters, depth, camera, animation switch and account reset.');
+      return;
+    }
     await page.locator('#homePage [data-kind=features]').click();
     await page.locator('#extrasFeatureQuery').fill('заставка');
     await page.locator('.extras-result').filter({hasText:'Заставка на главной'}).click();
@@ -1260,6 +1388,17 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await page.reload();await home.waitFor();
     assert.equal(await home.locator('.cover-art').getAttribute('href'),'#landscape-aurora');
     assert(await home.locator('.cover-art').evaluate(el=>el.getBBox().width>0));
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await open();await choose('islands');await modal.locator('#coverMotion').uncheck();await save();
+    await page.reload();await home.waitFor();
+    assert.equal(await home.getAttribute('data-sky'),'islands');
+    assert.equal(await home.locator('.depth-plane').count(),4);
+    assert.equal(await home.locator('.depth-world').evaluate(el=>getComputedStyle(el).animationName),'none');
+    await open();
+    assert.equal(await modal.locator('[data-collection=depth]').getAttribute('aria-pressed'),'true');
+    assert(!await modal.locator('#coverMotion').isChecked());
+    await modal.locator('#coverCancel').click();
+    await page.emulateMedia({reducedMotion:'reduce'});
     await open();
     const file=modal.locator('#coverFile');
     await file.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('bad image')});
