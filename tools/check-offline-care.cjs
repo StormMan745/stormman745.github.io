@@ -38,7 +38,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   const assistantRequests=[];
   context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
   await context.addInitScript(({auth,uid})=>{try{if(!localStorage.getItem('test-seeded')){localStorage.setItem('sb-qexiyikdmdbdxgusqnee-auth-token',JSON.stringify(auth));localStorage.setItem('test-seeded','yes');}}catch{}window.print=()=>{window.testPrintCalls=(window.testPrintCalls||0)+1};},{auth:session(uid),uid});
-  await context.route('https://qexiyikdmdbdxgusqnee.supabase.co/**',async route=>{
+  await context.route(/^https:\/\/qexiyikdmdbdxgusqnee(?:\.storage)?\.supabase\.co\//,async route=>{
    if(!available)return route.abort('internetdisconnected');
    const request=route.request(),url=new URL(request.url()),method=request.method();
    const reply=(data,status=200,headers={})=>route.fulfill({status,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*',...headers},body:data==null?'':JSON.stringify(data)});
@@ -177,13 +177,21 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    }
    return reply({error:'unhandled '+url.pathname},404);
   });
-  if(compact || process.argv.includes('--local-first') || process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection') || process.argv.includes('--reconnect')){
+  if(process.argv.includes('--transfer') || compact || process.argv.includes('--local-first') || process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection') || process.argv.includes('--reconnect')){
     // Keep Realtime silent so tests also exercise the HTTP fallback.
     await context.routeWebSocket('**/realtime/v1/websocket**',()=>{});
   }
   const page=await context.newPage();page.on('dialog',dialog=>dialog.accept());
   const base=`http://127.0.0.1:${server.address().port}`;
-  await page.goto(base);
+  if(process.argv.includes('--transfer')){
+    await context.route('https://my-petcare.ru/**',async route=>{
+      const url=new URL(route.request().url());
+      await route.fulfill({response:await route.fetch({url:base+url.pathname+url.search})});
+    });
+    await context.route('https://stormman745.github.io/manifest.webmanifest*',route=>
+      route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},body:''}));
+    await page.goto('https://my-petcare.ru/');
+  }else await page.goto(base);
   if(recovery){
     const retry=page.locator('#retryProfileButton');
     await retry.waitFor({timeout:6000});
@@ -223,6 +231,63 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--transfer')){
+    page.setDefaultTimeout(7500);
+    const link=page.locator('#transferNotice a');
+    await link.waitFor({state:'visible'});
+    assert.equal(await link.getAttribute('href'),'https://stormman745.github.io/?start=github');
+    const direct=[],primary=[];
+    let block=true,dependentEdits=0;
+    await page.route('**/storage/v1/object/**',async route=>{
+      const request=route.request(),url=new URL(request.url());
+      if(request.method()==='POST'){
+        const storage=url.host.includes('.storage.');
+        (storage?direct:primary).push(url.pathname);
+        if(block && url.pathname.includes('/first/'))return route.fulfill({status:403,json:{message:'Access denied',statusCode:'403'},headers:{'Access-Control-Allow-Origin':'*'}});
+        if(!storage && url.pathname.includes('/second/'))return route.abort('timedout');
+      }
+      await route.fallback();
+    });
+    page.on('request',req=>{if(req.url().includes('petcare_documents')&&req.method()==='PATCH')dependentEdits++});
+    await context.setOffline(true);
+    await link.waitFor({state:'detached'});
+    await page.evaluate(async uid=>{
+      for(const id of ['first','second']){
+        const row={id,user_id:uid,pet_id:'pet-one',title:id,file_name:id+'.pdf',mime_type:'application/pdf',storage_path:uid+'/'+id+'/original.pdf'};
+        await PetCareFiles.putDocument(row,new Blob(['bytes-'+id],{type:row.mime_type}));
+        if(id==='first')await PetCareFiles.editDocument(row,{title:'Новая версия'});
+      }
+    },uid);
+    await context.setOffline(false);
+    await page.waitForFunction(()=>document.getElementById('fileQueueStatus').textContent.endsWith('· 2') &&
+      document.getElementById('syncStatusBar').dataset.phase==='error',null,{timeout:8500});
+    assert.equal(await page.evaluate(()=>PetCareFiles.pending()),2);
+    assert.equal(dependentEdits,0);
+    assert.deepEqual(documents.map(d=>d.id),['second']);
+    assert.equal(objects.get('petcare-documents/'+uid+'/second/original.pdf')?.toString(),'bytes-second');
+    assert(primary.some(p=>p.includes('/first/')));
+    assert.equal(direct.length,1);
+    assert(direct[0].includes('/second/'));
+    assert.equal(await link.count(),0);
+    await page.evaluate(()=>PetCareCare.openPrivacy());
+    await page.locator('[data-care="show-pending"]').click();
+    await page.locator('#carePendingOperations').getByText('Хранилище отказало',{exact:false}).waitFor();
+    const download=page.waitForEvent('download');
+    await page.locator('#carePendingOperations [data-care="export-local-archive"]').click();
+    const zip=new Map(zipEntries(fs.readFileSync(await (await download).path())).map(e=>[e.name,e.bytes]));
+    assert.equal(zip.get('cached/petcare-documents/'+uid+'/first/original.pdf')?.toString(),'bytes-first');
+    assert.equal(JSON.parse(zip.get('device.json')).pendingOperations.length,2);
+    block=false;
+    await page.locator('#carePendingOperations [data-care="retry-files"]').click();
+    await link.waitFor({state:'attached'});
+    assert.equal(await page.evaluate(()=>PetCareFiles.pending()),0);
+    assert.equal(documents.find(d=>d.id==='first').title,'Новая версия');
+    assert.equal(documents.length,2);
+    assert.equal(dependentEdits,1);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: offline documents, retry via same project, isolated 403, dependent edit order, ZIP originals and move only after confirmation.');
+    return;
+  }
   if(process.argv.includes('--care-ui')){
     page.setDefaultTimeout(7500);
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -848,7 +913,8 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const saved=()=>page.waitForFunction(()=>PetCareSync.state.phase==='saved',null,{timeout:6000});
     const cloudEdit=edit=>{const state=profiles.get(uid);edit(state.data);state.revision++};
     const home=label=>page.waitForFunction(label=>document.getElementById('homeRemindersList').textContent.includes(label),label,{timeout:5000});
-    assert.equal(await page.evaluate(()=>PETCARE_SITE),'https://my-petcare.ru/');
+    assert.equal(await page.evaluate(()=>PETCARE_SITE),'https://stormman745.github.io/');
+    assert.equal(await page.locator('#installPublishedLink').getAttribute('href'),'https://stormman745.github.io/');
     cloudEdit(data=>data.reminders.push({id:'remote-1',petId:'pet-one',name:'Облачное дело',date:'2030-01-01',time:'09:00'}));
     await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
     await home('Облачное дело');

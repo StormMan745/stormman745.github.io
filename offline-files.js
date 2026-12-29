@@ -4,6 +4,7 @@
     let running=null,queueVersion=0,warmDocuments=false,staleListFor=null;
     let retryTimer=null,retryAfter=1500;
     const BUCKETS=new Set(['petcare-documents','petcare-stories']);
+    const directStorage='https://qexiyikdmdbdxgusqnee.storage.supabase.co';
     const sameJob=(current,job)=>current?.generation===job.generation&&current?.version===job.version&&current?.createdAt===job.createdAt;
     const updateJob=(job,change)=>sync.mutate('outbox',job.key,current=>sameJob(current,job)?change(current):undefined);
     const fileKey=(uid,bucket,path)=>`${uid}:${bucket}:${path}`;
@@ -15,22 +16,38 @@
         guard();
         const signal=init.signal||input?.signal;
         if(!navigator.onLine || signal?.aborted)throw new DOMException('Interrupted','AbortError');
-        const controller=new AbortController(),cancel=()=>controller.abort();
-        const storage=String(input?.url||input).startsWith(SUPABASE_URL+'/storage/v1/');
-        const bytes=init.body?.size??init.body?.byteLength;
-        const timeout=storage?(bytes!=null && bytes<=256*1024?30000:120000):15000;
-        signal?.addEventListener('abort',cancel,{once:true});
+        const storage=typeof input==='string' && input.startsWith(SUPABASE_URL+'/storage/v1/object/');
+        const payload=init.body instanceof FormData?init.body.get(''):init.body;
+        const bytes=payload?.size??payload?.byteLength;
+        const timeout=storage?(bytes!=null && bytes<=256*1024?15000:90000):15000;
+        const attempt=async url=>{
+            guard();
+            if(signal?.aborted || !navigator.onLine)throw new DOMException('Interrupted','AbortError');
+            const controller=new AbortController(),cancel=()=>controller.abort();
+            signal?.addEventListener('abort',cancel,{once:true});
+            try {
+                return await sync.withDeadline(async transport=>{
+                    const response=await fetch(url,{...init,signal:transport,cache:'no-store',credentials:'omit',redirect:'error'});
+                    if(!response.body)return response;
+                    const body=await response.blob();
+                    guard();
+                    return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});
+                },timeout,controller);
+            } finally { signal?.removeEventListener('abort',cancel); }
+        };
+        // Only replay object reads and create-only uploads to this same project's
+        // storage host. REST mutations and streamed bodies must never be replayed.
+        const method=(init.method||'GET').toUpperCase();
+        const replayable=method==='GET' || (method==='POST' && new Headers(init.headers).get('x-upsert')==='false' &&
+            (payload instanceof Blob || payload instanceof ArrayBuffer || ArrayBuffer.isView(payload)));
+        if(!storage || !replayable)return attempt(input);
         try {
-            return await sync.withDeadline(async transport=>{
-                const response=await fetch(input,{...init,signal:transport,cache:'no-store'});
-                if(!response.body)return response;
-                const body=await response.blob();
-                guard();
-                return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});
-            },timeout,controller);
-        } finally {
-            signal?.removeEventListener('abort',cancel);
+            const result=await attempt(input);
+            if(result.status!==408 && result.status<500)return result;
+        } catch(error) {
+            if(error.message!=='sync_timeout' && !['AbortError','TypeError','NetworkError','TimeoutError'].includes(error.name))throw error;
         }
+        return attempt(directStorage+input.slice(SUPABASE_URL.length));
     }
     async function bound(uid) {
         const guard=sync.accountGuard(uid);
@@ -192,24 +209,43 @@
         retryAfter=Math.min(30000,retryAfter*2);
     }
     const priority=type=>type==='support-report'?0:['analytics','client-error'].includes(type)?2:1;
+    function fileFailure(error) {
+        const status=Number(error.statusCode||error.status);
+        if(error.message==='missing_local_original')return 'original_missing';
+        if(status===401 || error.message==='authentication_required')return 'session_expired';
+        if(status===403 || error.code==='42501')return 'access_denied';
+        if(status===413 || error.error==='EntityTooLarge')return 'file_too_large';
+        if(status===415 || error.error==='InvalidMimeType')return 'file_type';
+        if(status===429)return 'rate_limit';
+        if(status>=400 && status<500 && status!==408)return 'file_rejected';
+        return 'transfer_interrupted';
+    }
     async function flush() {
         if(running||!navigator.onLine||!activeUserId)return running;
         const uid=activeUserId,guard=sync.accountGuard(uid);
         let checkedVersion=queueVersion;
         const work=async()=>{
             guard();
-            let hasJobs=false,documentsChanged=false;
+            let hasJobs=false,documentsChanged=false,retry=false;
             do {
                 checkedVersion=queueVersion;
+                const blockedDocs=new Set();
+                let blockedUpload=false;
                 // Preserve dependent job order. Diagnostics must never block user files.
                 const jobs=(await sync.all('outbox',uid)).sort((a,b)=>
-                    priority(a.type)-priority(b.type) || a.createdAt-b.createdAt);
+                    priority(a.type)-priority(b.type) || a.createdAt-b.createdAt ||
+                    Number(b.type==='document-put')-Number(a.type==='document-put'));
                 guard();
                 if(!jobs.length)break;
                 hasJobs=true;
                 const client=await bound(uid);
                 for(const job of jobs) {
                     guard();
+                    // Keep dependent edits and removals behind their original.
+                    // An unrelated document can still be saved during this pass.
+                    if(job.id && blockedDocs.has(job.id))continue;
+                    if((job.type==='pet-documents-delete' && blockedDocs.size) ||
+                        (job.type==='remove' && blockedUpload))break;
                     try{await process(job,client);}catch(error){
                         guard();
                         if(job.type==='support-report'){
@@ -217,6 +253,17 @@
                             continue;
                         }
                         if(['document_conflict','document_deleted','care_conflict','care_access_denied'].includes(error.message)){await updateJob(job,current=>({...current,errorCode:error.message}));window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:error.message}}));continue;}
+                        if((job.type==='upload' || job.type==='document-put') && navigator.onLine){
+                            const code=fileFailure(error);
+                            if(job.errorCode!==code)await updateJob(job,current=>({...current,errorCode:code}));
+                            guard();
+                            if(job.type==='document-put')blockedDocs.add(job.row.id);
+                            else blockedUpload=true;
+                            window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code}}));
+                            if(code==='session_expired')break;
+                            if(code==='transfer_interrupted' || code==='rate_limit')retry=true;
+                            continue;
+                        }
                         throw error;
                     }
                     await updateJob(job,()=>null);
@@ -225,7 +272,7 @@
                 }
             }while(checkedVersion!==queueVersion);
             guard();
-            resetRetry();
+            if(retry)retryPending(uid);else resetRetry();
             // A peer may have emptied the shared outbox. Refresh its count
             // before a slower document-list read can delay the indicator.
             if(hasJobs || document.getElementById('fileQueueStatus')?.textContent)

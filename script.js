@@ -3,7 +3,7 @@
 // ==============================
 
 const SUPABASE_URL = "https://qexiyikdmdbdxgusqnee.supabase.co";
-const PETCARE_SITE = "https://my-petcare.ru/";
+const PETCARE_SITE = "https://stormman745.github.io/";
 const AUTH_STORAGE_KEY = "sb-qexiyikdmdbdxgusqnee-auth-token";
 const SUPABASE_KEY = "sb_publishable_HSR87zEuGFNjwEYoa-zrSw_cTWchorw";
 const STORY_STORAGE_BUCKET = "petcare-stories";

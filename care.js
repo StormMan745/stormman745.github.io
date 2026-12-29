@@ -200,12 +200,58 @@
         for(const [title,action,done] of steps){const b=button((done?'✓ ':'○ ')+title,action);b.classList.add('care-setup-step');box.append(b);}
         box.append(E('p','Без связи записи и подготовленные файлы сохраняются на этом устройстве. Отправка возобновится при появлении интернета. ИИ, карты, приглашения и push требуют связи.'),button('Пропустить знакомство','setup-dismiss'));
     }
+    // The old installed app keeps its own IndexedDB until the user moves.
+    // Wait for both the profile acknowledgement and an empty file queue.
+    let updateMoveNotice;
+    if(location.origin==='https://my-petcare.ru'){
+        const card=E('aside',null,'care-card'), message=E('p');
+        card.id='transferNotice';
+        const actions=E('div',null,'care-actions');
+        const link=E('a','Открыть PetCare на GitHub ↗','care-button');
+        link.href=new URL('?start=github',PETCARE_SITE).href;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        const retry=button('Повторить отправку','sync-retry');
+        const backup=button('Скачать копию с устройства','export-local-archive');
+        card.append(E('h3','Переезд PetCare на GitHub'),message,actions);
+        onboard.before(card);
+        let saved=false, published=false, checking=false, checked=0;
+        const render=()=>{
+            const ready=saved && navigator.onLine && sync.state.phase==='saved' && !sync.state.pending;
+            message.textContent=!ready
+                ? 'Дождитесь статуса «Сохранено». Пока записи или файлы в очереди, не удаляйте приложение и не очищайте данные. Личная копия ZIP содержит ваши документы.'
+                : published
+                    ? 'Войдите в тот же аккаунт на stormman745.github.io и проверьте записи. Для уведомлений включите push заново.'
+                    : 'Данные отправлены в облако. Когда адрес переключится, здесь появится ссылка для входа в тот же аккаунт.';
+            const first=ready?(published?link:backup):retry;
+            if(actions.firstChild!==first)actions.replaceChildren(...(ready?[first]:[retry,backup]));
+        };
+        async function checkAddress(){
+            if(!saved || published || checking || !navigator.onLine || Date.now()-checked<30000)return;
+            checked=Date.now();
+            checking=true;
+            try {
+                // Refuse the previous permanent redirect back to this site.
+                const url=new URL('manifest.webmanifest?start=github',PETCARE_SITE);
+                const res=await sync.withDeadline(signal=>fetch(url,{method:'HEAD',redirect:'error',credentials:'omit',cache:'no-store',signal}),7000);
+                published=res.ok;
+            } catch { /* The old site stays usable until the next check. */ }
+            finally { checking=false;render(); }
+        }
+        updateMoveNotice=ready=>{saved=ready;render();if(ready)checkAddress();};
+        updateMoveNotice(false);
+        window.addEventListener('petcare:account-reset',()=>updateMoveNotice(false));
+        window.addEventListener('focus',checkAddress);
+        setInterval(()=>{if(!document.hidden)checkAddress();},60000);
+    }
     let queueCheck=0;
     async function refreshQueue(){
         const uid=activeUserId;
         if(!uid)return;
+        if(sync.state.phase!=='saved')updateMoveNotice?.(false);
         const check=++queueCheck, count=await files.pending(uid);
         if(activeUserId!==uid || check!==queueCheck)return;
+        updateMoveNotice?.(!count);
         if(!count)fileError=false;
         const bar=$('syncStatusBar');
         $('fileQueueStatus').textContent=count?`Файлов и действий в очереди · ${count}`:'';
@@ -878,7 +924,47 @@
     }
     async function cacheDocuments(){const uid=activeUserId,rows=await files.documentRows(uid);let count=0;for(const row of rows){if(activeUserId!==uid)return;message('privacyPage',`Сохраняю оригиналы: ${++count} из ${rows.length}…`);await files.download('petcare-documents',row.storage_path,uid);}navigator.storage?.persist?.().catch(()=>{});message('privacyPage','Оригиналы документов сохранены на этом устройстве. Браузер может удалить локальные данные при очистке хранилища.');}
     async function exportLocalArchive(){const uid=activeUserId;const payload={format:'petcare-device-v1',data:appData,snapshot:await sync.get('profiles',uid),pendingOperations:await sync.all('outbox',uid),metadata:await sync.all('preferences',uid)};const items=[{name:'device.json',blob:new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})}];for(const file of await sync.all('files',uid))items.push({name:'cached/'+file.bucket+'/'+file.path,blob:file.blob});const archive=await zip(items);if(activeUserId===uid)await saveBlob(archive,`PetCare-device-${today()}.zip`);}
-    async function showPending(){const uid=activeUserId,box=$('carePendingOperations'),jobs=await sync.all('outbox',uid);if(activeUserId!==uid)return;box.replaceChildren(E('h3','Ожидает отправки: '+jobs.length));for(const job of jobs){const row=E('article',null,'care-card');row.append(E('p',`${job.type}${job.errorCode?' · '+job.errorCode:''}`));if(job.errorCode&&['document-edit','shared-profile'].includes(job.type)){row.append(E('p','Скачайте локальный ZIP перед отменой неотправленных изменений. Отмена не меняет облачные записи.'),button('Скачать локальный ZIP','export-local-archive'));const cancel=button('Отменить эти неотправленные изменения','discard-operation');cancel.addEventListener('click',async()=>{if(activeUserId!==uid||!confirm('Отменить эту локальную операцию? Убедитесь, что сохранили нужную копию.'))return;await sync.remove('outbox',job.key);await showPending();await files.flush()});row.append(cancel);}box.append(row);}}
+    const queueProblems={
+        original_missing:'Оригинала нет в памяти этого устройства. Сохраните локальную копию и проверьте исходный файл.',
+        session_expired:'Сеанс истёк. Сохраните копию перед повторным входом.',
+        access_denied:'Хранилище отказало в доступе. Проверьте аккаунт и доступное место.',
+        file_too_large:'Размер файла превышает ограничение хранилища.',
+        file_type:'Хранилище не принимает этот формат файла.',
+        file_rejected:'Хранилище отклонило файл или его описание.',
+        rate_limit:'Слишком много запросов. Повторим позже.',
+        transfer_interrupted:'Сервер не подтвердил загрузку. Повторим автоматически.',
+        document_conflict:'На другом устройстве документ уже изменён.',
+        document_deleted:'Документ удалён на другом устройстве.',
+        care_conflict:'Есть изменения другого участника.',
+        care_access_denied:'Доступ к семейному уходу изменился.'
+    };
+    async function showPending(){
+        const uid=activeUserId,box=$('carePendingOperations'),jobs=await sync.all('outbox',uid);
+        if(activeUserId!==uid || !box?.isConnected)return;
+        box.replaceChildren(E('h3','Ожидает отправки: '+jobs.length));
+        if(!jobs.length){box.append(button('Обновить','show-pending'));return;}
+        const retry=button('Повторить отправку','retry-files');
+        retry.addEventListener('click',async()=>{
+            retry.disabled=true;
+            try{await files.flush();if(activeUserId===uid && box.isConnected)await showPending();}
+            finally{retry.disabled=false;}
+        });
+        box.append(retry,button('Скачать локальный ZIP','export-local-archive'));
+        const labels={'document-put':'Документ','document-edit':'Изменения документа','document-delete':'Удаление документа',upload:'Загрузка файла','support-report':'Обращение','shared-profile':'Семейный уход',remove:'Удаление файла',analytics:'Статистика','client-error':'Диагностика'};
+        for(const job of jobs){
+            const row=E('article',null,'care-card');
+            const title=job.row?.file_name||job.row?.title;
+            row.append(E('strong',[labels[job.type]||'Действие',title].filter(Boolean).join(' · ')));
+            if(job.errorCode)row.append(E('p',queueProblems[job.errorCode]||'Операцию пока не удалось выполнить.'));
+            if(job.errorCode&&['document-edit','shared-profile'].includes(job.type)){
+                row.append(E('p','Скачайте локальный ZIP перед отменой неотправленных изменений. Отмена не меняет облачные записи.'));
+                const cancel=button('Отменить эти неотправленные изменения','discard-operation');
+                cancel.addEventListener('click',async()=>{if(activeUserId!==uid||!confirm('Отменить эту локальную операцию? Убедитесь, что сохранили нужную копию.'))return;await sync.remove('outbox',job.key);await showPending();await files.flush()});
+                row.append(cancel);
+            }
+            box.append(row);
+        }
+    }
     function deleteAccountDialog(){dialog('<h2>Удаление аккаунта</h2><p>Будут удалены все питомцы, записи, чат, документы, фотографии, резервные копии и доступы. Действие необратимо. Сначала скачайте архив, если он нужен.</p><form id="deleteAccountForm"><label for="deleteAccountPassword">Текущий пароль для подтверждения</label><input id="deleteAccountPassword" type="password" autocomplete="current-password" required><label for="deleteAccountPhrase">Введите УДАЛИТЬ</label><input id="deleteAccountPhrase" required autocomplete="off"><p id="deleteAccountError" role="alert"></p><button type="submit" class="care-danger">Удалить аккаунт навсегда</button></form>');const uid=activeUserId;
         $('deleteAccountForm').addEventListener('submit',async event=>{event.preventDefault();if(uid!==activeUserId)return;if($('deleteAccountPhrase').value!=='УДАЛИТЬ'){$('deleteAccountError').textContent='Введите слово УДАЛИТЬ.';return;}
             const control=event.submitter;control.disabled=true;
