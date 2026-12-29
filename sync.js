@@ -4,7 +4,7 @@
     let database;
     const queues = new Map(), flushing = new Map(), epochs = new Map(), timers = new Map(),seen=new Map();
     const locallyRendered = new WeakSet();
-    let retryDelay = 1000;
+    let retryDelay = 1000, unconfirmed = null;
     let displayed = { phase: 'loading', pending: 0 };
     let realtime=null, accountGeneration=0, stopUpdates=()=>{}, revisionCheck=null;
     const stores=['profiles','files','outbox','preferences'];
@@ -25,8 +25,9 @@
         if (!state || generation!==accountGeneration || activeUserId!==uid || epoch!==epochs.get(uid)) return;
         if (assistantLive.userId===uid && assistantLive.petId===petId
             && getAssistantLocalProfileKey(state.data,petId)!==assistantLive.cloudKey) scheduleAssistantProfileRefresh();
-        // The writing tab broadcasts again after the cloud acknowledges the change.
-        if (queues.has(uid) || state.conflict || (state.pending && navigator.onLine)) return;
+        if (queues.has(uid) || state.conflict) return;
+        // The writer can be suspended or closed after committing to IndexedDB.
+        if (state.pending && navigator.onLine) { schedule(uid); return; }
         if (!same(seen.get(uid),state.data)) {
             publishSnapshot(uid,state.data);
             status(navigator.onLine?'saved':'offline',Number(state.pending));
@@ -177,32 +178,47 @@
         if(error || !data?.session || data.session.user.id!==uid || activeUserId!==uid)throw new Error('authentication_required');
         return data.session;
     }
-    async function request(uid,path,body,{controller=new AbortController(),reading=body===undefined,timeout=15000}={}) {
+    // Bound the entire request, including the SDK session lock and the response
+    // stream. Some mobile transports leave fetch pending even after abort().
+    async function withDeadline(run,timeout,controller=new AbortController()) {
+        const {signal}=controller;
+        if(signal.aborted || !navigator.onLine)throw new Error('sync_timeout');
         const cancel=()=>controller.abort();
-        if(reading && !navigator.onLine)throw new Error('sync_timeout');
-        if(reading) {
-            window.addEventListener('offline',cancel);
-            window.addEventListener('petcare:account-reset',cancel);
-        }
         const timer=setTimeout(cancel,timeout);
+        window.addEventListener('offline',cancel);
+        window.addEventListener('petcare:account-reset',cancel);
+        let interrupt;
         try {
-            // A stalled token refresh must also time out so the status bar offers a retry.
-            const auth=await Promise.race([session(uid),new Promise((_,reject)=>{
-                controller.signal.addEventListener('abort',()=>reject(new Error('sync_timeout')),{once:true});
-            })]);
-            if(activeUserId!==uid)throw new Error('authentication_required');
-            const response=await fetch(`${SUPABASE_URL}/${path}`,{method:body===undefined?'GET':'POST',
-                headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${auth.access_token}`,'Content-Type':'application/json'},
-                body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,cache:'no-store'});
-            if(!response.ok)throw new Error([401,403].includes(response.status)?'authentication_required':`sync_http_${response.status}`);
-            return await response.json();
+            const interrupted=new Promise((_,reject)=>{
+                interrupt=()=>reject(new Error('sync_timeout'));
+                signal.addEventListener('abort',interrupt,{once:true});
+            });
+            return await Promise.race([interrupted,run(signal)]);
         } finally {
             clearTimeout(timer);
-            if(reading) {
-                window.removeEventListener('offline',cancel);
-                window.removeEventListener('petcare:account-reset',cancel);
-            }
+            signal.removeEventListener('abort',interrupt);
+            window.removeEventListener('offline',cancel);
+            window.removeEventListener('petcare:account-reset',cancel);
         }
+    }
+    async function request(uid,path,body,{controller,timeout=15000,upload=false}={}) {
+        const guard=accountGuard(uid);
+        guard();
+        const payload=body===undefined?undefined:JSON.stringify(body);
+        if(upload && payload.length>16384)timeout=30000;
+        return withDeadline(async signal=>{
+            const auth=await session(uid);
+            guard();
+            // A late session refresh must not launch an abandoned write.
+            if(signal.aborted)throw new Error('sync_timeout');
+            const response=await fetch(`${SUPABASE_URL}/${path}`,{method:body===undefined?'GET':'POST',
+                headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${auth.access_token}`,'Content-Type':'application/json'},
+                body:payload,signal,cache:'no-store'});
+            if(!response.ok)throw new Error([401,403].includes(response.status)?'authentication_required':`sync_http_${response.status}`);
+            const result=await response.json();
+            guard();
+            return result;
+        },timeout,controller);
     }
     function checkedProfile(row,minRevision=0,revisionOnly=false) {
         if(!Number.isSafeInteger(row?.revision) || row.revision<minRevision ||
@@ -212,7 +228,7 @@
     // Keep an incomplete transfer in memory only. Never publish or cache a
     // partial profile. The server checks its revision again for every part.
     let download=null, legacyWriter=false;
-    window.addEventListener('petcare:account-reset',()=>{download=null;});
+    window.addEventListener('petcare:account-reset',()=>{download=null;unconfirmed=null;legacyWriter=false;});
     async function resumeDownload(uid,minRevision) {
         const guard=accountGuard(uid);
         guard();
@@ -224,7 +240,7 @@
             try {
                 row=await request(uid,'rest/v1/rpc/petcare_profile_part',{
                     p_offset:transfer.offset,p_revision:transfer.revision
-                },{reading:true,timeout:8500});
+                },{timeout:6500});
             } catch(error) {
                 guard();
                 // Progress resets the retry budget. A long first download
@@ -263,9 +279,10 @@
         const guard=accountGuard(uid);
         let rows;
         try {
-            rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`,undefined,{controller});
+            rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`,
+                undefined,{controller,timeout:revisionOnly?5500:9500});
         } catch(error) {
-            if(revisionOnly || !navigator.onLine || !['AbortError','TypeError','NetworkError','SyntaxError'].includes(error.name))throw error;
+            if(revisionOnly || !navigator.onLine || !interruptedRead(error))throw error;
             guard();
             return resumeDownload(uid,minRevision);
         }
@@ -285,10 +302,10 @@
         if(base && revision>0 && download?.uid!==uid) {
             let patch;
             try {
-                patch=await request(uid,'rest/v1/rpc/petcare_profile_updates',{p_since:revision},{reading:true});
+                patch=await request(uid,'rest/v1/rpc/petcare_profile_updates',{p_since:revision},{timeout:7500});
             } catch(error) {
                 guard();
-                if(navigator.onLine && ['AbortError','TypeError','NetworkError','SyntaxError'].includes(error.name))
+                if(navigator.onLine && interruptedRead(error))
                     return resumeDownload(uid,minRevision);
                 if(error.message!=='sync_http_404')throw error;
             }
@@ -309,7 +326,7 @@
             try {
                 receipt=await request(uid,'rest/v1/rpc/petcare_sync_delta',{
                     p_revision:revision,p_changes:changes,p_removed:removed
-                });
+                },{timeout:7500,upload:true});
             } catch(error) {
                 // Only an absent RPC means it is safe to use the old endpoint.
                 // A lost response is recovered via the next revision check.
@@ -328,9 +345,12 @@
         }
         return request(uid,'rest/v1/rpc/petcare_sync_profile',{p_revision:revision,p_data:data});
     }
+    function interruptedRead(error) {
+        return ['AbortError','TimeoutError','TypeError','NetworkError','SyntaxError'].includes(error.name) ||
+            error.message==='sync_timeout';
+    }
     function transient(error) {
-        return ['AbortError','TypeError','NetworkError'].includes(error.name) ||
-            /^sync_(timeout|http_(408|5\d\d))$/.test(error.message);
+        return interruptedRead(error) || /^sync_http_(408|5\d\d)$/.test(error.message);
     }
     // Platform actions share a POST endpoint. Only retry known, read-only
     // operations. Recheck the account and reacquire a session for the retry.
@@ -340,12 +360,12 @@
         if(!readOnlyActions.has(action))return request(uid,path,payload);
         const guard=accountGuard(uid);
         guard();
-        try { return await request(uid,path,payload,{reading:true,timeout:8500}); }
+        try { return await request(uid,path,payload,{timeout:8500}); }
         catch(error) {
             if(!transient(error) || !navigator.onLine)throw error;
             await new Promise(resolve=>setTimeout(resolve,700));
             guard();
-            return request(uid,path,payload,{reading:true});
+            return request(uid,path,payload);
         }
     }
     // Retry only the initial read, never a password submission or a write.
@@ -374,9 +394,11 @@
         bar.dataset.phase=phase;
         bar.querySelector('button').hidden=phase==='saved'||phase==='loading';
     }
-    function schedule(uid) {
+    function schedule(uid,slow=false) {
         if(activeUserId!==uid || !navigator.onLine || timers.has(uid))return;
-        timers.set(uid,setTimeout(()=>{timers.delete(uid);flush(uid);},retryDelay));retryDelay=Math.min(60000,retryDelay*2);
+        const delay=slow?60000:Math.min(retryDelay,displayed.pending && !document.hidden?12000:60000);
+        timers.set(uid,setTimeout(()=>{timers.delete(uid);flush(uid);},delay));
+        retryDelay=Math.min(60000,retryDelay*2);
     }
     function confirmed(uid) {
         clearTimeout(timers.get(uid));timers.delete(uid);
@@ -403,6 +425,9 @@
         }
         guard();
         if(!state || state.userId!==uid || !state.data)throw new Error('profile_not_cached');
+        // A previous process may have closed between the server commit and
+        // its acknowledgement. Check the revision before resuming the queue.
+        if(state.pending && state.revision!=null)unconfirmed={uid,revision:state.revision};
         // Only retire an older version's copy after its IndexedDB replacement has committed.
         try{localStorage.removeItem(`petcareData:${uid}`);}catch{}
         status(state.conflict?'conflict':navigator.onLine?(state.pending?'pending':'loading'):'offline',Number(state.pending));
@@ -462,7 +487,9 @@
                 if(state.conflict){status('conflict',1);return false;}
                 const epoch=epochs.get(uid)||0;
                 let minRevision=state.revision??0;
-                if (!state.pending && state.revision!=null) {
+                const pendingReceipt=state.pending && unconfirmed?.uid===uid &&
+                    unconfirmed.revision===state.revision ? unconfirmed : null;
+                if (!collision && (!state.pending || pendingReceipt) && state.revision!=null) {
                     let head, superseded=false;
                     const controller=new AbortController();
                     const check={uid,supersede(){superseded=true;controller.abort();}};
@@ -470,11 +497,16 @@
                     try { head=await remote(uid,true,state.revision,controller); }
                     catch(error) {
                         if(superseded && current() && navigator.onLine)continue;
-                        throw error;
+                        if(!current() || !navigator.onLine || !interruptedRead(error) || !state.base)throw error;
+                        // Some links lose the REST GET while the compact POST
+                        // still works. It checks the same account and revision.
+                        revisionCheck=null;
+                        head=await changesSince(uid,state.base,state.revision,state.revision);
+                        if(head.revision>state.revision)collision=head;
                     } finally { if(revisionCheck===check)revisionCheck=null; }
                     if(!current())return false;
                     minRevision=head.revision;
-                    if(head.revision===state.revision){
+                    if(!state.pending && head.revision===state.revision){
                         const latest=await get('profiles',uid);
                         if(!current() || !latest)return false;
                         if(latest.pending || latest.conflict || latest.revision!==head.revision || (epochs.get(uid)||0)!==epoch)continue;
@@ -484,7 +516,7 @@
                     }
                 }
                 // Normal writes use the server's revision check. A collision includes the newer profile.
-                const directWrite=state.pending && !collision && state.base!=null && state.revision!=null;
+                const directWrite=state.pending && !collision && state.base!=null && state.revision===minRevision;
                 const cloud=collision || (directWrite
                     ? {data:state.base,revision:state.revision} : await changesSince(uid,state.base,state.revision,minRevision));
                 collision=null;
@@ -493,7 +525,10 @@
                 let conflicts=[];
                 let merged=local;
                 if(state.pending && !directWrite) {
-                    const base=state.base===null?{}:canonical(state.base);
+                    // A second local edit may be newer than the missing receipt.
+                    // Only use our submitted snapshot as a base on an exact match.
+                    const acknowledged=pendingReceipt?.data && same(pendingReceipt.data,server);
+                    const base=acknowledged?server:state.base===null?{}:canonical(state.base);
                     merged=canonical(merge(base,local,server,'',conflicts));
                     if(state.base===null && Object.keys(server).length && !same(local,server))conflicts=['migration'];
                 }
@@ -507,12 +542,15 @@
                     status('conflict',1);return false;
                 }
                 let result={data:server,revision:cloud.revision};
-                if(state.pending) {
+                if(state.pending && (directWrite || !same(merged,server))) {
+                    // A timeout is not proof of failure. Never re-send a write
+                    // with an unknown outcome before checking the live revision.
+                    unconfirmed={uid,revision:state.revision,data:merged};
                     const sent=await sendProfile(uid,cloud.revision,server,merged);
                     if(!current())return false;
                     checkedProfile(sent,cloud.revision);
                     if(typeof sent.conflict!=='boolean')throw new Error('invalid_sync_ack');
-                    if(sent.conflict){collision=sent;continue;}
+                    if(sent.conflict){unconfirmed=null;collision=sent;continue;}
                     result=sent;
                 }
                 const accepted=canonical(result.data);
@@ -528,7 +566,9 @@
                     return {...latest,data:accepted,base:accepted,revision:result.revision,pending:false,conflict:null};
                 }));
                 if(!current())return false;
-                if(!ack || ack.pending || (epochs.get(uid)||0)!==epoch)continue;
+                if(!ack)continue;
+                unconfirmed=null;
+                if(ack.pending || (epochs.get(uid)||0)!==epoch)continue;
                 // Only checklist clicks already render their entire change locally.
                 // Other saves (notably attachment repairs) still need a full refresh.
                 const last=seen.get(uid);
@@ -543,17 +583,33 @@
             if(current()) {
                 const auth=error.message==='authentication_required';
                 status(navigator.onLine?(auth?'auth':'error'):'offline',displayed.pending);
-                if(!auth)schedule(uid);
+                if(!auth)schedule(uid,error.message==='sync_http_429');
             }
             return false;
         }
+    }
+    // Frozen browser tabs sometimes retain Web Locks. A profile still has
+    // atomic IndexedDB checks and a server-side compare-and-set revision.
+    async function runLocked(uid,job) {
+        if(!navigator.locks)return job();
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),6000);
+        try {
+            return await navigator.locks.request(`petcare-sync-${uid}`,{signal:controller.signal},()=>{
+                clearTimeout(timer);
+                return job();
+            });
+        } catch(error) {
+            if(!controller.signal.aborted && error.name!=='SecurityError')throw error;
+            return job();
+        } finally { clearTimeout(timer); }
     }
     function flush(uid=activeUserId) {
         if(!uid)return Promise.resolve(false);
         if(!flushing.has(uid)) {
             const generation=accountGeneration;
             const job=()=>generation===accountGeneration && runFlush(uid);
-            const result=Promise.resolve(navigator.locks?navigator.locks.request(`petcare-sync-${uid}`,job):job())
+            const result=runLocked(uid,job)
                 .finally(()=>{if(flushing.get(uid)===result)flushing.delete(uid);});
             flushing.set(uid,result);
         }
@@ -603,6 +659,7 @@
     window.addEventListener('online',()=>{
         retryDelay=1000;
         if(activeUserId){
+            clearTimeout(timers.get(activeUserId));timers.delete(activeUserId);
             if(displayed.phase==='offline')status(displayed.pending?'pending':'loading',displayed.pending);
             flush();
         }
@@ -669,7 +726,7 @@
         }
     });
     window.addEventListener('petcare:account-reset',()=>{accountGeneration++;stopUpdates();flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
-    window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,platform,
+    window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,platform,withDeadline,
         async purgeAll(){await Promise.allSettled([...queues.values()]);await writeStores(stores,tx=>{for(const name of stores)tx.objectStore(name).clear()});seen.clear();epochs.clear();for(const key of Object.keys(localStorage))if(key===STORAGE_KEY||key.startsWith(STORAGE_KEY+':'))localStorage.removeItem(key);},
         get state(){return displayed},get version(){return '2026.11.18-storage.1'}};
 })();

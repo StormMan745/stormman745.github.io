@@ -177,7 +177,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    }
    return reply({error:'unhandled '+url.pathname},404);
   });
-  if(compact || process.argv.includes('--local-first') || process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection')){
+  if(compact || process.argv.includes('--local-first') || process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection') || process.argv.includes('--reconnect')){
     // Keep Realtime silent so tests also exercise the HTTP fallback.
     await context.routeWebSocket('**/realtime/v1/websocket**',()=>{});
   }
@@ -439,6 +439,102 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await upcoming.count(),0);
     assert.deepEqual(errors,[]);
     console.log('PASS: quick creation, keyboard return, six editors, account expense, profile layout and upcoming unfinished time slots.');
+    return;
+  }
+  if(process.argv.includes('--reconnect')){
+    page.setDefaultTimeout(14000);
+    const saved=()=>page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+    const profile=()=>page.evaluate(()=>PetCareSync.get('profiles',activeUserId));
+    const saveEdit=name=>page.evaluate(value=>{
+      appData.healthRecords=[{id:'one-visit',petId:getActivePetKey(),name:value}];
+      return saveOnDevice();
+    },name);
+    const loseReceipt=()=>page.evaluate(()=>{
+      const original=window.fetch;
+      window.receiptLost=false;
+      window.fetch=async(url,options)=>{
+        if(!String(url).endsWith('/rpc/petcare_sync_delta'))return original(url,options);
+        window.fetch=original;
+        const response=await original(url,options);
+        await response.json();
+        window.receiptLost=true;
+        // Simulate a stalled response reader which ignores AbortSignal.
+        return {ok:true,json:()=>new Promise(()=>{})};
+      };
+    });
+    const before=writes.length;
+    await loseReceipt();
+    assert(await saveEdit('Осмотр'));
+    await page.waitForFunction(()=>window.receiptLost);
+    assert.equal((await profile()).pending,true);
+    assert.notEqual(await page.evaluate(()=>PetCareSync.state.phase),'saved');
+    await saved();
+    assert.equal(writes.length,before+1,'Verify a lost receipt without submitting the same change again');
+    assert.equal((await profile()).revision,profiles.get(uid).revision);
+    // A mobile link may interrupt the revision GET while the authenticated
+    // read-only delta RPC remains available.
+    const state=profiles.get(uid), prior=state.revision;
+    state.data.reminders.push({id:'another-device',petId:'pet-one',name:'Запись с телефона',date:'2030-01-01'});
+    state.revision++;
+    let checkedDelta=false;
+    await page.route('**/rest/v1/petcare_data?select=revision**',r=>r.abort('timedout'),{times:1});
+    await page.route('**/rest/v1/rpc/petcare_profile_updates',r=>{
+      checkedDelta=r.request().postDataJSON().p_since===prior;
+      return r.fulfill({json:{base:prior,revision:state.revision,changes:{reminders:state.data.reminders},removed:[]}});
+    },{times:1});
+    assert(await page.evaluate(()=>PetCareSync.flush()));
+    assert(checkedDelta);
+    assert.equal(await page.evaluate(()=>appData.reminders.at(-1).name),'Запись с телефона');
+    assert.equal(writes.length,before+1);
+    await loseReceipt();
+    await saveEdit('Повторный осмотр');
+    await page.waitForFunction(()=>window.receiptLost);
+    await saveEdit('Осмотр и анализы');
+    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await saved();
+    assert.deepEqual(profiles.get(uid).data.healthRecords.map(row=>row.name),['Осмотр и анализы']);
+    assert.equal((await profile()).pending,false);
+    // A real 503 before the database sees the write must still resend it.
+    await page.route('**/rest/v1/rpc/petcare_sync_delta',r=>r.fulfill({status:503,json:{}}),{times:1});
+    await saveEdit('После восстановления связи');
+    await saved();
+    assert.equal(profiles.get(uid).data.healthRecords[0].name,'После восстановления связи');
+    const count=writes.length;
+    await page.evaluate(async()=>{
+      const auth=supabaseClient.auth, original=auth.getSession;
+      let release;
+      auth.getSession=()=>new Promise(resolve=>{release=resolve;});
+      const task=PetCareSync.request(activeUserId,'rest/v1/rpc/petcare_sync_delta',{}, {timeout:80});
+      auth.getSession=original;
+      await task.then(()=>{throw Error('Missing timeout')},error=>{if(error.message!=='sync_timeout')throw error});
+      release(await auth.getSession());
+    });
+    await page.waitForTimeout(120);
+    assert.equal(writes.length,count,'A late token must never start an abandoned write');
+    if(await page.evaluate(()=>!!navigator.locks)){
+      await page.evaluate(()=>new Promise(resolve=>{
+        navigator.locks.request('petcare-sync-'+activeUserId,()=>new Promise(release=>{
+          window.releaseSleepingTab=release;resolve();
+        }));
+      }));
+      await saveEdit('Сохранено при спящей вкладке');
+      await saved();
+      await page.evaluate(()=>window.releaseSleepingTab());
+      assert.equal(profiles.get(uid).data.healthRecords[0].name,'Сохранено при спящей вкладке');
+    }
+    // File transfers retry even without a browser offline/online event.
+    const key='petcare-stories/'+uid+'/retry-live.jpg';
+    await page.route('**/storage/v1/object/'+key,r=>r.abort('timedout'),{times:1});
+    const uploaded=page.waitForResponse(r=>r.url().endsWith(key) && r.request().method()==='POST' && r.ok(),{timeout:8500});
+    await page.evaluate(id=>PetCareFiles.upload('petcare-stories',id+'/retry-live.jpg',
+      new Blob(['image-bytes'],{type:'image/jpeg'})),uid);
+    await uploaded;
+    await page.waitForFunction(()=>document.querySelector('#syncStatusBar').dataset.phase==='saved' && !document.querySelector('#fileQueueStatus').textContent);
+    assert.equal(await page.evaluate(()=>PetCareFiles.pending()),0);
+    assert.equal(objects.get(key)?.toString(),'image-bytes');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: bounded response, lost receipt, concurrent edit, retry after 503, late session, sleeping tab and file recovery.');
     return;
   }
   if(process.argv.includes('--local-first')){

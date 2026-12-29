@@ -200,8 +200,30 @@
         for(const [title,action,done] of steps){const b=button((done?'✓ ':'○ ')+title,action);b.classList.add('care-setup-step');box.append(b);}
         box.append(E('p','Без связи записи и подготовленные файлы сохраняются на этом устройстве. Отправка возобновится при появлении интернета. ИИ, карты, приглашения и push требуют связи.'),button('Пропустить знакомство','setup-dismiss'));
     }
-    async function refreshQueue(){const uid=activeUserId;if(!uid)return;const count=await files.pending();if(activeUserId!==uid)return;if(!count)fileError=false;const bar=$('syncStatusBar');$('fileQueueStatus').textContent=count?`Файлов и действий ожидает отправки: ${count}`:'';if(sync.state.phase==='saved'){bar.dataset.phase=count?(fileError?'error':'pending'):'saved';bar.querySelector('[role="status"]').textContent=count?(fileError?'Не удалось отправить изменения · копия сохранена на устройстве':'Записи сохранены · файлы и действия ожидают отправки'):'Сохранено';bar.querySelector('button').hidden=count===0;}}
-    async function conflictDialog(){const state=await sync.get('profiles',activeUserId);if(!state?.conflict){await sync.flush();await files.flush();return;}
+    let queueCheck=0;
+    async function refreshQueue(){
+        const uid=activeUserId;
+        if(!uid)return;
+        const check=++queueCheck, count=await files.pending(uid);
+        if(activeUserId!==uid || check!==queueCheck)return;
+        if(!count)fileError=false;
+        const bar=$('syncStatusBar');
+        $('fileQueueStatus').textContent=count?`Файлов и действий в очереди · ${count}`:'';
+        if(sync.state.phase!=='saved')return;
+        bar.dataset.phase=count?(fileError?'error':'pending'):'saved';
+        bar.querySelector('[role="status"]').textContent=!count?'Сохранено':
+            fileError?'Записи сохранены. Не всё удалось отправить.':'Записи сохранены. Отправляем файлы и действия…';
+        bar.querySelector('button').hidden=count===0;
+    }
+    async function conflictDialog(){
+        const uid=activeUserId;
+        const state=await sync.get('profiles',uid);
+        if(!uid || uid!==activeUserId)return;
+        if(!state?.conflict){
+            await Promise.all([sync.flush(uid),files.flush()]);
+            await refreshQueue();
+            return;
+        }
         dialog('<h2>Изменения с двух устройств</h2><p>Одни и те же поля изменены по-разному. Скачайте обе версии перед выбором. Автоматически заменять одну другой PetCare не будет.</p><div class="care-actions"><button type="button" data-care="conflict-export">Скачать обе версии</button><button type="button" data-care="conflict-local">Оставить версию устройства</button><button type="button" data-care="conflict-remote">Использовать облачную версию</button></div>');
     }
     const saveBlob=async(blob,name)=>{if(window.PetCareNative?.shareFile)return PetCareNative.shareFile(blob,name);const link=E('a');const url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
@@ -314,18 +336,13 @@
         }
     });
     window.addEventListener('petcare:data-changed',()=>{initialiseCourses(appData);renderOnboarding();if($('medicationPage').style.display!=='none'&&!medShared)renderCourses()});
-    window.addEventListener('petcare:sync-status',refreshQueue);window.addEventListener('petcare:files-changed',refreshQueue);
+    for(const name of ['petcare:sync-status','petcare:files-changed','petcare:queue-check'])window.addEventListener(name,refreshQueue);
     window.addEventListener('petcare:files-error',event=>{
         reportErrors.push(event.detail?.code||'file_sync_failed');
         // A failed read does not mean there are unsent uploads.
         if(event.detail?.code==='file_list_unavailable')return;
         fileError=true;
-        $('fileQueueStatus').textContent='Не удалось отправить файлы или действия. Копия сохранена на устройстве. Нажмите «Повторить» или откройте очередь в разделе «Мои данные».';
-        if(activeUserId){
-            $('syncStatusBar').dataset.phase='error';
-            $('syncStatusBar').querySelector('[role="status"]').textContent='Есть неотправленные изменения';
-            $('syncStatusBar').querySelector('button').hidden=false;
-        }
+        refreshQueue();
     });
     window.addEventListener('error',()=>{reportErrors.push('script_error')});window.addEventListener('unhandledrejection',()=>{reportErrors.push('unhandled_promise')});
     window.addEventListener('petcare:account-reset',()=>{consentVersion++;shared=null;medShared=false;analyticsEnabled=false;reportErrors=[];fileError=false;closeDialog();for(const [id] of panels)$(id+'Content').replaceChildren();$('careOnboarding').hidden=true});

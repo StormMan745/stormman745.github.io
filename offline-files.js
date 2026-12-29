@@ -2,6 +2,7 @@
 (() => {
     const sync=window.PetCareSync, urls=new Set(),handlers=new Map();
     let running=null,queueVersion=0,warmDocuments=false,staleListFor=null;
+    let retryTimer=null,retryAfter=1500;
     const BUCKETS=new Set(['petcare-documents','petcare-stories']);
     const sameJob=(current,job)=>current?.generation===job.generation&&current?.version===job.version&&current?.createdAt===job.createdAt;
     const updateJob=(job,change)=>sync.mutate('outbox',job.key,current=>sameJob(current,job)?change(current):undefined);
@@ -16,26 +17,24 @@
         if(!navigator.onLine || signal?.aborted)throw new DOMException('Interrupted','AbortError');
         const controller=new AbortController(),cancel=()=>controller.abort();
         const storage=String(input?.url||input).startsWith(SUPABASE_URL+'/storage/v1/');
-        const timer=setTimeout(cancel,storage?120000:20000);
-        window.addEventListener('offline',cancel);
-        window.addEventListener('petcare:account-reset',cancel);
+        const bytes=init.body?.size??init.body?.byteLength;
+        const timeout=storage?(bytes!=null && bytes<=256*1024?30000:120000):15000;
         signal?.addEventListener('abort',cancel,{once:true});
         try {
-            const response=await fetch(input,{...init,signal:controller.signal,cache:'no-store'});
-            if(!response.body)return response;
-            const body=await response.blob();
-            guard();
-            return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});
+            return await sync.withDeadline(async transport=>{
+                const response=await fetch(input,{...init,signal:transport,cache:'no-store'});
+                if(!response.body)return response;
+                const body=await response.blob();
+                guard();
+                return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});
+            },timeout,controller);
         } finally {
-            clearTimeout(timer);
-            window.removeEventListener('offline',cancel);
-            window.removeEventListener('petcare:account-reset',cancel);
             signal?.removeEventListener('abort',cancel);
         }
     }
     async function bound(uid) {
         const guard=sync.accountGuard(uid);
-        const session=await sync.session(uid);
+        const session=await sync.withDeadline(()=>sync.session(uid),10000);
         guard();
         return window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
             global:{headers:{Authorization:`Bearer ${session.access_token}`},fetch:(input,init)=>fileRequest(input,init,guard)},
@@ -181,6 +180,18 @@
         if(job.type==='remove')await platform('trash-files',{bucket:job.bucket,paths:job.paths},uid);
     }
     const platform=sync.platform;
+    function resetRetry(){
+        clearTimeout(retryTimer);retryTimer=null;retryAfter=1500;
+    }
+    function retryPending(uid){
+        if(retryTimer || uid!==activeUserId || !navigator.onLine)return;
+        retryTimer=setTimeout(()=>{
+            retryTimer=null;
+            if(uid===activeUserId)flush();
+        },retryAfter);
+        retryAfter=Math.min(30000,retryAfter*2);
+    }
+    const priority=type=>type==='support-report'?0:['analytics','client-error'].includes(type)?2:1;
     async function flush() {
         if(running||!navigator.onLine||!activeUserId)return running;
         const uid=activeUserId,guard=sync.accountGuard(uid);
@@ -190,9 +201,9 @@
             let hasJobs=false,documentsChanged=false;
             do {
                 checkedVersion=queueVersion;
-                // Small support requests can be sent even when a large upload is stuck.
+                // Preserve dependent job order. Diagnostics must never block user files.
                 const jobs=(await sync.all('outbox',uid)).sort((a,b)=>
-                    Number(b.type==='support-report')-Number(a.type==='support-report') || a.createdAt-b.createdAt);
+                    priority(a.type)-priority(b.type) || a.createdAt-b.createdAt);
                 guard();
                 if(!jobs.length)break;
                 hasJobs=true;
@@ -209,10 +220,16 @@
                         throw error;
                     }
                     await updateJob(job,()=>null);
+                    guard();
                     documentsChanged ||= job.type.startsWith('document-') || job.type==='pet-documents-delete';
                 }
             }while(checkedVersion!==queueVersion);
             guard();
+            resetRetry();
+            // A peer may have emptied the shared outbox. Refresh its count
+            // before a slower document-list read can delay the indicator.
+            if(hasJobs || document.getElementById('fileQueueStatus')?.textContent)
+                window.dispatchEvent(new Event('petcare:queue-check'));
             if(documentsChanged || warmDocuments) {
                 warmDocuments=false;
                 await documentRows(uid,true);
@@ -221,8 +238,16 @@
             }
             if(hasJobs)window.dispatchEvent(new Event('petcare:files-changed'));
         };
-        running=(navigator.locks?navigator.locks.request('petcare-files-'+uid,work):work())
-            .catch(()=>{if(activeUserId===uid)window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'file_sync_failed'}}));})
+        // A tab can sleep with a lock held. Do not send non-idempotent jobs in
+        // parallel and do not leave this tab waiting indefinitely for the lock.
+        running=(navigator.locks?navigator.locks.request('petcare-files-'+uid,{ifAvailable:true},
+            lock=>lock?work():retryPending(uid)):work())
+            .catch(error=>{
+                if(activeUserId!==uid || !navigator.onLine)return;
+                window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'file_sync_failed'}}));
+                const code=Number(error.statusCode||error.status);
+                if(error.message!=='authentication_required' && (!code || code===408 || code>=500))retryPending(uid);
+            })
             .finally(()=>{running=null;if(activeUserId && (activeUserId!==uid || checkedVersion!==queueVersion))flush();});
         return running;
     }
@@ -239,9 +264,10 @@
     };
     window.addEventListener('petcare:flush-files',flush);
     window.addEventListener('petcare:account-ready',()=>{warmDocuments=true;queueVersion++;flush();});
-    window.addEventListener('petcare:account-reset',()=>{warmDocuments=false;staleListFor=null;urls.forEach(url=>URL.revokeObjectURL(url));urls.clear()});
+    window.addEventListener('petcare:account-reset',()=>{resetRetry();warmDocuments=false;staleListFor=null;urls.forEach(url=>URL.revokeObjectURL(url));urls.clear()});
     window.addEventListener('online',()=>{
         if(!activeUserId)return;
+        resetRetry();
         if(staleListFor===activeUserId)warmDocuments=true;
         // An offline abort may still be releasing the lock on a quick reconnect.
         queueVersion++;
