@@ -314,8 +314,21 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const canvas=page.locator('.hero-pet-scene canvas');
     const label=await canvas.getAttribute('data-model');
     const original=await canvas.elementHandle();
-    const frame=()=>studio.locator('canvas').screenshot();
+    // Keep focus outlines and the floating orbit controls out of pose comparisons.
+    const frame=async()=>{
+      const {x,y,width,height}=await studio.locator('canvas').boundingBox();
+      return page.screenshot({clip:{x:x+width*.22,y:y+height*.09,width:width*.56,height:height*.72}});
+    };
     const pause=page.locator('#studioPause');
+    const spin=studio.locator('#studioSpin'),center=studio.locator('#studioCenter');
+    const beforeDrag=await canvas.screenshot();
+    const hero=await launch.boundingBox();
+    await page.mouse.move(hero.x+hero.width*.76,hero.y+hero.height*.48);
+    await page.mouse.down();
+    await page.mouse.move(hero.x+hero.width*.43,hero.y+hero.height*.48,{steps:5});
+    await page.mouse.up();
+    assert(!await studio.isVisible(),'Dragging on the home screen should not open the studio');
+    assert(!beforeDrag.equals(await canvas.screenshot()),'Home drag must turn the model');
     await launch.click();
     await studio.locator('canvas').waitFor();
     assert.equal(await studio.locator('canvas').getAttribute('data-model'),label);
@@ -323,6 +336,21 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await pause.getAttribute('aria-label'),'Продолжить анимацию');
     assert.equal(await studio.locator('#studioTitle').textContent(),await page.locator('#homePetName').textContent());
     const rest=await frame();
+    assert.equal(await spin.getAttribute('aria-pressed'),'false');
+    await page.keyboard.press('ArrowUp');
+    assert(!rest.equals(await frame()),'Keyboard elevation must move the camera');
+    await center.click();
+    assert(rest.equals(await frame()),'Reset should restore the initial view');
+    for(let i=0;i<4;i++)await studio.locator('#studioTurn').click();
+    assert(rest.equals(await frame()),'A 360 degree turn must restore the pose and camera');
+    const area=await studio.locator('canvas').boundingBox();
+    await page.mouse.move(area.x+area.width*.5,area.y+area.height*.28);
+    await page.mouse.down();
+    await page.mouse.move(area.x+area.width*.5,area.y+area.height*.72,{steps:6});
+    await page.mouse.up();
+    assert(!rest.equals(await frame()),'Vertical drag changes elevation');
+    await page.keyboard.press('Home');
+    assert(rest.equals(await frame()),'Vertical drag must not trigger greeting');
     await studio.locator('#studioGreet').click();
     const paw=await frame();
     assert(!rest.equals(paw),'Gesture must change the pose');
@@ -342,14 +370,26 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const playing=await frame();
     await page.waitForTimeout(240);
     assert(!playing.equals(await frame()),'Play must animate the model');
+    await spin.click();
+    assert.equal(await spin.getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await spin.getAttribute('aria-pressed'),'false');
+    await spin.click();
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+rect.width*.19,y+20,{steps:3});
+    await page.mouse.up();
+    assert.equal(await spin.getAttribute('aria-pressed'),'false','Manual orbit takes priority');
+    await spin.click();
     await pause.click();
+    assert.equal(await spin.getAttribute('aria-pressed'),'false','Pause stops automatic orbit');
     assert((await frame()).equals(await frame()),'Pause must hold the pose');
     await page.keyboard.press('Escape');
     await canvas.waitFor();
     assert(await original.evaluate(node=>node.closest('.hero-pet-scene')!==null));
     await page.waitForFunction(()=>document.activeElement?.id==='openPetStudio');
     await page.emulateMedia({reducedMotion:'no-preference'});
-    for (const [width,height] of [[320,568],[740,360],[1440,900]]){
+    for (const [width,height] of [[320,568],[390,565],[740,360],[1440,900]]){
       await page.setViewportSize({width,height});
       await launch.click();
       await studio.locator('canvas').waitFor();
@@ -361,7 +401,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       assert.equal(await page.locator('.pet-scene canvas').count(),1);
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS: 3D studio, gesture, drag, keyboard, pause, motion preference, phone and desktop layout, shared canvas and focus return.');
+    console.log('PASS: 360 degree studio, dashboard drag, elevation, reset, auto orbit, gesture, keyboard, pause, reduced motion, phone and desktop layout, shared canvas and focus.');
     return;
   }
   if(process.argv.includes('--quick-create')){

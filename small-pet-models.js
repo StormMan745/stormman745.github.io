@@ -9,13 +9,15 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
         orbit.rotation.y = side*turn;
         orbit.scale.setScalar(r);
         const lid = group(orbit,0,0,0);
-        eyes.push(lid);
         ball(lid,ink,0,0,0,1.02,1.115,.57);
-        ball(lid,iris,0,-.055,.058,.94,1.005,.56);
-        ball(lid,0x15111a,0,.057,.225,.807,.869,.48);
-        const shine = ball(lid,0xffffff,-.303,.417,.64,.228,.226,.083);
+        ball(lid,iris,0,-.055,.058,.95,1.005,.56);
+        const pupil=group(lid,0,0,0);
+        eyes.push({lid,pupil});
+        ball(pupil,0x15111a,0,.057,.225,.765,.843,.48);
+        const shine = ball(pupil,0xffffff,-.288,.388,.64,.224,.222,.083);
         shine.castShadow = shine.receiveShadow = false;
-        ball(lid,0xfff9df,.356,-.36,.614,.083);
+        const gleam=ball(pupil,0xfff9df,.302,-.298,.634,.095);
+        gleam.castShadow=gleam.receiveShadow=false;
     }
 
     function buildMammal() {
@@ -72,7 +74,7 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             curve(muzzle,0x784132,[[0,.002,.109],[0,-.056,.123],[side*.053,-.08,.12],[side*.096,-.066,.116]],.008);
             for (const i of [-1,0,1]) {
                 const y = -.067+.036*i;
-                curve(muzzle,0xd1ad89,[[side*.142,y,.094],[side*.247,y+i*.02,.101],[side*.42,y+i*.065,.075],[side*.556,y+i*.09-.035,.008]],.004).castShadow=false;
+                curve(muzzle,0xd1ad89,[[side*.142,y,.094],[side*.247,y+i*.02,.101],[side*.42,y+i*.065,.075],[side*.556,y+i*.09-.035,.008]],.005,true).castShadow=false;
             }
             const pivot=group(head,side*(lop ? .39 : rabbit ? .227 : .393),lop ? .253 : .365,-.082);
             ears.push({pivot,side});
@@ -121,11 +123,11 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             });
             snack.rotation.z=-.135;
         }
-        return (t,hello)=>{
-            const sniff=Math.sin(18*t)*(.32+.68*pulse(t%3,0,2.1));
-            const nibble=rabbit?0:Math.max(hello,pulse(t%5.3,1.22,2.08));
-            const look=pulse(t%8.4,1.3,1.9)-pulse(t%8.4,5.9,1.7);
-            head.rotation.set(.044*Math.sin(t*2.7)+.13*nibble,.245+.29*look,-.044+.104*look);
+        return (t,hello,motion)=>{
+            const sniff=Math.sin(18*t)*(.32+.68*motion.energy);
+            const nibble=rabbit?0:Math.max(hello,motion.energy);
+            const look=motion.turn*(1-hello);
+            head.rotation.set(.044*Math.sin(t*2.7)+.13*nibble-.13*motion.lift,.245+.37*look,-.044+.185*motion.tilt);
             head.position.y=headY+.017*Math.sin(t*3)-.033*nibble+.05*hello;
             head.rotation.z+=.185*hello;
             torso.scale.y=1+.022*Math.sin(t*3);
@@ -134,7 +136,7 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             snack.position.y=.497+lift;
             for(const {paw,side} of paws) if(!rabbit) paw.position.y=.604+lift;
             for(const {pivot,side} of ears) {
-                const flick=Math.max(pulse(t%5.1,side>0?1.52:3.72,.57),hello*(.68+.3*Math.sin(t*9+side)));
+                const flick=Math.max(side*motion.flick,hello*(.68+.3*Math.sin(t*9+side)));
                 pivot.rotation.z=side*(lop ? .057*flick:rabbit?-.175-.13*flick+.095*look:-.42-.12*flick);
                 pivot.rotation.x=.066*Math.sin(t*2+side)+.18*flick;
                 pivot.rotation.y=side*(.29+look*.13);
@@ -213,7 +215,10 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
         ] : [
             [-.061,0,0,.117],[-.046,.102,.127,.072],[.001,.119,.149,.061],
             [.079,.072,.077,.034],[.098,0,0,.012]
-        ],s.beak,(p,c)=>c.lerp(tip,.72*clamp(-p.y*5)));
+        ],s.beak,(p,c,u,v)=>{
+            c.lerp(tip,.72*clamp(-p.y*5));
+            c.lerp(cream,.32*falloff(u/.26)*clamp(v*2)*clamp(7*p.y));
+        },40,4,.4);
         const lower=ball(beak,s.big?ink:0xc96727,0,-.067,.05,.091,.057,.087);
         if(s.waves) ball(beak,0x697abf,0,.081,.109,.082,.041,.046);
         if(s.crest || s.tuft)for(let i=-2;i<=2;i++){
@@ -231,17 +236,17 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
         pet.scale.setScalar(s.crest ? .945:1.04);
         pet.position.z=.09;
         pet.rotation.y=-.12;
-        return (t,hello)=>{
-            const chirp=Math.max(hello*(.6+.4*Math.sin(13*t)),pulse(t%5.6,1.2,.37)+pulse(t%5.6,1.67,.27));
-            const listen=pulse(t%7.5,2.4,1.42)-.72*pulse(t%7.5,5.1,1.66);
-            const flutter=Math.max(hello,pulse(t%8.5,4,.86))*(.44+.24*Math.cos(22*t));
+        return (t,hello,motion)=>{
+            const chirp=Math.max(hello*(.6+.4*Math.sin(13*t)),motion.chirp);
+            const listen=motion.turn*(1-hello);
+            const flutter=Math.max(hello,motion.stretch+.33*motion.energy)*(.44+.24*Math.cos(22*t));
             head.position.y=1.43+.021*Math.sin(t*3)+.046*chirp;
-            head.rotation.set(.053*Math.sin(t*2.7)-.088*chirp,.202+.48*listen,-.061+.22*listen);
+            head.rotation.set(.053*Math.sin(t*2.7)-.088*chirp-.13*motion.lift,.202+.64*listen,-.061+.25*motion.tilt);
             lower.position.y=-.067-.041*chirp;
             torso.scale.y=1+.016*Math.sin(t*3);
             for(const {wing,side} of wings)wing.rotation.z=side*(.072+.019*Math.sin(t*3)+flutter);
             for(const plume of crest)plume.rotation.x=-.59+.42*chirp-.196*listen;
-            train.rotation.set(-.35+.057*Math.sin(t*2.7),-.29+.12*Math.sin(t*2),0);
+            train.rotation.set(-.35+.057*Math.sin(t*2.7)+.18*motion.beat,-.29+.12*Math.sin(t*2)-.13*listen,0);
         };
     }
 
@@ -308,10 +313,10 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
         ball(pet,s.skin,0,.324,-1.092,.107,.079,.186);
         pet.rotation.y=-.408;
         pet.scale.setScalar(1.13);
-        return (t,hello)=>{
-            const look=pulse(t%10,2,2.95)-pulse(t%10,6.1,2.59);
-            const peek=pulse(t%9,4.35,2.07);
-            head.rotation.set(.052*Math.sin(1.89*t)-.065,.522+.24*look,.105*look);
+        return (t,hello,motion)=>{
+            const look=motion.turn*(1-hello);
+            const peek=motion.energy;
+            head.rotation.set(.052*Math.sin(1.89*t)-.065-.14*motion.lift,.522+.32*look,.105*motion.tilt);
             neck.position.z=.404-.132*peek;
             neck.rotation.x=-.14+.068*Math.sin(1.49*t)+.169*peek-hello*(.15+.1*Math.sin(t*8));
             head.rotation.z+=.17*hello;
@@ -394,17 +399,19 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             bubbles.push(bubble);
         }
         pet.scale.setScalar(.962);
-        return (t,hello)=>{
-            body.position.y=1.062+.089*Math.sin(t*1.83)+.143*hello;
-            body.position.x=.073+.077*Math.sin(t*1.27);
-            body.rotation.y=-.047+.145*Math.sin(t*2.016);
-            body.rotation.z=.067*Math.sin(t*1.35)+.19*hello*Math.sin(t*5);
-            caudal.rotation.y=.512*Math.sin(t*4.86)+.24*hello*Math.sin(t*11);
-            for(const {fin,side} of fins)fin.rotation.y=side*(.56+.31*Math.sin(t*4.86+.84));
+        return (t,hello,motion)=>{
+            const swim=t*4.86+.7*motion.beat;
+            body.position.y=1.062+.089*Math.sin(t*1.83)+.143*hello+.116*motion.lift;
+            body.position.x=.073+.077*Math.sin(t*1.27)+.09*motion.turn;
+            body.rotation.y=-.047+.145*Math.sin(t*2.016)+.36*motion.turn;
+            body.rotation.z=.067*Math.sin(t*1.35)+.19*hello*Math.sin(t*5)+.095*motion.lift;
+            caudal.rotation.y=(.46+.18*motion.energy)*Math.sin(swim)+.24*hello*Math.sin(t*11);
+            for(const {fin,side} of fins)fin.rotation.y=side*(.56+.31*Math.sin(swim+.84));
             jaw.position.y=-.044-.023*pulse(t%2,.34,.6);
             bubbles.forEach((bubble,i)=>{
                 const rise=(t*.267+i/3+.046)%1;
-                bubble.position.set(.873+.047*Math.sin(10*rise)+rise*.071,1.081+rise*1.063,.01);
+                bubble.position.set(.873+.047*Math.sin(10*rise)+rise*.071+.08*motion.turn*(1-rise),
+                    1.081+rise*1.063+.15*motion.lift*(1-rise),-.24*motion.turn*(1-rise));
                 bubble.scale.setScalar((.321+.93*rise)*clamp((1-rise)*6));
             });
         };
@@ -771,11 +778,11 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
             };
         }
         const facePose=lab ? labradorFace() : reptileFace();
-        return (t,greeting)=>{
-            const breath=Math.sin(t*2.35), glance=Math.sin(t*1.14);
-            const hello=Math.max(greeting,pulse(t%7.5,1.1,2.52));
+        return (t,greeting,motion)=>{
+            const breath=Math.sin(t*2.35), glance=.45*Math.sin(t*1.14)+1.2*motion.turn;
+            const hello=Math.max(greeting,motion.stretch);
             body.scale.y=1+.01*breath;
-            head.rotation.set(.013+.042*breath-.036*hello,.013+.146*glance,.065*Math.sin(t*1.65)+.116*hello);
+            head.rotation.set(.013+.042*breath-.036*hello-.09*motion.lift,.013+.146*glance,.065*Math.sin(t*1.65)+.116*hello+.128*motion.tilt);
             trims.forEach((pivot,i)=>pivot.rotation.z=.16*Math.sin(t*2.7+i)+.32*hello*Math.sin(t*8+i));
             facePose(t,breath,hello);
             if(look==='dj')head.rotation.x+=.105*Math.sin(t*6.8);
@@ -787,13 +794,14 @@ function buildSmallPet({T,pet,group,ball,curve,sculpt,coat,clamp,falloff},kind,s
 
     const pose=kind==='crocodile' ? buildCrocodile() : kind==='fish' ? buildFish() : kind==='turtle' ? buildTurtle()
         : kind==='bird' || kind==='parrot' ? buildBird() : buildMammal();
-    return (ms,hello=0)=>{
+    return (ms,hello,elapsed,motion)=>{
         const t=ms*.001;
-        pose(t,hello);
-        if(kind!=='fish'){
-            const blink=Math.max(pulse(t%5.8,1.06,.194),pulse(t%5.8,4.31,.246));
-            for(const lid of eyes) lid.scale.y=1-.961*blink;
-            if(kind==='crocodile')eyes[1].scale.y*=1-.964*pulse(t%7.5,2.1,.42);
+        pose(t,hello,motion);
+        for(const {lid,pupil} of eyes){
+            if(kind!=='fish') lid.scale.y=1-.961*motion.blink;
+            pupil.position.x=.086*motion.gaze;
+            pupil.position.y=.065*motion.lift;
         }
+        if(kind==='crocodile')eyes[1].lid.scale.y*=1-.964*motion.stretch**5;
     };
 }
