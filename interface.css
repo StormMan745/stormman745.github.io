@@ -79,23 +79,29 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 /* Echo the selected landscape behind the cards without changing text or control colours. */
-body:is([data-scenery=morning],[data-scenery=dunes],[data-scenery=savanna],[data-scenery=autumn]) {
+body:is([data-scenery=morning],[data-scenery=dunes],[data-scenery=savanna],[data-scenery=autumn],[data-scenery=grove]) {
     --wash-start:#f8e6d9; --wash-end:#fff0c8;
 }
-body:is([data-scenery=blossom],[data-scenery=lavender],[data-scenery=dusk],[data-scenery=lights],[data-scenery=city]) {
+body:is([data-scenery=blossom],[data-scenery=lavender],[data-scenery=dusk],[data-scenery=lights],[data-scenery=city],[data-scenery=sunset],[data-scenery=harbor]) {
     --wash-start:#e9e3f7; --wash-end:#ffe6da;
 }
-body:is([data-scenery=reef],[data-scenery=sea],[data-scenery=fjord],[data-scenery=peaks],[data-scenery=day]) {
+body:is([data-scenery=reef],[data-scenery=sea],[data-scenery=fjord],[data-scenery=peaks],[data-scenery=day],[data-scenery=alpine]) {
     --wash-start:#d6efeb; --wash-end:#d9ecfc;
 }
-body:is([data-scenery=islands],[data-scenery=winter],[data-scenery=balloons]) {
+body:is([data-scenery=islands],[data-scenery=winter],[data-scenery=balloons],[data-scenery=rail]) {
     --wash-start:#d9edfb; --wash-end:#ffebdf;
 }
-body:is([data-scenery=night],[data-scenery=space],[data-scenery=aurora]) {
+body:is([data-scenery=night],[data-scenery=space],[data-scenery=aurora],[data-scenery=orbit],[data-scenery=lodge]) {
     --wash-start:#d6e5f4; --wash-end:#e8e1fc;
 }
-body:is([data-scenery=mill],[data-scenery=bamboo]) {
+body:is([data-scenery=mill],[data-scenery=bamboo],[data-scenery=falls]) {
     --wash-start:#d7efe3; --wash-end:#f3f6cb;
+}
+body[data-scenery] {
+    background-image:
+        radial-gradient(ellipse 75% 460px at 12% 0,var(--wash-start),transparent),
+        radial-gradient(ellipse 70% 520px at 96% 0,var(--wash-end),transparent),
+        radial-gradient(ellipse 44% 620px at 100% 820px,color-mix(in srgb,var(--wash-start) 55%,transparent),transparent);
 }
 body .app {
     width: 100%;
@@ -952,6 +958,16 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     background:radial-gradient(ellipse at 69% 78%,#ffc26f,#e77e83 27%,#63468e 60%,#1d2245 95%);
 }
 [data-sky=mill] .pet-landscape { --sky:#77c7eb; --horizon:#fff4bb; --mist:#f4f9e3; }
+[data-sky=harbor] .pet-landscape {
+    --mist:#202049;
+    background:linear-gradient(#252d6c,#98679c 24%,#ff998c 42%,#ffd295 57%,#203450);
+}
+[data-sky=falls] .pet-landscape { --sky:#a5e5cd; --horizon:#fff8ba; --mist:#e1f4dd; }
+[data-sky=rail] .pet-landscape { --sky:#74bef0; --horizon:#ffe7c2; --mist:#e0f0fb; }
+[data-sky=orbit] .pet-landscape {
+    --mist:#19183d;
+    background:radial-gradient(ellipse at 63% 82%,#fd947f,#844b93 40%,#393672 62%,#111734 90%);
+}
 .illustrated-sky .sky-light { display: none; }
 /* Keep round details close to their original proportions on narrow pet cards. */
 @supports (width: 1cqh) {
@@ -964,10 +980,50 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     background: linear-gradient(95deg,var(--mist) 18%,transparent 61%),linear-gradient(90deg,var(--mist) 3%,transparent 50%);
 }
 #homePage .illustrated-sky #homePetBreed {
-    color:var(--cover-label,#2c443d); text-shadow:0 0 7px var(--mist);
+    color:var(--cover-label,#253d36); text-shadow:0 0 2px var(--mist),0 0 7px var(--mist);
+}
+.illustrated-sky #homePetName { text-shadow:0 1px 5px var(--mist); }
+@media (max-width:460px) {
+    :is(.studio-welcome,.cover-preview).illustrated-sky .pet-landscape::after {
+        background:linear-gradient(95deg,var(--mist) 20%,transparent 56%),linear-gradient(90deg,var(--mist) 13%,transparent 49%);
+    }
 }
 .illustrated-sky .welcome-copy { --mist:#fffe; }
-.illustrated-sky:is([data-sky=lights],[data-sky=reef],[data-sky=aurora],[data-sky=city],[data-sky=space]) .welcome-copy { --mist:#101e3f; }
+.illustrated-sky:is([data-sky=lights],[data-sky=reef],[data-sky=aurora],[data-sky=city],[data-sky=space],[data-sky=orbit],[data-sky=harbor]) .welcome-copy { --mist:#101e3f; }
+/* Keep the photographic crop at 2:1, including on narrow screens. A small
+   overscan avoids sampling adjacent scenes along the edges of the atlas. */
+[data-sky=alpine] { --crop:0% 0%; --shade:#082e35; }
+[data-sky=sunset] { --crop:100% 0%; --shade:#391931; }
+[data-sky=grove] { --crop:0% 100%; --shade:#301f12; }
+[data-sky=lodge] { --crop:100% 100%; --shade:#101c3a; }
+.nature-sky .pet-landscape { container-type:size; overflow:hidden; background:var(--shade); }
+.nature-sky .pet-landscape :is(svg,.sky-light) { display:none; }
+.nature-sky .pet-landscape::before, .nature-sky .sky-weather::before {
+    content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:102%; height:102%; width:max(102%,204cqh); height:max(102%,51cqw);
+}
+.nature-sky .pet-landscape::before { background:url(assets/wild-places.webp) var(--crop) / 200% 200% no-repeat; }
+.nature-sky .sky-weather::before { animation:pc-ambient 5.2s ease-in-out infinite alternate; }
+[data-sky=lodge] .sky-weather::before {
+    background:radial-gradient(ellipse 11% 22% at 61% 57%,#ffb5457d,transparent); animation-duration:3.3s;
+}
+[data-sky=grove] .sky-weather::before {
+    background:radial-gradient(ellipse 21% 37% at 61% 30%,#fff5b890,transparent),
+        conic-gradient(from 183deg at 61% 30%,transparent 14deg,#fff1b136 22deg,transparent 28deg,#fff4d047 44deg,transparent 54deg);
+}
+[data-sky=sunset] .sky-weather::before {
+    background:radial-gradient(ellipse 16% 26% at 50% 46%,#ffedb480,transparent),
+        radial-gradient(ellipse 6% 25% at 50% 63%,#ffdc8d9c,transparent);
+}
+[data-sky=alpine] .sky-weather::before {
+    background:radial-gradient(ellipse 36% 11% at 52% 62%,#7ce8fc69,transparent);
+}
+@keyframes pc-ambient { from { opacity:.15; } to { opacity:.85; } }
+.nature-sky .pet-landscape::after {
+    background:linear-gradient(95deg,var(--shade) -4%,transparent 70%),
+        linear-gradient(90deg,#0d162367 14%,transparent 51%);
+}
+.nature-sky :is(.welcome-copy,#coverPetName) { text-shadow:0 1px 5px #0f1822ad; }
 /* A fixed viewpoint and inverse Z scales keep the composition close to the thumbnail. */
 .pet-landscape:has(.depth-view) > svg { display:none; }
 .depth-view {
@@ -979,14 +1035,45 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
 .depth-plane:nth-child(2) { transform:translateZ(-52px) scale(1.068); }
 .depth-plane:nth-child(3) { transform:translateZ(24px) scale(.968); }
 .depth-plane:nth-child(4) { transform:translateZ(98px) scale(.871); }
+.moon-orbit {
+    --radius:min(15cqw,38cqh);
+    position:absolute; left:54%; top:36%; transform:translateZ(24px) rotateZ(-19deg) rotateX(-13deg); transform-style:preserve-3d;
+}
+.moon-orbit i {
+    display:block; position:absolute; width:min(3.2cqw,8cqh); aspect-ratio:1; border-radius:50%;
+    background:radial-gradient(circle at 30% 20%,#edfff8,#70cae4 34%,#484488 76%,#b0a7ff);
+    box-shadow:0 0 8px #95e9fc66; transform:translateX(var(--radius));
+}
+.sky-beam { transform-origin:334px 54px; }
+.sky-stream { stroke-dasharray:13 19; opacity:.72; }
+.sky-stream.fine { stroke-dasharray:5 11; }
 @media (prefers-reduced-motion:no-preference) {
     .moving-sky .depth-camera { transition:transform .65s cubic-bezier(.15,.65,.26,1); }
     .moving-sky .depth-world { animation:pc-depth 9s ease-in-out infinite alternate; }
     .moving-sky .sky-glide { animation:pc-glide 4.8s ease-in-out infinite alternate; }
     .moving-sky .sky-swim { animation:pc-swim 8s ease-in-out infinite alternate; }
     .moving-sky .sky-rotor { transform-box:fill-box; transform-origin:center; animation:pc-rotor 26s linear infinite; }
-    .moving-sky:not(.sky-visible) :is(.depth-world,.sky-glide,.sky-swim,.sky-rotor),
-    body:has(dialog[open]) .studio-welcome :is(.depth-world,.sky-glide,.sky-swim,.sky-rotor) { animation-play-state:paused; }
+    .moving-sky .sky-wind, .moving-sky .depth-plane use[href="#softCloud"] { animation:pc-wind 14s ease-in-out infinite alternate; }
+    .moving-sky .depth-plane:nth-child(even) use[href="#softCloud"] { animation-delay:-8s; }
+    .moving-sky .depth-plane use[href="#skyGulls"] { animation:pc-flock 9s ease-in-out infinite alternate; }
+    .moving-sky .depth-plane use:is([href="#millFlower"],[href="#rainPlant"],[href="#reefKelp"]) {
+        transform-box:fill-box; transform-origin:50% 95%; animation:pc-foliage 3.4s ease-in-out infinite alternate;
+    }
+    .moving-sky .depth-plane use:is([href="#millFlower"],[href="#rainPlant"],[href="#reefKelp"]):nth-child(odd) { animation-delay:-2.2s; }
+    .moving-sky .sky-swim use[href="#goldFish"] { animation:pc-fish 3.2s ease-in-out infinite alternate; }
+    .moving-sky .sky-swim use:nth-child(2) { animation-delay:-2.3s; }
+    .moving-sky .sky-float { animation:pc-lantern 6s ease-in-out infinite alternate; }
+    .moving-sky .depth-plane use[href="#paperLantern"]:nth-child(even) { animation:pc-wind 7s ease-in-out -4s infinite alternate; }
+    .moving-sky .sky-ripple { animation:pc-water 3.5s ease-in-out infinite alternate; }
+    .moving-sky .sky-shine { animation:pc-shine 2.8s ease-in-out infinite alternate; }
+    .moving-sky .sky-sunray { animation:pc-ray 6.4s ease-in-out infinite alternate; }
+    .moving-sky .sky-beam { animation:pc-beacon 9s ease-in-out infinite; }
+    .moving-sky .sky-stream { animation:pc-cascade .95s linear infinite; }
+    .moving-sky .sky-stream.fine { animation-duration:.68s; }
+    .moving-sky .sky-foam { animation:pc-foam 1.3s ease-in-out infinite alternate; }
+    .moving-sky .sky-cable { animation:pc-ascent 15s ease-in-out infinite alternate; }
+    .moving-sky .sky-swing { animation:pc-swing 3.2s ease-in-out infinite alternate; }
+    .moving-sky .moon-orbit i { animation:pc-orbit 17s linear -2s infinite; }
 }
 @media (prefers-reduced-motion:reduce) {
     .depth-camera { transform:none !important; }
@@ -998,6 +1085,157 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
 @keyframes pc-glide { from { transform:translateY(-4px); } to { transform:translateY(4px); } }
 @keyframes pc-swim { from { transform:translate(-12px,4px); } to { transform:translate(12px,-3px); } }
 @keyframes pc-rotor { to { transform:rotate(360deg); } }
+@keyframes pc-wind { from { translate:-9px 0; } to { translate:12px -3px; } }
+@keyframes pc-flock { from { translate:-27px 4px; } 60% { translate:8px -7px; } to { translate:32px 3px; } }
+@keyframes pc-foliage { from { rotate:-3deg; } to { rotate:4deg; } }
+@keyframes pc-fish { from { translate:-6px 4px; } to { translate:9px -5px; } }
+@keyframes pc-lantern { from { translate:-3px 4px; } to { translate:7px -9px; } }
+@keyframes pc-shine { 50% { opacity:.68; } to { opacity:.93; } }
+@keyframes pc-ray { from { opacity:.13; transform:skewX(-3deg); } to { opacity:.3; transform:skewX(5deg); } }
+@keyframes pc-beacon {
+    0%,100% { transform:scaleX(1); opacity:.92; }
+    25%,75% { transform:scaleX(0); opacity:.2; }
+    50% { transform:scaleX(-1); opacity:.82; }
+}
+@keyframes pc-cascade { to { stroke-dashoffset:-64; } }
+@keyframes pc-foam { from { opacity:.85; } to { translate:2px -3px; } }
+@keyframes pc-ascent { from { translate:-42px 6.3px; } to { translate:54px -8.1px; } }
+@keyframes pc-swing { from { rotate:-2deg; } to { rotate:2deg; } }
+/* The variables inherit through SVG <use> only in a live, visible card.
+   The definitions and the miniature versions stay still. */
+@media (prefers-reduced-motion:no-preference) {
+    .moving-sky.sky-visible:not(.depth-sky) .cover-art {
+        --art-loop:ease-in-out infinite alternate var(--art-state,running);
+        --art-birds:pc-flock 11s var(--art-loop);
+        --art-water:pc-water 3.8s var(--art-loop);
+        --art-lift:pc-lantern 6s var(--art-loop);
+        --art-boat:pc-boat 8s var(--art-loop);
+        --art-trees:pc-foliage 5s var(--art-loop);
+        --art-light:pc-shine 4s var(--art-loop);
+        --art-traffic:pc-traffic 14s linear infinite var(--art-state,running);
+        --art-veil:pc-veil 6s var(--art-loop);
+    }
+    body:has(dialog[open]) .studio-welcome .cover-art { --art-state:paused; }
+    .art-birds, use:is([href="#distantBirds"],[href="#skyGulls"]) { animation:var(--art-birds,none); }
+    .art-water, use[href="#lakeGlints"] { animation:var(--art-water,none); }
+    .art-planet, use[href="#airBalloon"] { animation:var(--art-lift,none); }
+    use[href="#airBalloon"]:nth-child(even) { animation-delay:-5s; animation-duration:8s; }
+    .art-boat { transform-origin:275px 152px; animation:var(--art-boat,none); }
+    use:is([href="#desertPalm"],[href="#bambooStem"],[href="#cypressTree"]) {
+        transform-box:fill-box; transform-origin:bottom; animation:var(--art-trees,none);
+    }
+    .art-warmth, use[href="#constellation"] { animation:var(--art-light,none); }
+    .art-traffic { animation:var(--art-traffic,none); }
+    .art-smoke, .art-curtain { transform-origin:342px 67px; animation:var(--art-veil,none); }
+}
+@keyframes pc-boat {
+    from { transform:translateX(-11px) rotate(-2deg); }
+    50% { transform:translate(5px,-3px) rotate(3deg); }
+    to { transform:translateX(21px) rotate(-1deg); }
+}
+@keyframes pc-traffic {
+    from { translate:-125px 0; opacity:0; }
+    22%,83% { opacity:1; }
+    to { translate:212px 0; opacity:0; }
+}
+@keyframes pc-veil {
+    from { opacity:.48; transform:skewX(-6deg) scaleY(.95); }
+    to { opacity:.96; transform:skewX(8deg) scaleY(1.13); }
+}
+@keyframes pc-orbit {
+    from { transform:rotateY(0deg) translateX(var(--radius)) rotateY(0deg); }
+    to { transform:rotateY(-360deg) translateX(var(--radius)) rotateY(360deg); }
+}
+/* Light, snow and water are small independent elements. None of the motion
+   resizes the hero card or stretches the photographs. */
+.sky-weather {
+    position:absolute; inset:0; overflow:hidden; container-type:size;
+    --hue:#ffefb6; --diameter:4px; --cycle:pc-motes; --time:7s;
+}
+.sky-weather i {
+    position:absolute; left:var(--across); top:var(--down);
+    width:calc(var(--diameter)*var(--size)); aspect-ratio:1; border-radius:50%;
+    background:var(--hue); opacity:0;
+    animation:var(--cycle) calc(var(--speed)*var(--time)) linear infinite;
+}
+.sky-weather:is([data-effect=pollen],[data-effect=dust],[data-effect=fireflies]) i {
+    box-shadow:0 0 7px 1px var(--hue);
+}
+.sky-weather[data-effect=dust] { --diameter:2px; --time:5s; }
+.sky-weather[data-effect=fireflies] { --diameter:3px; --hue:#ffe979; --time:4s; }
+.sky-weather[data-effect=glints] { --diameter:14px; --cycle:pc-glint; --time:3.3s; --hue:#fffbda; }
+.sky-weather[data-effect=glints] i {
+    left:calc(30% + var(--across)*.64); top:calc(61% + var(--down)*.15);
+    height:1.6px; box-shadow:0 0 5px #fffa;
+}
+[data-sky=sunset] [data-effect=glints] i {
+    left:calc(38% + var(--across)*.25); top:calc(54% + var(--down)*.24); --hue:#ffe9bb;
+}
+[data-sky=alpine] [data-effect=glints] i { top:calc(57% + var(--down)*.12); }
+[data-sky=harbor] [data-effect=glints] i { top:calc(76% + var(--down)*.13); }
+.sky-weather[data-effect=stars] { --hue:white; --diameter:2px; --cycle:pc-star; --time:4.7s; }
+.sky-weather[data-effect=stars] i { top:calc(var(--down)*.45); box-shadow:0 0 5px #fff; }
+:is([data-sky=space],[data-sky=aurora],[data-sky=orbit]) [data-effect=stars]::before {
+    content:""; position:absolute; left:67%; top:1%; width:14%; height:2px;
+    background:linear-gradient(90deg,white,transparent); border-radius:100%;
+    animation:pc-meteor 12s ease-in -2.2s infinite;
+}
+.sky-weather[data-effect=snow] { --hue:white; --diameter:3px; --cycle:pc-snow; --time:8s; }
+.sky-weather[data-effect=snow] i { top:-6%; box-shadow:0 0 3px #fff9; }
+.sky-weather:is([data-effect=leaves],[data-effect=petals]) {
+    --diameter:10px; --hue:linear-gradient(40deg,#b04a16,#ffbf36); --cycle:pc-fall; --time:9s;
+}
+[data-sky=bamboo] [data-effect=leaves] { --hue:linear-gradient(40deg,#238762,#c5e65a); }
+.sky-weather[data-effect=petals] { --hue:linear-gradient(40deg,#f9809a,#fff4ed); --diameter:9px; }
+.sky-weather:is([data-effect=leaves],[data-effect=petals]) i { top:-6%; aspect-ratio:1.7; border-radius:95% 10% 85% 22%; }
+.sky-weather[data-effect=bubbles] { --diameter:9px; --cycle:pc-bubble; --time:7s; }
+.sky-weather[data-effect=bubbles] i {
+    top:92%; left:calc(33% + var(--across)*.63); border:1px solid #caffff9c;
+    background:radial-gradient(circle at 32% 24%,#fff 6%,#affcfc30 24%,transparent 42%,#9bf6ff9e);
+}
+.sky-weather[data-effect=spray] { --diameter:4px; --hue:white; --cycle:pc-splash; --time:1.4s; }
+.sky-weather[data-effect=spray] i { top:68%; left:calc(46% + var(--across)*.15); }
+.sky-weather[data-effect=spray] i:nth-child(even) { --side:-1; }
+@keyframes pc-motes {
+    0% { translate:-12px 22px; }
+    35% { opacity:.78; translate:6px 6px; }
+    70% { opacity:.5; translate:2px -10px; }
+    100% { translate:22px -26px; }
+}
+@keyframes pc-glint {
+    from { transform:translateX(-11px) scaleX(.24); }
+    40% { opacity:.86; transform:scaleX(1.1); }
+    to { transform:translateX(12px) scaleX(.14); }
+}
+@keyframes pc-star { 35% { opacity:.97; } 75% { opacity:.25; } }
+@keyframes pc-meteor {
+    0%,65%,100% { opacity:0; transform:rotate(-25deg); }
+    67% { opacity:.94; }
+    75%,99% { opacity:0; transform:translate(-32cqw,15cqw) rotate(-25deg); }
+}
+@keyframes pc-snow {
+    0% { translate:-9px 0; } 10%,87% { opacity:.87; }
+    42% { translate:9px 47cqh; } 70% { translate:3px 78cqh; } 100% { translate:19px 113cqh; }
+}
+@keyframes pc-fall {
+    0% { transform:translate(-15px,0) rotate(35deg); }
+    12%,85% { opacity:.85; }
+    36% { transform:translate(24px,39cqh) rotate(210deg) rotateY(56deg); }
+    68% { transform:translate(4px,75cqh) rotate(270deg) rotateY(130deg); }
+    100% { transform:translate(34px,114cqh) rotate(465deg) rotateY(250deg); }
+}
+@keyframes pc-bubble {
+    0% { transform:scale(.4); }
+    20%,74% { opacity:.8; }
+    38% { transform:translate(7px,-29cqh) scale(.75); }
+    70% { transform:translate(-5px,-59cqh) scale(.97); }
+    100% { transform:translate(8px,-92cqh) scale(1.16); }
+}
+@keyframes pc-splash {
+    10%,62% { opacity:.76; }
+    43% { translate:calc(5px * var(--side,1)) -13px; }
+    100% { translate:calc(14px * var(--side,1)) 4px; }
+}
 [data-sky=photo] .pet-landscape::after {
     background: linear-gradient(90deg, #102721de, #10272199 38%, #10272123 68%, transparent);
 }
@@ -1024,7 +1262,7 @@ body:has(#authPage[style*="display: flex"]) { background: var(--paper); }
     background: linear-gradient(95deg, #072c24ce 0%, #0c2d2396 32%, #0c2c2329 57%, transparent 76%);
 }
 .cover-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
-:is(.park-sky,[data-sky=night],[data-sky=photo],[data-sky=city],[data-sky=aurora],[data-sky=space],[data-sky=lights],[data-sky=reef]) {
+:is(.park-sky,.nature-sky,[data-sky=night],[data-sky=photo],[data-sky=city],[data-sky=aurora],[data-sky=space],[data-sky=lights],[data-sky=reef],[data-sky=orbit],[data-sky=harbor]) {
     --cover-ink: white; --cover-label: #f3fcfa; --cover-button: white; --cover-action: #1d5346;
 }
 #homePage .studio-welcome #homePetName { color: var(--cover-ink, var(--ink)); }
@@ -1178,7 +1416,7 @@ body:has(#coverDialog[open]) { overflow: hidden; }
 [data-sky=friends] .pet-landscape > * { display: none; }
 [data-sky=friends] .pet-landscape::after { background: linear-gradient(90deg,#acdfff 45%,transparent 61%); }
 #coverCollections {
-    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
 }
 #coverCollections button {
     display:flex; align-items:center; justify-content:center; gap:5px; font-size:clamp(12px,3.2vw,14px);
@@ -1189,15 +1427,20 @@ body:has(#coverDialog[open]) { overflow: hidden; }
     background:var(--accent-soft); color:var(--accent-text); border-color:#81b8a7;
 }
 #coverCollections button .pc-icon { width:16px; height:16px; }
+@media (max-width:419px) {
+    #coverCollections button { font-size:clamp(11px,3.3vw,13px); }
+    #coverCollections button .pc-icon { display:none; }
+}
 #coverDialog #coverChoices {
     display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); grid-auto-rows: max-content;
     flex: 0 1 auto; min-height: 134px; overflow-y: auto; padding: 4px; gap: 12px 10px;
     scrollbar-width: thin; scrollbar-color: #9fbcb2 transparent; scroll-padding-block: 4px;
 }
 #coverDialog #coverChoices[hidden] { display:none; }
-#coverDialog #coverChoices[data-group=depth] { grid-template-columns:repeat(2,minmax(0,1fr)); }
-#coverChoices[data-group=depth] .cover-thumb { aspect-ratio:2.55; }
-#coverChoices[data-group=depth] .cover-thumb .pet-landscape svg { width:115%; left:-15%; }
+#coverDialog #coverChoices[data-group=nature] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#coverChoices[data-group=nature] .cover-thumb { aspect-ratio:2.4; }
+#coverChoices[data-group=depth] .cover-thumb { aspect-ratio:1.55; }
+#coverChoices[data-group=depth] .cover-thumb .pet-landscape svg { width:156%; left:-32%; }
 #coverChoices button {
     position: relative; display: grid; gap: 6px; padding: 0; margin: 0;
     border: 0; border-radius: 12px; min-width: 0; text-align: center;
@@ -3402,17 +3645,17 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
 @media (prefers-reduced-motion: no-preference) {
     :root { --ease-slide: cubic-bezier(.18,.8,.24,1); }
     .app .bottom-menu .nav-indicator { transition: transform .265s var(--ease-slide); }
-    .park-lights g { animation: pc-fireflies 3.8s ease-in-out infinite alternate; }
+    .moving-sky .park-lights g { animation: pc-fireflies 3.8s ease-in-out infinite alternate; }
     .park-lights g + g { animation-delay: -3s; animation-duration: 4.7s; }
     .cat-snores { animation: pc-nap 4.8s ease-in-out infinite; }
     .care-overview .stat-illustration { animation: pc-pop-in .4s .06s var(--ease-slide) backwards; }
     .overview-item:nth-child(2) .stat-illustration { animation-delay: .11s; }
     .overview-item:nth-child(3) .stat-illustration { animation-delay: .16s; }
-    :is(.studio-welcome,.cover-preview) .sky-clouds { animation: pc-drift 22s ease-in-out infinite alternate; }
-    :is(.studio-welcome,.cover-preview) .sky-stars, .rail-stars { animation: pc-twinkle 4s ease-in-out infinite alternate; }
-    .studio-welcome .park-birds { animation: pc-flight 11s ease-in-out infinite alternate; }
-    .studio-welcome .park-leaves { animation: pc-sway 4.5s ease-in-out infinite alternate; }
-    .studio-welcome .lake-ripples { animation: pc-water 3.8s ease-in-out infinite alternate; }
+    .moving-sky .sky-clouds { animation: pc-drift 22s ease-in-out infinite alternate; }
+    .moving-sky .sky-stars, .rail-stars { animation: pc-twinkle 4s ease-in-out infinite alternate; }
+    .moving-sky .park-birds { animation: pc-flight 11s ease-in-out infinite alternate; }
+    .moving-sky .park-leaves { animation: pc-sway 4.5s ease-in-out infinite alternate; }
+    .moving-sky .lake-ripples { animation: pc-water 3.8s ease-in-out infinite alternate; }
     .day-mark { animation: pc-sunrise .72s .1s var(--ease-slide) backwards; }
     .auth-ink path, .pulse-line path {
         stroke-dasharray: 1;
@@ -3474,9 +3717,10 @@ body dialog .routine-delete { color: #ab3440; background: #fff2f1; box-shadow: n
     .app .page details[open] > :is(form,.shop-body,.assistant-info-panel,.extras-list),
     #assistantMessages .assistant-message:last-child, #routinePushControls:not([hidden]),
     body dialog[open] { animation: pc-unfold .3s var(--ease-slide) backwards; }
-    body:has(dialog[open]) #homePage :is(.sky-clouds,.sky-stars,.park-birds,.park-leaves,.lake-ripples,.cat-nap,.cat-snores,.park-lights g) {
-        animation-play-state: paused;
-    }
+    .moving-sky:not(.sky-visible) :is(.pet-landscape *,.park-lights g),
+    body:has(dialog[open]) #homePage :is(.pet-landscape *,.cat-nap,.cat-snores,.park-lights g),
+    .moving-sky:not(.sky-visible) .sky-weather::before,
+    body:has(dialog[open]) #homePage .sky-weather::before { animation-play-state:paused; }
     body dialog[open]::backdrop { animation: pc-appear .19s ease; }
     #routineArc { transition: stroke-dashoffset .42s var(--ease-slide); }
     #routineProgress + svg circle:first-child { transition: fill .25s ease; }

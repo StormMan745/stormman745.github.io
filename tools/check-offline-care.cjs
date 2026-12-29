@@ -1391,8 +1391,9 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const home=page.locator('.studio-welcome'),modal=page.locator('#coverDialog');
     const open=()=>page.locator('#coverOpen').click();
     const places=['fjord','lavender','bamboo','dunes','blossom','balloons','autumn','winter','savanna','city','aurora','space'];
-    const depth=['islands','reef','lights','mill'];
-    const group=name=>depth.includes(name)?'depth':places.includes(name)?'places':'classic';
+    const depth=['islands','reef','lights','mill','harbor','falls','rail','orbit'];
+    const nature=['alpine','sunset','grove','lodge'];
+    const group=name=>depth.includes(name)?'depth':nature.includes(name)?'nature':places.includes(name)?'places':'classic';
     const filter=group=>modal.locator('[data-collection="'+group+'"]').click();
     const choose=async name=>{
       const option=modal.locator('[data-cover="'+name+'"]');
@@ -1403,23 +1404,34 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const original=await home.getAttribute('data-sky'),greeting=await page.locator('#homeGreeting').textContent();
     await open();
     const artwork=['sea','peaks',...places,...depth];
-    assert.equal(await modal.locator('[data-cover]').count(),artwork.length+6);
+    assert.equal(await modal.locator('[data-cover]').count(),artwork.length+nature.length+6);
     await modal.locator('[data-pet-scene=cover] canvas').waitFor();
     for (const [width,height] of [[320,568],[375,667],[1180,720],[1440,900],[390,844]]) {
       await page.setViewportSize({width,height});
-      for (const [collection,count] of [['classic',8],['places',12],['depth',4]]) {
+      for (const [collection,count] of [['classic',8],['places',12],['nature',4],['depth',8]]) {
         await filter(collection);
         assert.equal(await modal.locator('[data-cover]:visible').count(),count);
         assert(await modal.locator('#coverChoices').evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),'Cover grid '+collection+' at '+width);
       }
     }
-    for (const scene of ['morning','day','dusk','night',...artwork,'day']) {
+    const crops=new Set();
+    for (const scene of ['morning','day','dusk','night',...artwork,...nature,'day']) {
       await choose(scene);
       assert.equal(await modal.locator('.cover-preview').getAttribute('data-sky'),scene);
       for (const target of ['.cover-preview','[data-cover="'+scene+'"]']) {
         const layer=modal.locator(target+' .cover-art');
         assert.equal(await layer.getAttribute('href'),artwork.includes(scene)?'#landscape-'+scene:null);
-        assert.equal(await modal.locator(target+' .cover-park').isHidden(),artwork.includes(scene));
+        assert.equal(await modal.locator(target+' .cover-park').isHidden(),artwork.includes(scene)||nature.includes(scene));
+        assert.equal(await modal.locator(target+' .sky-weather').count(),0);
+        if(nature.includes(scene)){
+          const crop=await modal.locator(target+' .pet-landscape').evaluate(el=>{
+            const s=getComputedStyle(el,'::before');
+            return {url:s.backgroundImage,pos:s.backgroundPosition,w:parseFloat(s.width),h:parseFloat(s.height),width:el.clientWidth,height:el.clientHeight};
+          });
+          assert.match(crop.url,/wild-places\.webp/);
+          assert(crop.w>=crop.width&&crop.h>=crop.height);
+          crops.add(crop.pos);
+        }
         if(depth.includes(scene)&&target==='.cover-preview'){
           const planes=modal.locator(target+' .depth-plane');
           assert.equal(await planes.count(),4);
@@ -1430,12 +1442,38 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       }
       assert.equal(await home.getAttribute('data-sky'),original);
     }
+    assert.equal(crops.size,4);
     await page.keyboard.press('Escape');
     await home.locator('canvas').waitFor();
     assert.equal(await home.getAttribute('data-sky'),original);
     await page.emulateMedia({reducedMotion:'no-preference'});
-    await open();await choose('mill');
+    await open();
     const preview=modal.locator('.cover-preview');
+    const homeEffect=home.locator('.sky-weather i').first();
+    assert.equal(await homeEffect.evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
+    const detail={islands:'.sky-stream',reef:'.sky-swim',lights:'.sky-float',mill:'.sky-rotor',
+      falls:'.sky-foam',harbor:'.sky-beam',rail:'.sky-cable',orbit:'.moon-orbit i'};
+    for(const scene of ['day',...places,...nature,...depth]){
+      await choose(scene);
+      const effect=preview.locator('.sky-weather i').first();
+      assert.notEqual(await effect.evaluate(el=>getComputedStyle(el).animationName),'none',scene+' animated');
+      assert.equal(await modal.locator('#coverChoices .sky-weather').count(),0);
+      assert.equal(await preview.locator('.depth-plane').count(),depth.includes(scene)?4:0);
+      if(detail[scene]){
+        const node=preview.locator('.depth-world '+detail[scene]).first();
+        assert.notEqual(await node.evaluate(el=>getComputedStyle(el).animationName),'none',scene+' detail');
+      }
+    }
+    for(const scene of ['blossom','lodge','mill']){
+      await choose(scene);
+      await modal.locator('#coverMotion').uncheck();
+      assert.equal(await preview.locator('.sky-weather').count(),0);
+      await modal.locator('#coverMotion').check();
+      assert.equal(await preview.locator('.sky-weather').count(),1);
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await preview.locator('.sky-weather').waitFor({state:'detached'});
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await preview.locator('.sky-rotor').waitFor({state:'attached'});
     await page.waitForFunction(()=>getComputedStyle(document.querySelector('.cover-preview .sky-rotor')).animationPlayState==='running');
     await preview.hover({position:{x:12,y:14}});
@@ -1444,6 +1482,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await preview.locator('.depth-world').evaluate(el=>getComputedStyle(el).animationName),'none');
     assert(await modal.locator('#coverModel').isChecked());
     await modal.locator('#coverCancel').click();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.studio-welcome .sky-weather i')).animationPlayState==='running');
     assert.equal(await home.getAttribute('data-sky'),original);
     await page.emulateMedia({reducedMotion:'reduce'});
     if(process.argv.includes('--scenery')){
@@ -1454,7 +1493,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       assert.equal(await page.locator('body').getAttribute('data-scenery'),null);
       assert.equal(await home.locator('.depth-view').count(),0);
       assert.deepEqual(errors,[]);
-      console.log('PASS: all 24 covers, responsive filters, depth, camera, animation switch and account reset.');
+      console.log('PASS: all 32 covers, responsive filters, depth, camera, animations, reduced motion and account reset.');
       return;
     }
     await page.locator('#homePage [data-kind=features]').click();
@@ -1485,6 +1524,16 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(await home.locator('.cover-art').getAttribute('href'),'#landscape-aurora');
     assert(await home.locator('.cover-art').evaluate(el=>el.getBBox().width>0));
     await page.emulateMedia({reducedMotion:'no-preference'});
+    await open();await choose('lodge');await save();
+    await page.reload();await home.waitFor();
+    assert.equal(await home.getAttribute('data-sky'),'lodge');
+    assert(await page.evaluate(async()=>{
+      const image=new Image();image.src='/assets/wild-places.webp';
+      await image.decode();return image.naturalWidth>1500;
+    }),'Offline nature atlas');
+    await open();
+    assert.equal(await modal.locator('[data-collection=nature]').getAttribute('aria-pressed'),'true');
+    await modal.locator('#coverCancel').click();
     await open();await choose('islands');await modal.locator('#coverMotion').uncheck();await save();
     await page.reload();await home.waitFor();
     assert.equal(await home.getAttribute('data-sky'),'islands');

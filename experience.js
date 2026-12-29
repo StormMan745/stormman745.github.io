@@ -180,8 +180,12 @@
         places: {fjord:'Фьорд', lavender:'Лаванда', bamboo:'Бамбук', dunes:'Дюны',
             blossom:'Сакура', balloons:'Полёт', autumn:'Осень', winter:'Зима',
             savanna:'Саванна', city:'Город', aurora:'Сияние', space:'Космос'},
-        depth: {islands:'Парящие острова', reef:'Коралловый риф', lights:'Небесные фонарики', mill:'Мельница'}
+        nature: {alpine:'Горное озеро', sunset:'Тихий океан', grove:'Золотая роща', lodge:'Вечер в горах'},
+        depth: {harbor:'Свет маяка', falls:'Лесной водопад', rail:'Канатная дорога', orbit:'Лунная орбита',
+            islands:'Парящие острова', reef:'Коралловый риф', lights:'Небесные фонарики', mill:'Мельница'}
     };
+    const shortNames = {harbor:'Маяк', falls:'Водопад', rail:'Канатка', orbit:'Орбита',
+        islands:'Острова', reef:'Риф', lights:'Фонари'};
     const covers = new Map(Object.entries(collections).flatMap(([group,items]) =>
         Object.entries(items).map(([scene,name])=>[scene,{name,group}])));
     const coverDialog = document.getElementById('coverDialog');
@@ -204,10 +208,9 @@
 
     function readCover(value) {
         if (!covers.has(value?.scene)) return {scene:'auto'};
-        if (covers.get(value.scene).group === 'depth') {
+        if (value.scene !== 'photo') {
             return {scene:value.scene, model:value.model !== false, motion:value.motion !== false};
         }
-        if (value.scene !== 'photo') return {scene:value.scene, model:value.model !== false};
         const photo = value.photo;
         if (typeof photo !== 'string' || photo.length > 524288 || !photo.startsWith('data:image/jpeg;base64,')) return {scene:'auto'};
         return {scene:'photo', photo, model:value.model === true,
@@ -229,6 +232,13 @@
             plane.append(layer.cloneNode(true));
             world.append(plane);
         }
+        // The small moon crosses the foreground and passes behind the large one.
+        if (artwork.id === 'landscape-orbit') {
+            const orbit = document.createElement('span');
+            orbit.className = 'moon-orbit';
+            orbit.append(document.createElement('i'));
+            world.append(orbit);
+        }
         camera.append(world);
         view.append(camera);
         landscape.append(view);
@@ -242,7 +252,7 @@
             container.querySelector('.depth-camera')?.style.removeProperty('transform');
         };
         const move = event => {
-            if (!container.classList.contains('moving-sky') || reducedMotion.matches) return;
+            if (!container.classList.contains('moving-sky') || !container.classList.contains('depth-sky') || reducedMotion.matches) return;
             x = event.clientX;
             y = event.clientY;
             if (frame) return;
@@ -269,14 +279,48 @@
     enableDepthView(welcome);
     enableDepthView(preview);
 
+    // Effects belong only to the two large views. Deterministic offsets keep the
+    // same light and wind pattern when the user compares scenes or reopens one.
+    const weather = {
+        morning:'pollen', day:'pollen', dusk:'fireflies', night:'stars', peaks:'snow', sea:'glints',
+        fjord:'glints', lavender:'pollen', bamboo:'leaves', dunes:'dust', blossom:'petals', balloons:'pollen',
+        autumn:'leaves', winter:'snow', savanna:'dust', city:'stars', aurora:'stars', space:'stars',
+        alpine:'glints', sunset:'glints', grove:'leaves', lodge:'snow',
+        harbor:'glints', falls:'spray', rail:'snow', orbit:'stars', islands:'pollen', reef:'bubbles', lights:'fireflies', mill:'pollen'
+    };
+    function setWeather(landscape, scene) {
+        const type = weather[scene];
+        const current = landscape.querySelector('.sky-weather');
+        if (current?.dataset.effect === type) return;
+        current?.remove();
+        if (!type) return;
+        const sky = document.createElement('div');
+        sky.className = 'sky-weather';
+        sky.dataset.effect = type;
+        const count = ['snow','stars','glints'].includes(type) ? 18 : 10;
+        for (let i=0; i<count; i++) {
+            const mote = document.createElement('i');
+            mote.style.setProperty('--across', (i*37+9)%100 + '%');
+            mote.style.setProperty('--down', (i*71+18)%100 + '%');
+            mote.style.setProperty('--size', .45 + (i*7%11)/11);
+            mote.style.setProperty('--speed', .75 + (i*5%13)/16);
+            mote.style.animationDelay = -(i*2.37+.7) + 's';
+            sky.append(mote);
+        }
+        landscape.append(sky);
+    }
+
     function setSky(container, scene) {
         if (container.dataset.sky === scene) return;
         container.dataset.sky = scene;
+        const group = covers.get(scene)?.group;
+        container.classList.toggle('nature-sky', group === 'nature');
+        container.classList.toggle('depth-sky', group === 'depth');
         const artwork = document.getElementById('landscape-' + scene);
         const layer = container.querySelector('.cover-art');
         if (container === welcome || container === preview) {
             container.querySelector('.depth-view')?.remove();
-            if (artwork && covers.get(scene)?.group === 'depth') buildDepthView(layer.closest('.pet-landscape'),artwork);
+            if (artwork && group === 'depth') buildDepthView(layer.closest('.pet-landscape'),artwork);
         }
         container.classList.toggle('illustrated-sky', !!artwork && scene !== 'peaks' && scene !== 'sea');
         if (artwork) layer.setAttribute('href', '#' + artwork.id);
@@ -287,8 +331,12 @@
         const custom = cover.scene === 'photo';
         container.classList.toggle('park-sky', cover.scene === 'auto' && hasPet);
         setSky(container, cover.scene === 'auto' ? (hasPet ? timeOfDay : 'friends') : cover.scene);
-        const moving = covers.get(cover.scene)?.group === 'depth' && cover.motion !== false;
+        const moving = (container === welcome || container === preview) && !reducedMotion.matches &&
+            cover.motion !== false && !!weather[container.dataset.sky];
         container.classList.toggle('moving-sky',moving);
+        if (container === welcome || container === preview) {
+            setWeather(container.querySelector('.pet-landscape'),moving ? container.dataset.sky : null);
+        }
         if (!moving) container.querySelector('.depth-camera')?.style.removeProperty('transform');
         const image = container.querySelector('.cover-photo');
         image.hidden = !custom;
@@ -333,7 +381,7 @@
         const photo = draft.scene === 'photo';
         const depth = covers.get(draft.scene).group === 'depth';
         const choosingModel = !modelChoices.hidden;
-        motion.parentElement.hidden = choosingModel || !depth || reducedMotion.matches;
+        motion.parentElement.hidden = choosingModel || photo || (draft.scene === 'auto' && !hasPet) || reducedMotion.matches;
         showBackground(preview, draft);
         const pet = draft.catalog ? {...appData.pet, [draft.catalog.field]:draft.choice} : appData.pet;
         setScene(preview.querySelector('.pet-scene'), pet);
@@ -357,7 +405,9 @@
         }
         coverHint(photo ? 'Фото сохранится в аккаунте, пока выбрано заставкой.'
             : depth ? covers.get(draft.scene).name + (reducedMotion.matches ? ' · Движение отключено в системе' : ' · 3D-фон')
-            : draft.scene === 'auto' ? 'Фон меняется в течение дня.' : 'Одна заставка для всех ваших питомцев.');
+            : draft.scene === 'auto' ? 'Фон меняется в течение дня.'
+            : covers.get(draft.scene).group === 'nature' ? covers.get(draft.scene).name + ' · Фотопейзаж'
+            : 'Одна заставка для всех ваших питомцев.');
     }
 
     function chooseCover(scene) {
@@ -407,7 +457,11 @@
                 thumb.append(night);
             }
             if (scene === 'photo') thumb.append(icon('photos'));
-            option.append(thumb, name, icon('check'));
+            if (shortNames[scene]) {
+                option.title = name;
+                option.setAttribute('aria-label',name);
+            }
+            option.append(thumb, shortNames[scene] || name, icon('check'));
             setSky(option, scene === 'auto' ? 'morning' : scene);
             option.addEventListener('click', () => chooseCover(scene));
             choices.append(option);
@@ -533,6 +587,7 @@
         previewCover();
     });
     reducedMotion.addEventListener?.('change', () => {
+        showBackground(welcome, activeCover);
         if (draft && coverDialog.open) previewCover();
     });
     focus.addEventListener('input', () => {
