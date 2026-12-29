@@ -37,6 +37,31 @@ module.exports=async({page,context,profiles,uid,other,objects,base})=>{
   assert.equal(await page.evaluate(()=>appData.storyProjects[0].month),null,'A memory does not require a month');
   assert.equal(await page.evaluate(()=>appData.storyProjects[0].startDate),null,'No reminder start date without reminders');
   assert.match(await page.locator('.story-card h3').innerText(),/без даты/);
+  const music=page.locator('[data-pc-change="story-memory-music"]'),preview=page.locator('[data-pc-click="story-memory-preview"]');
+  const tracks=await music.evaluate(el=>Array.from(el.options,o=>o.value).filter(id=>id!=='none'));
+  assert(tracks.length>=14 && tracks.includes('warm') && tracks.includes('bright'));
+  assert.equal(await music.inputValue(),'warm');
+  await preview.click();
+  await page.waitForFunction(()=>storyMusicPreview?.source?.buffer.duration===10);
+  await music.selectOption('island');
+  await page.waitForFunction(()=>storyOperationsInProgress.size===0 && PetCareSync.state.phase==='saved');
+  assert.equal(await page.evaluate(()=>storyMusicPreview),null,'Changing a track stops the previous excerpt');
+  assert.equal(await music.inputValue(),'island');
+  assert.equal(profiles.get(uid).data.storyProjects[0].memoryMusic,'island','Choice persists in the memory');
+  await preview.click();
+  await page.waitForFunction(()=>storyMusicPreview?.source?.buffer.duration===10);
+  await preview.click();
+  assert.equal(await page.evaluate(()=>storyMusicPreview),null);
+  const sounds=await page.evaluate(ids=>ids.map(id=>{
+    const audio=PetCareMemories.createMusic(10,id,16000);
+    const samples=audio.getChannelData(0);
+    let energy=0,peak=0;
+    for(const v of samples){energy+=v*v;peak=Math.max(peak,Math.abs(v));}
+    return {id,rms:Math.sqrt(energy/samples.length),peak,pattern:Array.from({length:40},(_,i)=>Math.round(samples[i*3500+1000]*10000)).join(',')};
+  }),tracks);
+  assert.equal(new Set(sounds.map(s=>s.pattern)).size,tracks.length,'Each track has distinct audio');
+  for(const s of sounds)assert(s.rms>.01 && s.peak<.98,'Audible, unclipped '+s.id);
+  console.log('PASS: '+tracks.length+' different music tracks, preview controls and saved selection.');
   await page.locator('[data-pc-click="story-upload-many"]').click();
   await page.locator('#storyPhotoInput').setInputFiles(photos.map((b,i)=>({name:'pet-'+i+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(b,'base64')})));
   await page.waitForFunction(()=>appData.storyProjects[0].photos.length===4&&storyOperationsInProgress.size===0,{},{timeout:20000}).catch(async error=>{console.log(await page.evaluate(()=>({stories:appData.storyProjects,status:document.querySelector('.story-status')?.textContent,busy:[...storyOperationsInProgress]})));throw error;});
@@ -74,6 +99,7 @@ module.exports=async({page,context,profiles,uid,other,objects,base})=>{
   await page.locator('#storyPhotoInput').setInputFiles(photos.slice(2).map((b,i)=>({name:'later-'+i+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(b,'base64')})));
   await page.waitForFunction(()=>appData.storyProjects[0].photos.length===4&&storyOperationsInProgress.size===0&&PetCareSync.state.phase==='saved');
   await page.locator('[data-pc-change="story-memory-music"]').selectOption('none');await page.locator('[data-pc-change="story-memory-format"]').selectOption('landscape');
+  assert.equal(await preview.count(),0,'A silent movie has no music preview');
   await generate();await page.waitForFunction(()=>!activeStoryMovie,{},{timeout:120000});
   const landscape=await page.evaluate(async()=>{const s=appData.storyProjects[0],v=document.querySelector('video.story-memory-video');if(v.readyState<1)await new Promise(r=>v.onloadedmetadata=r);return{path:s.videoPath,duration:s.videoDuration,width:v.videoWidth,height:v.videoHeight};});
   assert.notEqual(landscape.path,oldPath);assert.equal(landscape.duration,20);assert.equal(landscape.width,1280);assert.equal(landscape.height,720);assert(removed.includes(oldPath));
@@ -96,7 +122,7 @@ module.exports=async({page,context,profiles,uid,other,objects,base})=>{
     const runtime=await loadStoryMovieRuntime(),images=await Promise.all(photos.slice(0,2).map(data=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src='data:image/jpeg;base64,'+data;})));
     const ctx=new AudioContext();await ctx.resume();
     try {
-      const movie=await runtime.create({images,photos:[],title:'Барни',month:'Ноябрь 2026',format:'landscape',music:'warm',audioContext:ctx});
+      const movie=await runtime.create({images,photos:[],title:'Барни',month:'Ноябрь 2026',format:'landscape',music:'cinema',audioContext:ctx});
       const decoded=await ctx.decodeAudioData(await movie.blob.arrayBuffer()),samples=decoded.getChannelData(0);
       return{type:movie.blob.type,size:movie.blob.size,duration:decoded.duration,rms:Math.sqrt(samples.reduce((sum,n)=>sum+n*n,0)/samples.length)};
     }finally{await ctx.close();}

@@ -53,6 +53,7 @@ const storyCollageBlobCache = new Map();
 const storyMovieBlobCache = new Map();
 const storyOperationsInProgress = new Set();
 let activeStoryMovie = null;
+let storyMusicPreview = null;
 let storyMovieRuntimePromise = null;
 let storyMoviesSyncing = false;
 let activeAssistantRequest = null;
@@ -349,6 +350,7 @@ async function loadDataFromDatabase(userId, token) {
 
 function hideAllPages() {
     attachmentViewer.close();
+    stopStoryMusicPreview();
     document.querySelectorAll('.story-memory-video').forEach(video => video.pause());
     // Reset before removing the current page: otherwise scroll anchoring keeps
     // the old position when the next page is shorter.
@@ -3616,6 +3618,7 @@ function renderStoryCard(story, container, editorOpen) {
 }
 
 function renderStories() {
+    stopStoryMusicPreview();
     window.PetCarePhotoLibrary?.render();
     const container = document.getElementById("storiesList");
     if (!container) return;
@@ -3794,7 +3797,7 @@ async function updateStoryCollageSetting(input) {
     if (!story || !activeUserId) return;
     const userId = activeUserId;
     if (input.dataset.pcChange === 'story-memory-music') {
-        if (!['warm', 'bright', 'none'].includes(input.value)) return;
+        if (!STORY_MUSIC.some(([id]) => id === input.value)) return;
         story.memoryMusic = input.value;
     } else if (input.dataset.pcChange === 'story-memory-format') {
         if (!['portrait', 'landscape'].includes(input.value)) return;
@@ -3947,6 +3950,71 @@ async function generatePetStoryCollage(button) {
     }
 }
 
+const STORY_MUSIC = [
+    ['warm', 'Тёплые моменты · пиано', 'Спокойные'],
+    ['waltz', 'Вальс у окна · пиано', 'Спокойные'],
+    ['shore', 'У моря · гитара', 'Спокойные'],
+    ['rain', 'После дождя · лоу-фай', 'Спокойные'],
+    ['lullaby', 'Тихий час · шкатулка', 'Спокойные'],
+    ['bright', 'Лёгкий день · нежная мелодия', 'Бодрые'],
+    ['picnic', 'Пикник · укулеле', 'Бодрые'],
+    ['island', 'Остров · калимба', 'Бодрые'],
+    ['bossa', 'Летний дворик · босса-нова', 'Бодрые'],
+    ['swing', 'Воскресенье · джаз', 'Бодрые'],
+    ['snow', 'Первый снег · арфа', 'Мечтательные'],
+    ['moon', 'Лунная тропа · флейта', 'Мечтательные'],
+    ['cinema', 'Вместе · струнные', 'Мечтательные'],
+    ['dream', 'Над облаками · эмбиент', 'Мечтательные'],
+    ['none', 'Без музыки']
+];
+
+function stopStoryMusicPreview() {
+    if (!storyMusicPreview) return;
+    const { button, context, source } = storyMusicPreview;
+    storyMusicPreview = null;
+    if (source) {
+        source.onended = null;
+        source.stop();
+    }
+    context.close().catch(() => {});
+    button.textContent = 'Послушать';
+    button.title = 'Послушать 10 секунд';
+    delete button.dataset.playing;
+}
+
+async function toggleStoryMusicPreview(button) {
+    const same = storyMusicPreview?.button === button;
+    stopStoryMusicPreview();
+    const story = findCurrentStory(button.dataset.storyId);
+    if (same || !story || story.memoryMusic === 'none') return;
+    document.querySelectorAll('.story-memory-video').forEach(video => video.pause());
+    let preview;
+    try {
+        // Unlock audio inside the tap, before the video runtime loads on mobile.
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        const context = new Audio();
+        storyMusicPreview = preview = { button, context };
+        button.textContent = 'Загрузка…';
+        button.title = 'Остановить';
+        const [runtime] = await Promise.all([loadStoryMovieRuntime(), context.resume()]);
+        if (storyMusicPreview !== preview) return;
+        if (!button.isConnected || document.hidden) { stopStoryMusicPreview(); return; }
+        const source = context.createBufferSource();
+        // A short lower-rate excerpt keeps the first tap responsive on phones.
+        source.buffer = runtime.createMusic(10, story.memoryMusic || 'warm', 22050);
+        source.connect(context.destination);
+        source.onended = () => { if (storyMusicPreview === preview) stopStoryMusicPreview(); };
+        source.start();
+        preview.source = source;
+        button.textContent = 'Остановить';
+        button.dataset.playing = 'true';
+    } catch {
+        if (preview && storyMusicPreview !== preview) return;
+        stopStoryMusicPreview();
+        setStoryStatus(story.id, 'Не удалось воспроизвести музыку. Проверьте доступ к звуку и попробуйте ещё раз.');
+    }
+}
+
 function getStoryMemorySignature(story) {
     const pet = appData.pets.find(item => getPetKey(item) === String(story.petId)) || appData.pet;
     return JSON.stringify(['memory-v1', pet?.name || 'Мой питомец', story.month, story.memoryFormat || 'portrait', story.memoryMusic || 'warm',
@@ -3981,7 +4049,10 @@ function renderStoryMemory(story, card) {
             const userId = activeUserId;
             getStorySignedUrl(story.videoPosterPath || photos[0].path).then(url => { if (video.isConnected && activeUserId === userId) video.poster = url; }).catch(() => {});
         }
-        video.addEventListener('play', () => document.querySelectorAll('.story-memory-video').forEach(other => { if (other !== video) other.pause(); }));
+        video.addEventListener('play', () => {
+            stopStoryMusicPreview();
+            document.querySelectorAll('.story-memory-video').forEach(other => { if (other !== video) other.pause(); });
+        });
         stage.appendChild(video);
     } else {
         if (photos[0]) {
@@ -4002,13 +4073,29 @@ function renderStoryMemory(story, card) {
     controls.appendChild(introduction);
     const settings = document.createElement('div'); settings.className = 'story-memory-settings';
     for (const [key, labelText, choices, current] of [
-        ['story-memory-music', 'Музыка', [['warm', 'Тёплые моменты · пиано'], ['bright', 'Лёгкий день · нежная мелодия'], ['none', 'Без музыки']], story.memoryMusic || 'warm'],
+        ['story-memory-music', 'Музыка', STORY_MUSIC, story.memoryMusic || 'warm'],
         ['story-memory-format', 'Формат', [['portrait', 'Вертикальный · 9:16'], ['landscape', 'Горизонтальный · 16:9']], story.memoryFormat || 'portrait']
     ]) {
         const label = document.createElement('label'); label.textContent = labelText;
         const select = document.createElement('select'); select.dataset.pcChange = key; select.dataset.storyId = story.id;
-        for (const [value, text] of choices) { const option = document.createElement('option'); option.value = value; option.textContent = text; select.appendChild(option); }
-        select.value = current; label.appendChild(select); settings.appendChild(label);
+        let group;
+        for (const [value, text, mood] of choices) {
+            if (mood && group?.label !== mood) {
+                group = document.createElement('optgroup'); group.label = mood; select.appendChild(group);
+            }
+            const option = document.createElement('option'); option.value = value; option.textContent = text;
+            (mood ? group : select).appendChild(option);
+        }
+        select.value = current;
+        if (select.selectedIndex < 0) select.selectedIndex = 0;
+        label.appendChild(select);
+        if (key === 'story-memory-music' && select.value !== 'none' && window.AudioBuffer && (window.AudioContext || window.webkitAudioContext)) {
+            const row = document.createElement('div'); row.className = 'story-music-field';
+            const preview = createStoryButton('Послушать', 'story-memory-preview', story);
+            preview.className = 'story-music-preview';
+            preview.title = 'Послушать 10 секунд';
+            row.append(label, preview); settings.appendChild(row);
+        } else settings.appendChild(label);
     }
     const status = document.createElement('p'); status.className = 'story-status story-save-note'; status.setAttribute('role', 'status');
     const stale = story.videoPath && story.videoSignature !== getStoryMemorySignature(story);
@@ -4037,7 +4124,7 @@ function loadStoryMovieRuntime() {
     if (!storyMovieRuntimePromise) storyMovieRuntimePromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
         const timer = setTimeout(() => { script.remove(); reject(new Error('Не удалось загрузить создание видео. Проверьте интернет и повторите.')); }, 20000);
-        script.src = 'memories.bundle.js?v=20261111-1';
+        script.src = 'memories.bundle.js?v=20261229-1';
         script.onload = () => { clearTimeout(timer); window.PetCareMemories ? resolve(window.PetCareMemories) : reject(new Error('Не удалось открыть создание видео. Обновите страницу.')); };
         script.onerror = () => { clearTimeout(timer); script.remove(); reject(new Error('Не удалось загрузить создание видео. Проверьте интернет и повторите.')); };
         document.head.appendChild(script);
@@ -4045,7 +4132,12 @@ function loadStoryMovieRuntime() {
     return storyMovieRuntimePromise;
 }
 
-window.addEventListener('petcare:account-reset', () => activeStoryMovie?.controller.abort());
+window.addEventListener('petcare:account-reset', () => {
+    stopStoryMusicPreview();
+    activeStoryMovie?.controller.abort();
+});
+window.addEventListener('pagehide', stopStoryMusicPreview);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopStoryMusicPreview(); });
 window.addEventListener('petcare:files-changed', () => refreshStoryMovieUploads().catch(() => {}));
 window.addEventListener('petcare:account-ready', () => refreshStoryMovieUploads().catch(() => {}));
 
@@ -4077,6 +4169,7 @@ async function refreshStoryMovieUploads() {
 }
 
 async function generateStoryMemory(button) {
+    stopStoryMusicPreview();
     let story = findCurrentStory(button?.dataset.storyId);
     const userId = activeUserId;
     if (!story || !userId || getStoryPhotos(story).length < 2) return;
@@ -5269,6 +5362,7 @@ const petCareClickActions = {
     "story-generate": element => withStoryOperation(element.dataset.storyId, () => generatePetStoryCollage(element)),
     "story-delete": element => deleteStory(element.dataset.entryId, element.dataset.petId),
     "story-save-collage": element => withStoryOperation(element.dataset.storyId, () => saveStoryCollage(element)),
+    "story-memory-preview": toggleStoryMusicPreview,
     "story-memory-generate": element => withStoryOperation(element.dataset.storyId, () => generateStoryMemory(element)),
     "story-memory-save": element => withStoryOperation(element.dataset.storyId, () => saveStoryMemory(element)),
     "story-memory-cancel": element => {
