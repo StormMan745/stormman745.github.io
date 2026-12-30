@@ -2,7 +2,7 @@ project_id = "qexiyikdmdbdxgusqnee"
 
 [auth]
 site_url = "https://stormman745.github.io/"
-additional_redirect_urls = ["https://stormman745.github.io/", "https://my-petcare.ru/"]
+additional_redirect_urls = ["https://stormman745.github.io/"]
 
 [functions.petcare-assistant]
 verify_jwt = true
