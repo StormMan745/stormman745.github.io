@@ -1,6 +1,6 @@
 {
   "name": "petcare-mobile",
-  "version": "1.0.36",
+  "version": "1.0.37",
   "private": true,
   "description": "PetCare for Android and iOS",
   "scripts": {

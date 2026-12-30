@@ -15,18 +15,20 @@
     async function fileRequest(input,init={},guard) {
         guard();
         const signal=init.signal||input?.signal;
-        if(!navigator.onLine || signal?.aborted)throw new DOMException('Interrupted','AbortError');
+        if(!sync.online() || signal?.aborted)throw new DOMException('Interrupted','AbortError');
         const storage=typeof input==='string' && input.startsWith(SUPABASE_URL+'/storage/v1/object/');
+        const rest=typeof input==='string' && input.startsWith(SUPABASE_URL+'/rest/v1/petcare_documents');
         const payload=init.body instanceof FormData?init.body.get(''):init.body;
         const bytes=payload?.size??payload?.byteLength;
-        const timeout=storage?(bytes!=null && bytes<=256*1024?15000:90000):15000;
+        const timeout=storage?(bytes!=null && bytes<=256*1024?12000:90000):15000;
         const attempt=async url=>{
             guard();
-            if(signal?.aborted || !navigator.onLine)throw new DOMException('Interrupted','AbortError');
+            if(signal?.aborted || !sync.online())throw new DOMException('Interrupted','AbortError');
             const controller=new AbortController(),cancel=()=>controller.abort();
             signal?.addEventListener('abort',cancel,{once:true});
             try {
                 return await sync.withDeadline(async transport=>{
+                    if(rest)return sync.transport(input.slice(SUPABASE_URL.length+1),{...init,signal:transport});
                     const response=await fetch(url,{...init,signal:transport,cache:'no-store',credentials:'omit',redirect:'error'});
                     if(!response.body)return response;
                     const body=await response.blob();
@@ -41,13 +43,15 @@
         const replayable=method==='GET' || (method==='POST' && new Headers(init.headers).get('x-upsert')==='false' &&
             (payload instanceof Blob || payload instanceof ArrayBuffer || ArrayBuffer.isView(payload)));
         if(!storage || !replayable)return attempt(input);
+        const direct=directStorage+input.slice(SUPABASE_URL.length);
+        const useDirect=sync.backupActive() || bytes>256*1024;
         try {
-            const result=await attempt(input);
+            const result=await attempt(useDirect?direct:input);
             if(result.status!==408 && result.status<500)return result;
         } catch(error) {
             if(error.message!=='sync_timeout' && !['AbortError','TypeError','NetworkError','TimeoutError'].includes(error.name))throw error;
         }
-        return attempt(directStorage+input.slice(SUPABASE_URL.length));
+        return attempt(useDirect?input:direct);
     }
     async function bound(uid) {
         const guard=sync.accountGuard(uid);
@@ -74,7 +78,7 @@
         const cached=await sync.get('files',fileKey(uid,bucket,path));
         guard();
         if(cached?.blob)return cached.blob;
-        if(!navigator.onLine)throw new Error('Этот файл ещё не сохранён для работы без связи. Подключитесь к интернету и откройте его один раз.');
+        if(!sync.online())throw new Error('Этот файл ещё не сохранён для работы без связи. Подключитесь к интернету и откройте его один раз.');
         const client=await bound(uid),blob=check(await client.storage.from(bucket).download(path));
         guard();
         await cache(uid,bucket,path,blob);
@@ -119,7 +123,7 @@
         guard();
         let rows=await cachedRows(uid);
         guard();
-        if(refresh&&navigator.onLine) {
+        if(refresh&&sync.online()) {
             try {
                 // A background list refresh shares the file queue. Give it the
                 // same deadline and disconnect handling as profile reads.
@@ -134,7 +138,7 @@
             }catch{
                 guard();
                 staleListFor=uid;
-                if(navigator.onLine)window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'file_list_unavailable'}}));
+                if(sync.online())window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'file_list_unavailable'}}));
             }
         }
         const byId=new Map(rows.map(r=>[r.id,r]));
@@ -164,6 +168,91 @@
     }
     async function deleteDocument(row) {if(row.user_id!==activeUserId)throw new Error('Аккаунт изменился.');await enqueue({userId:activeUserId,type:'document-delete',id:row.id,petId:row.pet_id});}
     async function removePet(petId,uid) {await enqueue({userId:uid,type:'pet-documents-delete',petId});}
+    // Supabase's TUS endpoint requires 6 MiB PATCHes except the last one.
+    // The local checkpoint never contains a token, credential or signed URL.
+    const blockSize=6*1024*1024;
+    const resumable='/storage/v1/upload/resumable';
+    const endpoint=directStorage+resumable;
+    const httpFailure=status=>Object.assign(new Error('file_http_'+status),{status});
+    function resumeURL(value) {
+        if(typeof value!=='string' || value.length>4096)return null;
+        const url=new URL(value,endpoint+'/');
+        if(![SUPABASE_URL,directStorage].includes(url.origin) || url.username || url.password ||
+            url.search || url.hash || !url.pathname.startsWith(resumable+'/') ||
+            url.pathname===resumable+'/' || /%2e|%5c/i.test(url.pathname))return null;
+        return url.href;
+    }
+    async function mediaRequest(uid,url,method,headers,body,read) {
+        const guard=sync.accountGuard(uid);
+        guard();
+        return sync.withDeadline(async signal=>{
+            const auth=await sync.session(uid);
+            guard();
+            if(signal.aborted)throw new Error('sync_timeout');
+            const r=await fetch(url,{method,signal,redirect:'error',cache:'no-store',credentials:'omit',
+                headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+auth.access_token,...headers},body});
+            guard();
+            try {return await read(r);}
+            finally {await r.body?.cancel().catch(()=>{});}
+        },body?100000:12000);
+    }
+    async function resumeMedia(job,bucket,path,original,size,mime) {
+        const uid=job.userId,guard=sync.accountGuard(uid);
+        const headers={'Tus-Resumable':'1.0.0'};
+        let url=job.resume && resumeURL(job.resume.location),offset=0;
+        const track=async()=>{
+            guard();
+            const updated=await updateJob(job,current=>({...current,resume:{location:url,offset,size}}));
+            if(!updated)throw new Error('stale_upload');
+            guard();
+            window.dispatchEvent(new CustomEvent('petcare:upload-progress',{detail:{key:job.key,offset,size}}));
+        };
+        const position=r=>{
+            const value=r.headers.get('upload-offset');
+            if(!/^\d+$/.test(value||'') || Number(value)>size)throw new Error('invalid_upload_offset');
+            return Number(value);
+        };
+        if(url && job.resume.size===size){
+            const latest=await mediaRequest(uid,url,'HEAD',headers,undefined,r=>{
+                if([404,410].includes(r.status))return null;
+                if(!r.ok)throw httpFailure(r.status);
+                if(Number(r.headers.get('upload-length'))!==size)throw new Error('file_mismatch');
+                return position(r);
+            });
+            if(latest===null)url=null;
+            else offset=latest;
+        }else url=null;
+        if(!url){
+            const metadata={bucketName:bucket,objectName:path,contentType:mime,cacheControl:'3600'};
+            const encoded=Object.entries(metadata).map(([k,v])=>k+' '+btoa(String.fromCharCode(...new TextEncoder().encode(v)))).join(',');
+            url=await mediaRequest(uid,endpoint,'POST',{...headers,'Upload-Length':String(size),
+                'Upload-Metadata':encoded,'x-upsert':'false'},undefined,r=>{
+                if(r.status!==201)throw httpFailure(r.status);
+                const location=resumeURL(r.headers.get('location'));
+                if(!location)throw new Error('invalid_upload_location');
+                return location;
+            });
+        }
+        await track();
+        while(offset<size){
+            guard();
+            const end=Math.min(offset+blockSize,size);
+            const next=await mediaRequest(uid,url,'PATCH',{...headers,'Upload-Offset':String(offset),
+                'Content-Type':'application/offset+octet-stream'},original.slice(offset,end),r=>{
+                if(r.status!==204)throw httpFailure(r.status);
+                return position(r);
+            });
+            if(next!==end)throw new Error('invalid_upload_offset');
+            offset=next;
+            await track();
+        }
+    }
+    async function sendViaFunction(uid,bucket,path,body,mime){
+        return mediaRequest(uid,sync.mediaRoute,'POST',{'Content-Type':mime,'x-petcare-object':bucket+'/'+path},body,r=>{
+            if(r.headers.get('x-petcare-source')!=='storage')throw new Error('file_route_unavailable');
+            if(!r.ok)throw httpFailure(r.status);
+        });
+    }
     async function sendFile(client,job,bucket,path,options={}) {
         const uid=job.userId, document=job.type==='document-put'?job.row:null;
         const guard=sync.accountGuard(uid);
@@ -184,16 +273,51 @@
         }
         // A previous upload or document insert may have succeeded before
         // the connection closed. Do not send the original a second time.
-        if(job.errorCode || job.recovered) {
-            const prior=await receipt();
-            if(prior!=='missing')return prior;
+        if(job.errorCode || job.recovered || job.resume) {
+            try {
+                const prior=await receipt();
+                if(prior!=='missing')return prior;
+            } catch(error) {
+                guard();
+                // Only a transiently unreachable receipt may fall through to
+                // create-only Storage. A duplicate still requires proof below.
+                if(!sync.online() || !sync.transient(error))throw error;
+            }
         }
-        const contentType=options.contentType||item.mime||item.blob?.type||'application/octet-stream';
-        const result=await client.storage.from(bucket).upload(path,body,{...options,contentType,upsert:false});
-        guard();
-        if(!result.error)return 'stored';
-        const error=result.error;
-        if(Number(error.statusCode||error.status)!==409 && !/already exists/i.test(error.message||''))throw error;
+        const contentType=(options.contentType||item.mime||item.blob?.type||'application/octet-stream').split(';')[0].trim();
+        const retry=job.errorCode==='transfer_interrupted';
+        const alternate=retry && sync.mediaRoute && (!job.resume || job.stalls>=2) && !job.triedMediaRoute &&
+            /^[\w./-]+$/.test(path) && path.length<=980;
+        const resumableUpload=job.resume || bytes>blockSize;
+        try {
+            if(alternate){
+                // If neither Storage hostname worked, try this project's
+                // authenticated, create-only upload handler once before reverting.
+                const saved=await updateJob(job,current=>({...current,triedMediaRoute:true}));
+                if(!saved)throw new Error('stale_upload');
+                await sendViaFunction(uid,bucket,path,body,contentType);
+            } else if(resumableUpload && !job.useStandard){
+                try {await resumeMedia(job,bucket,path,body,bytes,contentType);}
+                catch(error){
+                    // Some mobile networks do not support HEAD or PATCH.
+                    // Retry normally on a later pass if TUS itself is unsupported.
+                    if([404,405,501].includes(error.status) || error.message==='invalid_upload_location'){
+                        await updateJob(job,current=>({...current,resume:null,useStandard:true}));
+                        throw new Error('tus_unavailable');
+                    }
+                    throw error;
+                }
+            } else {
+                const file=body instanceof Blob && body.type!==contentType ? body.slice(0,bytes,contentType) : body;
+                const result=await client.storage.from(bucket).upload(path,file,{...options,contentType,upsert:false});
+                guard();
+                if(!result.error)return 'stored';
+                throw result.error;
+            }
+        } catch(error) {
+            guard();
+            if(Number(error.statusCode||error.status)!==409 && !/already exists|duplicate/i.test(error.message||''))throw error;
+        }
         // A duplicate response alone does not establish that the object is ours.
         const actual=await receipt();
         if(actual==='missing')throw new Error('missing_upload_receipt');
@@ -240,7 +364,7 @@
         clearTimeout(retryTimer);retryTimer=null;retryAfter=1500;
     }
     function retryPending(uid){
-        if(retryTimer || uid!==activeUserId || !navigator.onLine)return;
+        if(retryTimer || uid!==activeUserId || !sync.online())return;
         retryTimer=setTimeout(()=>{
             retryTimer=null;
             if(uid===activeUserId)flush();
@@ -261,7 +385,7 @@
         return 'transfer_interrupted';
     }
     async function flush() {
-        if(running||!navigator.onLine||!activeUserId)return running;
+        if(running||!sync.online()||!activeUserId)return running;
         const uid=activeUserId,guard=sync.accountGuard(uid);
         let checkedVersion=queueVersion;
         const work=async()=>{
@@ -293,9 +417,16 @@
                             continue;
                         }
                         if(['document_conflict','document_deleted','care_conflict','care_access_denied'].includes(error.message)){await updateJob(job,current=>({...current,errorCode:error.message}));window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:error.message}}));continue;}
-                        if((job.type==='upload' || job.type==='document-put') && navigator.onLine){
+                        if((job.type==='upload' || job.type==='document-put') && sync.online()){
                             const code=fileFailure(error);
-                            if(job.errorCode!==code)await updateJob(job,current=>({...current,errorCode:code}));
+                            if(code==='transfer_interrupted'){
+                                // A new route can be needed even after a successful part.
+                                // Prefer resuming until repeated attempts make no progress.
+                                await updateJob(job,current=>({...current,errorCode:code,
+                                    triedMediaRoute:job.triedMediaRoute?false:current.triedMediaRoute,
+                                    stalls:current.resume && current.resume.offset===(job.resume?.offset||0)
+                                        ? (job.stalls||0)+1 : 0}));
+                            } else if(job.errorCode!==code)await updateJob(job,current=>({...current,errorCode:code}));
                             guard();
                             if(job.type==='document-put')blockedDocs.add(job.row.id);
                             else blockedUpload=true;
@@ -308,6 +439,7 @@
                     }
                     await updateJob(job,()=>null);
                     guard();
+                    if(job.type==='upload' || job.type==='document-put')window.dispatchEvent(new Event('petcare:queue-check'));
                     documentsChanged ||= job.type.startsWith('document-') || job.type==='pet-documents-delete';
                 }
             }while(checkedVersion!==queueVersion);
@@ -330,7 +462,7 @@
         running=(navigator.locks?navigator.locks.request('petcare-files-'+uid,{ifAvailable:true},
             lock=>lock?work():retryPending(uid)):work())
             .catch(error=>{
-                if(activeUserId!==uid || !navigator.onLine)return;
+                if(activeUserId!==uid || !sync.online())return;
                 window.dispatchEvent(new CustomEvent('petcare:files-error',{detail:{code:'file_sync_failed'}}));
                 const code=Number(error.statusCode||error.status);
                 if(error.message!=='authentication_required' && (!code || code===408 || code>=500))retryPending(uid);
@@ -352,21 +484,23 @@
     window.addEventListener('petcare:flush-files',flush);
     window.addEventListener('petcare:account-ready',()=>{warmDocuments=true;queueVersion++;flush();});
     window.addEventListener('petcare:account-reset',()=>{resetRetry();warmDocuments=false;staleListFor=null;urls.forEach(url=>URL.revokeObjectURL(url));urls.clear()});
-    window.addEventListener('online',()=>{
-        if(!activeUserId)return;
+    function resumeFiles(){
+        if(!activeUserId || !sync.online())return;
         resetRetry();
         if(staleListFor===activeUserId)warmDocuments=true;
         // An offline abort may still be releasing the lock on a quick reconnect.
         queueVersion++;
-        flush();
-    });
+        return flush();
+    }
+    window.addEventListener('online',resumeFiles);
+    window.addEventListener('petcare:resume-files',resumeFiles);
     setInterval(()=>{
-        if(!activeUserId || !navigator.onLine)return;
+        if(!activeUserId || !sync.online())return;
         if(!document.hidden && ['documentsPage','assistantPage'].some(id=>document.getElementById(id)?.style.display==='block'))warmDocuments=true;
         flush();
     },30000);
-    window.PetCareFiles={download,upload,documentRows,putDocument,editDocument,deleteDocument,removePet,flush,platform,cache,recoverOriginal,
-        get documentListStale(){return !navigator.onLine || Boolean(activeUserId && activeUserId===staleListFor);},
+    window.PetCareFiles={resumeFiles,download,upload,documentRows,putDocument,editDocument,deleteDocument,removePet,flush,platform,cache,recoverOriginal,
+        get documentListStale(){return !sync.online() || Boolean(activeUserId && activeUserId===staleListFor);},
         async resolveDocument(id,choice){const uid=activeUserId;for(const job of await sync.all('outbox',uid))if(job.type==='document-edit'&&job.id===id){if(activeUserId!==uid)throw new Error('Аккаунт изменился.');if(choice==='remote')await updateJob(job,()=>null);else if(choice==='local'&&job.conflict&&!job.conflict.missing){if(job.conflict.deleted)await platform('restore-document',{id},uid);await updateJob(job,current=>({...current,base:job.conflict.remote,conflict:null,errorCode:null,generation:crypto.randomUUID(),createdAt:Date.now()}));}}await flush();window.dispatchEvent(new Event('petcare:files-changed'));},
         register:(type,handler)=>handlers.set(type,handler),
         queue:enqueue,

@@ -242,6 +242,7 @@ if (Capacitor.isNativePlatform()) {
     if (isActive) {
       window.dispatchEvent(new Event('petcare:location-resume'));
       api?.startAutoRefresh();
+      window.dispatchEvent(new Event('petcare:native-resume'));
       syncReminders().then(renderNotificationSettings).catch(report);
     }
     else api?.stopAutoRefresh();

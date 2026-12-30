@@ -20,3 +20,7 @@ verify_jwt = false
 # A one-use invitation + PIN or a scoped write key is verified in the handler.
 [functions.petcare-clinic-sync]
 verify_jwt = false
+
+# Auth validates refresh tokens and bearer sessions inside this restricted handler.
+[functions.petcare-sync]
+verify_jwt = false

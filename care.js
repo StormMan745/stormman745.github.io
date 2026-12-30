@@ -245,6 +245,12 @@
         setInterval(()=>{if(!document.hidden)checkAddress();},60000);
     }
     let queueCheck=0;
+    window.addEventListener('petcare:upload-progress',({detail:{offset,size}})=>{
+        if(!activeUserId || !size || !offset)return;
+        $('fileQueueStatus').textContent=offset<size
+            ? `Загрузка файла · ${Math.floor(100*offset/size)} %`
+            : 'Проверяем загрузку файла…';
+    });
     async function refreshQueue(){
         const uid=activeUserId;
         if(!uid)return;
@@ -258,7 +264,7 @@
         if(sync.state.phase!=='saved')return;
         bar.dataset.phase=count?(fileError?'error':'pending'):'saved';
         bar.querySelector('[role="status"]').textContent=!count?'Сохранено':
-            fileError?'Записи сохранены. Не всё удалось отправить.':'Записи сохранены. Отправляем файлы и действия…';
+            fileError?'Часть данных осталась на устройстве. Проверьте очередь в «Моих данных».':'Записи сохранены. Отправляем файлы и действия…';
         bar.querySelector('button').hidden=count===0;
     }
     async function conflictDialog(){
@@ -266,7 +272,8 @@
         const state=await sync.get('profiles',uid);
         if(!uid || uid!==activeUserId)return;
         if(!state?.conflict){
-            await Promise.all([sync.flush(uid),files.flush()]);
+            if(!await sync.checkLink(true) || activeUserId!==uid)return;
+            await Promise.all([sync.flush(uid),files.resumeFiles()]);
             await refreshQueue();
             return;
         }
@@ -1055,13 +1062,13 @@
         if(!deleted.length)box.append(E('p','Корзина пуста.'));
     }
     async function cacheDocuments(){const uid=activeUserId,rows=await files.documentRows(uid);let count=0;for(const row of rows){if(activeUserId!==uid)return;message('privacyPage',`Сохраняю оригиналы: ${++count} из ${rows.length}…`);await files.download('petcare-documents',row.storage_path,uid);}navigator.storage?.persist?.().catch(()=>{});message('privacyPage','Оригиналы документов сохранены на этом устройстве. Браузер может удалить локальные данные при очистке хранилища.');}
-    async function exportLocalArchive(){const uid=activeUserId;const payload={format:'petcare-device-v1',data:appData,snapshot:await sync.get('profiles',uid),pendingOperations:await sync.all('outbox',uid),metadata:await sync.all('preferences',uid)};const items=[{name:'device.json',blob:new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})}];for(const file of await sync.all('files',uid))items.push({name:'cached/'+file.bucket+'/'+file.path,blob:file.blob});const archive=await zip(items);if(activeUserId===uid)await saveBlob(archive,`PetCare-device-${today()}.zip`);}
+    async function exportLocalArchive(){const uid=activeUserId;const payload={format:'petcare-device-v1',data:appData,snapshot:await sync.get('profiles',uid),pendingOperations:(await sync.all('outbox',uid)).map(({resume,...job})=>job),metadata:await sync.all('preferences',uid)};const items=[{name:'device.json',blob:new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})}];for(const file of await sync.all('files',uid))items.push({name:'cached/'+file.bucket+'/'+file.path,blob:file.blob});const archive=await zip(items);if(activeUserId===uid)await saveBlob(archive,`PetCare-device-${today()}.zip`);}
     const queueProblems={
         file_mismatch:'Размер или владелец файла не совпадает. Оригинал оставлен на устройстве. Скачайте локальную копию.',
         original_missing:'Оригинала нет в памяти этого устройства. Сохраните локальную копию и проверьте исходный файл.',
         session_expired:'Сеанс истёк. Сохраните копию перед повторным входом.',
         access_denied:'Хранилище отказало в доступе. Проверьте аккаунт и доступное место.',
-        file_too_large:'Размер файла превышает ограничение хранилища.',
+        file_too_large:'Превышен размер файла. Для документов доступно до 10 МБ, для воспоминаний — до 25 МБ.',
         file_type:'Хранилище не принимает этот формат файла.',
         file_rejected:'Хранилище отклонило файл или его описание.',
         rate_limit:'Слишком много запросов. Повторим позже.',
@@ -1079,7 +1086,10 @@
         const retry=button('Повторить отправку','retry-files');
         retry.addEventListener('click',async()=>{
             retry.disabled=true;
-            try{await files.flush();if(activeUserId===uid && box.isConnected)await showPending();}
+            try{
+                if(await sync.checkLink(true) && activeUserId===uid)await files.resumeFiles();
+                if(activeUserId===uid && box.isConnected)await showPending();
+            }
             finally{retry.disabled=false;}
         });
         box.append(retry,button('Скачать локальный ZIP','export-local-archive'));
@@ -1088,6 +1098,9 @@
             const row=E('article',null,'care-card');
             const title=job.row?.file_name||job.row?.title;
             row.append(E('strong',[labels[job.type]||'Действие',title].filter(Boolean).join(' · ')));
+            if(job.resume?.size && job.resume.offset>0 && job.resume.offset<job.resume.size){
+                row.append(E('p',`Загружено ${Math.floor(100*job.resume.offset/job.resume.size)} %. Продолжим с последней подтверждённой части.`));
+            }
             if(job.errorCode)row.append(E('p',queueProblems[job.errorCode]||'Операцию пока не удалось выполнить.'));
             if(job.errorCode&&['document-edit','shared-profile'].includes(job.type)){
                 row.append(E('p','Скачайте локальный ZIP перед отменой неотправленных изменений. Отмена не меняет облачные записи.'));

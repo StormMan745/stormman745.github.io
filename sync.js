@@ -27,10 +27,10 @@
             && getAssistantLocalProfileKey(state.data,petId)!==assistantLive.cloudKey) scheduleAssistantProfileRefresh();
         if (queues.has(uid) || state.conflict) return;
         // The writer can be suspended or closed after committing to IndexedDB.
-        if (state.pending && navigator.onLine) { schedule(uid); return; }
+        if (state.pending && online()) { schedule(uid); return; }
         if (!same(seen.get(uid),state.data)) {
             publishSnapshot(uid,state.data);
-            status(navigator.onLine?'saved':'offline',Number(state.pending));
+            status(online()?'saved':'offline',Number(state.pending));
         }
     }
     function signalSave(uid) {
@@ -196,9 +196,9 @@
     // stream. Some mobile transports leave fetch pending even after abort().
     async function withDeadline(run,timeout,controller=new AbortController()) {
         const {signal}=controller;
-        if(signal.aborted || !navigator.onLine)throw new Error('sync_timeout');
+        if(signal.aborted || !online())throw new Error('sync_timeout');
         const cancel=()=>controller.abort();
-        const timer=setTimeout(cancel,timeout);
+        const timer=setTimeout(()=>controller.abort(new DOMException('Timed out','TimeoutError')),timeout);
         window.addEventListener('offline',cancel);
         window.addEventListener('petcare:account-reset',cancel);
         let interrupt;
@@ -215,6 +215,82 @@
             window.removeEventListener('petcare:account-reset',cancel);
         }
     }
+    // This project's second endpoint only accepts session renewal and a fixed
+    // set of profile/document requests. Never route passwords or arbitrary URLs.
+    const functionsHost='https://qexiyikdmdbdxgusqnee.functions.supabase.co';
+    const fallbackOrigins=new Set(['https://my-petcare.ru','https://stormman745.github.io','https://localhost','capacitor://localhost','ionic://localhost','petcare://localhost']);
+    const refreshPath='auth/v1/token?grant_type=refresh_token';
+    const supported=fallbackOrigins.has(location.origin) || fallbackOrigins.has(location.protocol+'//'+location.host);
+    let fallbackUntil=0,reachableUntil=0,probe=null,lastProbe=0;
+    const backupActive=()=>supported && Date.now()<fallbackUntil;
+    const online=()=>navigator.onLine || Date.now()<reachableUntil;
+    function rememberRoute(secondary,ok){
+        if(!supported)return;
+        if(secondary)fallbackUntil=ok?Date.now()+120000:0;
+        else if(!ok)fallbackUntil=Date.now()+120000;
+    }
+    // Some mobile WebViews report offline until the OS validates the new
+    // network. Never infer connectivity from a cached page or a captive portal.
+    async function checkLink(force=false) {
+        if(online() || !supported)return online();
+        if(probe)return probe;
+        if(!force && Date.now()-lastProbe<30000)return false;
+        lastProbe=Date.now();
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),4000);
+        const generation=accountGeneration;
+        probe=(async()=>{
+            try{
+                const r=await fetch(functionsHost+'/petcare-sync',{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+                if(!r.ok || (await r.json()).service!=='petcare-sync' || controller.signal.aborted || generation!==accountGeneration)return false;
+                reachableUntil=Date.now()+60000;
+                rememberRoute(true,true);
+                return true;
+            } catch {return false;}
+            finally {clearTimeout(timeout);probe=null;}
+        })();
+        return probe;
+    }
+    async function transport(path,init) {
+        const {signal}=init;
+        const renewal=path===refreshPath;
+        const platform=path==='functions/v1/petcare-platform';
+        const supportedPath=renewal || platform || /^rest\/v1\/(?:petcare_(?:documents|data)\?|petcare_documents$|rpc\/petcare_(?:sync_delta|sync_profile|profile_(?:updates|part)|upload_receipt|family_roster|care_profile)$)/.test(path);
+        const secondary=supportedPath && backupActive();
+        let url=SUPABASE_URL+'/'+path, options=init;
+        if(secondary && platform)url=functionsHost+'/petcare-platform';
+        else if(secondary) {
+            const input=new Headers(init.headers);
+            const headers={'Content-Type':'application/json',apikey:SUPABASE_KEY};
+            if(!renewal)headers.Authorization=input.get('authorization');
+            const body=init.body===undefined || init.body===null?undefined:JSON.parse(init.body);
+            url=functionsHost+'/petcare-sync';
+            options={signal,method:'POST',headers,body:JSON.stringify({path,method:(init.method||'GET').toUpperCase(),
+                body,rows:input.get('prefer')?.includes('return=representation')===true})};
+        }
+        // Select the next route only. A timeout may occur after a successful
+        // write. Revision checks, object receipts and Auth's SDK own all retries.
+        const failed=()=>{
+            if(supportedPath && online() && (!signal?.aborted || signal.reason?.name==='TimeoutError'))rememberRoute(secondary,false);
+        };
+        signal?.addEventListener('abort',failed,{once:true});
+        try {
+            const response=await fetch(url,{...options,cache:'no-store',credentials:'omit',redirect:'error'});
+            if(secondary && !platform && response.headers.get('x-petcare-source')!=='api'){
+                // A gateway error must never sign the user out or select the
+                // legacy writer. Only accept responses from the upstream API.
+                throw new TypeError('sync_route_unavailable');
+            }
+            const bytes=response.body?await response.arrayBuffer():null;
+            if(signal?.aborted)throw new DOMException('Interrupted','AbortError');
+            if(response.status===408 || response.status>=500)failed();
+            else if(secondary && response.ok && !backupActive())rememberRoute(true,true);
+            return new Response(bytes,{status:response.status,statusText:response.statusText,headers:response.headers});
+        } catch(error) {
+            if(!signal?.aborted)failed();
+            throw error;
+        } finally {signal?.removeEventListener('abort',failed);}
+    }
     async function request(uid,path,body,{controller,timeout=15000,upload=false}={}) {
         const guard=accountGuard(uid);
         guard();
@@ -225,7 +301,7 @@
             guard();
             // A late session refresh must not launch an abandoned write.
             if(signal.aborted)throw new Error('sync_timeout');
-            const response=await fetch(`${SUPABASE_URL}/${path}`,{method:body===undefined?'GET':'POST',
+            const response=await transport(path,{method:body===undefined?'GET':'POST',
                 headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${auth.access_token}`,'Content-Type':'application/json'},
                 body:payload,signal,cache:'no-store'});
             if(!response.ok)throw new Error([401,403].includes(response.status)?'authentication_required':`sync_http_${response.status}`);
@@ -259,7 +335,7 @@
                 guard();
                 // Progress resets the retry budget. A long first download
                 // must survive more than one interrupted connection overall.
-                if(!transfer.offset || !navigator.onLine || !transient(error) || failures>=2)throw error;
+                if(!transfer.offset || !online() || !transient(error) || failures>=2)throw error;
                 await new Promise(resolve=>setTimeout(resolve,500 * ++failures));
                 guard();
                 continue;
@@ -296,7 +372,7 @@
             rows=await request(uid,`rest/v1/petcare_data?select=${fields}&user_id=eq.${encodeURIComponent(uid)}&limit=1`,
                 undefined,{controller,timeout:revisionOnly?5500:9500});
         } catch(error) {
-            if(revisionOnly || !navigator.onLine || !interruptedRead(error))throw error;
+            if(revisionOnly || !online() || !interruptedRead(error))throw error;
             guard();
             return resumeDownload(uid,minRevision);
         }
@@ -319,7 +395,7 @@
                 patch=await request(uid,'rest/v1/rpc/petcare_profile_updates',{p_since:revision},{timeout:7500});
             } catch(error) {
                 guard();
-                if(navigator.onLine && interruptedRead(error))
+                if(online() && interruptedRead(error))
                     return resumeDownload(uid,minRevision);
                 if(error.message!=='sync_http_404')throw error;
             }
@@ -376,7 +452,7 @@
         guard();
         try { return await request(uid,path,payload,{timeout:8500}); }
         catch(error) {
-            if(!transient(error) || !navigator.onLine)throw error;
+            if(!transient(error) || !online())throw error;
             await new Promise(resolve=>setTimeout(resolve,700));
             guard();
             return request(uid,path,payload);
@@ -386,11 +462,11 @@
     async function initialProfile(uid,guard) {
         for(let attempt=0;attempt<2;attempt++) {
             guard();
-            if(!navigator.onLine)throw new Error('profile_not_cached');
+            if(!online())throw new Error('profile_not_cached');
             try { return await remote(uid); }
             catch(error) {
                 if(!transient(error) && error.message!=='sync_busy')throw error;
-                if(attempt || !navigator.onLine)throw new Error('profile_unavailable',{cause:error});
+                if(attempt || !online())throw new Error('profile_unavailable',{cause:error});
                 await new Promise(resolve=>setTimeout(resolve,450));
             }
         }
@@ -404,12 +480,20 @@
         if(phase==='error')labels.error=pending
             ? 'Сохранено на устройстве. Повторим отправку автоматически.'
             : 'Облако временно недоступно. Показываем данные с устройства.';
+        // The file queue is counted asynchronously. Do not flash a green
+        // acknowledgement while originals are still waiting in IndexedDB.
+        if(phase==='saved'){
+            bar.dataset.phase='loading';
+            bar.querySelector('[role="status"]').textContent=labels.loading;
+            bar.querySelector('button').hidden=true;
+            return;
+        }
         bar.querySelector('[role="status"]').textContent=labels[phase]||labels.pending;
         bar.dataset.phase=phase;
         bar.querySelector('button').hidden=phase==='saved'||phase==='loading';
     }
     function schedule(uid,slow=false) {
-        if(activeUserId!==uid || !navigator.onLine || timers.has(uid))return;
+        if(activeUserId!==uid || !online() || timers.has(uid))return;
         const delay=slow?60000:Math.min(retryDelay,displayed.pending && !document.hidden?12000:60000);
         timers.set(uid,setTimeout(()=>{timers.delete(uid);flush(uid);},delay));
         retryDelay=Math.min(60000,retryDelay*2);
@@ -444,7 +528,7 @@
         if(state.pending && state.revision!=null)unconfirmed={uid,revision:state.revision};
         // Only retire an older version's copy after its IndexedDB replacement has committed.
         try{localStorage.removeItem(`petcareData:${uid}`);}catch{}
-        status(state.conflict?'conflict':navigator.onLine?(state.pending?'pending':'loading'):'offline',Number(state.pending));
+        status(state.conflict?'conflict':online()?(state.pending?'pending':'loading'):'offline',Number(state.pending));
         seen.set(uid,canonical(state.data));
         return clone(state.data);
     }
@@ -475,11 +559,11 @@
         }
         // The transaction has committed. Its cloud acknowledgement is a separate step.
         signalSave(uid);
-        status(navigator.onLine?'pending':'offline',1);
+        status(online()?'pending':'offline',1);
         // A slow background poll must not hold up a committed edit. The write
         // still checks its revision on the server and handles conflicts below.
         if(revisionCheck?.uid===uid)revisionCheck.supersede();
-        const sending=navigator.onLine && flush(uid);
+        const sending=online() && flush(uid);
         onStored?.();
         window.PetCareNative?.syncReminders();
         if(!sending)return false;
@@ -490,7 +574,7 @@
         return synced;
     }
     async function runFlush(uid) {
-        if(activeUserId!==uid || !navigator.onLine)return false;
+        if(activeUserId!==uid || !online())return false;
         const generation=accountGeneration;
         const current=()=>activeUserId===uid && accountGeneration===generation;
         let collision=null;
@@ -510,8 +594,8 @@
                     revisionCheck=check;
                     try { head=await remote(uid,true,state.revision,controller); }
                     catch(error) {
-                        if(superseded && current() && navigator.onLine)continue;
-                        if(!current() || !navigator.onLine || !interruptedRead(error) || !state.base)throw error;
+                        if(superseded && current() && online())continue;
+                        if(!current() || !online() || !interruptedRead(error) || !state.base)throw error;
                         // Some links lose the REST GET while the compact POST
                         // still works. It checks the same account and revision.
                         revisionCheck=null;
@@ -596,7 +680,7 @@
         } catch(error) {
             if(current()) {
                 const auth=error.message==='authentication_required';
-                status(navigator.onLine?(auth?'auth':'error'):'offline',displayed.pending);
+                status(online()?(auth?'auth':'error'):'offline',displayed.pending);
                 if(!auth)schedule(uid,error.message==='sync_http_429');
             }
             return false;
@@ -679,7 +763,11 @@
         }
         window.dispatchEvent(new Event('petcare:flush-files'));
     });
-    window.addEventListener('offline',()=>status('offline',displayed.pending));
+    window.addEventListener('offline',()=>{
+        reachableUntil=0;
+        lastProbe=0;
+        status('offline',displayed.pending);
+    });
     window.addEventListener('petcare:account-ready',()=>{
         stopUpdates();
         const uid=activeUserId;if(!uid)return;
@@ -689,11 +777,11 @@
         // A change can arrive while a revision check is in flight. Coalesce
         // events, then recheck once the previous request has settled.
         async function catchUp() {
-            if (!current() || queued || !navigator.onLine) return;
+            if (!current() || queued || !online()) return;
             queued=true;
             connect();
             try { await flushing.get(uid); } finally { queued=false; }
-            if (current() && navigator.onLine) flush(uid);
+            if (current() && online()) flush(uid);
         }
         // Mobile browsers can silently suspend a socket. Only poll the revision
         // while visible, less often when Realtime is connected.
@@ -701,35 +789,49 @@
             clearTimeout(timer);
             if (!current() || document.hidden) return;
             timer=setTimeout(()=>{
-                if (!flushing.has(uid) && !timers.has(uid) && !['auth','conflict','storage'].includes(displayed.phase)) catchUp();
+                if (!online()) wake();
+                else if (!flushing.has(uid) && !timers.has(uid) && !['auth','conflict','storage'].includes(displayed.phase)) catchUp();
                 arm();
             },connected?60000:15000);
+        }
+        async function wake(){
+            if(!current() || document.hidden || !await checkLink() || !current() || document.hidden)return;
+            retryDelay=1000;
+            clearTimeout(timers.get(uid));timers.delete(uid);
+            if(displayed.phase==='offline')status(displayed.pending?'pending':'loading',displayed.pending);
+            // Files have a separate lock and must not wait for a profile read or conflict.
+            window.dispatchEvent(new Event('petcare:resume-files'));
+            catchUp();
         }
         function resume() {
             arm();
             // Returning from another app can fire all three events together.
             clearTimeout(resumeTimer);
-            if (!document.hidden) resumeTimer=setTimeout(catchUp,150);
+            if (!document.hidden) resumeTimer=setTimeout(wake,200);
         }
         document.addEventListener('visibilitychange',resume);
         window.addEventListener('pageshow',resume);
         window.addEventListener('focus',resume);
+        window.addEventListener('petcare:native-resume',resume);
+        navigator.connection?.addEventListener?.('change',resume);
         stopUpdates=()=>{
             stopped=true;clearTimeout(timer);clearTimeout(resumeTimer);
             document.removeEventListener('visibilitychange',resume);
             window.removeEventListener('pageshow',resume);
             window.removeEventListener('online',connect);
             window.removeEventListener('focus',resume);
+            window.removeEventListener('petcare:native-resume',resume);
+            navigator.connection?.removeEventListener?.('change',resume);
             if(realtime)supabaseClient.removeChannel(realtime);
             realtime=null;
         };
         let connecting=false;
         async function connect(){
-            if(!current() || realtime || connecting || !navigator.onLine)return;
+            if(!current() || realtime || connecting || !online())return;
             connecting=true;
             try {
                 await authorizeRealtime(uid);
-                if(!current() || !navigator.onLine)return;
+                if(!current() || !online())return;
                 const channel=supabaseClient.channel('petcare-profile-sync-'+uid);
                 realtime=channel;
                 channel.on('postgres_changes',{event:'*',schema:'public',table:'petcare_data',filter:'user_id=eq.'+uid},catchUp)
@@ -749,11 +851,13 @@
         }
         window.addEventListener('online',connect);
         arm();
-        if(navigator.onLine && displayed.phase!=='conflict')flush(uid);
+        if(!online())resume();
+        else if(displayed.phase!=='conflict')flush(uid);
         connect();
     });
-    window.addEventListener('petcare:account-reset',()=>{accountGeneration++;stopUpdates();flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
-    window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,platform,withDeadline,authorizeRealtime,
+    window.addEventListener('petcare:account-reset',()=>{accountGeneration++;stopUpdates();lastProbe=reachableUntil=fallbackUntil=0;flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
+    window.PetCareSync={load,save,flush,transport,checkLink,online,backupActive,transient,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,platform,withDeadline,authorizeRealtime,
         async purgeAll(){await Promise.allSettled([...queues.values()]);await writeStores(stores,tx=>{for(const name of stores)tx.objectStore(name).clear()});seen.clear();epochs.clear();for(const key of Object.keys(localStorage))if(key===STORAGE_KEY||key.startsWith(STORAGE_KEY+':'))localStorage.removeItem(key);},
-        get state(){return displayed},get version(){return '2026.11.18-storage.1'}};
+        get mediaRoute(){return supported?functionsHost+'/petcare-sync':null;},
+        get state(){return displayed},get version(){return '2026.12.30-sync.2'}};
 })();

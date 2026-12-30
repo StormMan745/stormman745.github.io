@@ -27,6 +27,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
  try{
   const mobile=process.argv.includes('--map-mobile')?{isMobile:true,hasTouch:true,userAgent:process.argv.includes('--iphone')?'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36'}:{};
   const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Europe/Moscow',...mobile}),errors=[];
+  const phoneSync=process.argv.includes('--phone-sync'),routed=[];
   const autoRecover=process.argv.includes('--auto-recover');
   const recovery=autoRecover||process.argv.includes('--domain-recovery');
   const compact=process.argv.includes('--compact-sync'),offsets=[],writes=[];
@@ -36,15 +37,34 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   let profileReads=0,passwordCalls=0,assistantCalls=0,readMode='interrupted';
   const assistantRequests=[];
+  // Inject faults after dispatch, for both the primary and recovery hosts.
+  let failRevision=null,deltaReply=null,failWrite=false;
   context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
   await context.addInitScript(({auth,uid})=>{try{if(!localStorage.getItem('test-seeded')){localStorage.setItem('sb-qexiyikdmdbdxgusqnee-auth-token',JSON.stringify(auth));localStorage.setItem('test-seeded','yes');}}catch{}window.print=()=>{window.testPrintCalls=(window.testPrintCalls||0)+1};},{auth:session(uid),uid});
-  await context.route(/^https:\/\/qexiyikdmdbdxgusqnee(?:\.storage)?\.supabase\.co\//,async route=>{
+  await context.route(/^https:\/\/qexiyikdmdbdxgusqnee(?:\.(?:storage|functions))?\.supabase\.co\//,async route=>{
    if(!available)return route.abort('internetdisconnected');
-   const request=route.request(),url=new URL(request.url()),method=request.method();
-   const reply=(data,status=200,headers={})=>route.fulfill({status,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*',...headers},body:data==null?'':JSON.stringify(data)});
+   const request=route.request();
+   let url=new URL(request.url()),method=request.method();
+   const secondary=url.host.includes('.functions.');
+   const fromApi=secondary?{'X-PetCare-Source':'api','Access-Control-Expose-Headers':'X-PetCare-Source'}:{};
+   const reply=(data,status=200,headers={})=>route.fulfill({status,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*',...fromApi,...headers},body:data==null?'':JSON.stringify(data)});
    if(method==='OPTIONS')return reply(null,204,{'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, PATCH, DELETE, PUT'});
    let actor=uid;try{actor=JSON.parse(Buffer.from(request.headers().authorization.split(' ')[1].split('.')[1],'base64url')).sub}catch{}
    let body={};try{body=request.postDataJSON()||{}}catch{}
+   if(secondary && url.pathname==='/petcare-sync'){
+    if(method==='GET')return phoneSync?reply({service:'petcare-sync'}):route.abort('internetdisconnected');
+    assert.equal(method,'POST');
+    routed.push(body.path);
+    url=new URL('/'+body.path,url.origin);method=body.method;body=body.body||{};
+   }else if(secondary)url.pathname='/functions/v1'+url.pathname.slice(1);
+   if(failRevision && url.pathname==='/rest/v1/petcare_data' && url.searchParams.get('select')==='revision'){
+    const fault=failRevision;failRevision=null;
+    return fault==='empty'?reply([]):route.abort('timedout');
+   }
+   if(deltaReply && url.pathname==='/rest/v1/rpc/petcare_profile_updates'){
+    const answer=deltaReply;deltaReply=null;return reply(answer(body));
+   }
+   if(failWrite && url.pathname==='/rest/v1/rpc/petcare_sync_delta'){failWrite=false;return reply({},503);}
    if(url.pathname==='/auth/v1/user')return reply(user(actor));
    if(url.pathname==='/auth/v1/token'){passwordCalls++;return reply({...session(actor)});}
    if(url.pathname==='/auth/v1/logout')return reply(null,204);
@@ -184,13 +204,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
    }
    return reply({error:'unhandled '+url.pathname},404);
   });
-  if(process.argv.includes('--transfer') || compact || process.argv.includes('--local-first') || process.argv.includes('--cloud-sync') || process.argv.includes('--domain-connection') || process.argv.includes('--reconnect')){
-    // Keep Realtime silent so tests also exercise the HTTP fallback.
-    await context.routeWebSocket('**/realtime/v1/websocket**',()=>{});
-  }
+  // Do not open a real socket with simulated credentials in any scenario.
+  await context.routeWebSocket('**/realtime/v1/websocket**',()=>{});
   const page=await context.newPage();page.on('dialog',dialog=>dialog.accept());
   const base=`http://127.0.0.1:${server.address().port}`;
-  if(process.argv.includes('--transfer')){
+  if(phoneSync || process.argv.includes('--media-sync') || process.argv.includes('--transfer')){
     await context.route('https://my-petcare.ru/**',async route=>{
       const url=new URL(route.request().url());
       await route.fulfill({response:await route.fetch({url:base+url.pathname+url.search})});
@@ -238,6 +256,168 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
   }
   await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&document.getElementById('homePage').style.display==='block');
   await page.waitForFunction(()=>PetCareSync.state.phase==='saved');
+  if(process.argv.includes('--media-sync')){
+    page.setDefaultTimeout(16000);
+    const part=6*1024*1024, size=part+320001;
+    const target='petcare-stories/'+uid+'/winter/movie.webm';
+    const make=offset=>offset===0?Buffer.alloc(part,7):Buffer.alloc(size-part,13);
+    const offsets=[],chunks=[];
+    const until=async condition=>{
+      const end=Date.now()+14000;
+      do {if(await page.evaluate(condition,part))return;await page.waitForTimeout(70);}while(Date.now()<end);
+      throw new Error('Pending media: '+JSON.stringify(await page.evaluate(async()=>(await PetCareSync.all('outbox',activeUserId)).map(j=>[j.type,j.resume?.offset,j.errorCode])))+' offsets='+offsets);
+    };
+    const saved=()=>until(async()=>!await PetCareFiles.pending() && document.getElementById('syncStatusBar').dataset.phase==='saved');
+    let interrupt=true,starts=0,probes=0,bytes=0;
+    await context.route('**/storage/v1/upload/resumable**',async r=>{
+      const req=r.request(),method=req.method(),headers=req.headers();
+      const reply=(status,extra={})=>r.fulfill({status,headers:{
+        'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'HEAD, POST, PATCH',
+        'Access-Control-Allow-Headers':'*','Access-Control-Expose-Headers':'Location, Upload-Offset, Upload-Length',
+        'Tus-Resumable':'1.0.0',...extra}});
+      if(method==='OPTIONS')return reply(204);
+      assert.equal(JSON.parse(Buffer.from(headers.authorization.split('.')[1],'base64url')).sub,uid);
+      assert.equal(headers['tus-resumable'],'1.0.0');
+      if(method==='POST'){
+        starts++;
+        assert.equal(headers['x-upsert'],'false');
+        assert.equal(Number(headers['upload-length']),size);
+        const metadata=Object.fromEntries(headers['upload-metadata'].split(',').map(p=>{const [key,value]=p.split(' ');return [key,Buffer.from(value,'base64').toString()]}));
+        assert.equal(metadata.bucketName+'/'+metadata.objectName,target);
+        assert.equal(metadata.contentType,'video/webm');
+        return reply(201,{Location:req.url()+'/test-checkpoint'});
+      }
+      if(method==='HEAD'){probes++;return reply(200,{'Upload-Offset':String(bytes),'Upload-Length':String(size)})}
+      assert.equal(method,'PATCH');
+      const start=Number(headers['upload-offset']);
+      offsets.push(start);
+      assert.equal(start,bytes);
+      if(start && interrupt)return r.abort('failed');
+      const chunk=req.postDataBuffer();
+      assert(chunk && chunk.equals(make(start)),'The bytes in this part must match the original exactly');
+      chunks.push(chunk);bytes+=chunk.length;
+      if(bytes===size)objects.set(target,Buffer.concat(chunks));
+      return reply(204,{'Upload-Offset':String(bytes)});
+    });
+    await page.evaluate(async({part,size,uid})=>{
+      const file=new Uint8Array(size);file.fill(7,0,part);file.fill(13,part);
+      await PetCareFiles.upload('petcare-stories',uid+'/winter/movie.webm',new Blob([file],{type:'video/webm;codecs=vp8,opus'}));
+    },{part,size,uid});
+    await until(async part=>(await PetCareSync.all('outbox',activeUserId)).some(j=>j.resume?.offset===part&&j.errorCode==='transfer_interrupted'));
+    assert.equal(bytes,part);assert.notEqual(await page.locator('#syncStatusBar').getAttribute('data-phase'),'saved');
+    interrupt=false;
+    await page.reload();
+    await page.waitForFunction(()=>window.PetCareCare&&activeUserId);
+    await saved();
+    assert.equal(starts,1);assert(probes>=1);assert.equal(offsets.filter(n=>!n).length,1);
+    assert.equal(objects.get(target).length,size);
+    // Both object endpoints fail. The authenticated fallback is create-only,
+    // with an independent receipt, and must not retry a successful write.
+    let redirects=0,blocked=0;
+    await page.route('**/storage/v1/object/**',r=>{if(r.request().method()==='POST'){blocked++;return r.abort('failed')}return r.fallback()});
+    const key='petcare-documents/'+uid+'/scan/original.pdf';
+    await page.route('**/petcare-sync',r=>{
+      const req=r.request(),h=req.headers();
+      if(!h['x-petcare-object'])return r.fallback();
+      assert.equal(h['x-petcare-object'],key);assert.equal(h['content-type'],'application/pdf');
+      assert(!objects.has(key));redirects++;
+      objects.set(key,req.postDataBuffer());
+      return r.fulfill({status:200,json:{Key:key},headers:{'Access-Control-Allow-Origin':'*','X-PetCare-Source':'storage','Access-Control-Expose-Headers':'X-PetCare-Source'}});
+    });
+    await page.evaluate(async uid=>{
+      const row={id:'scan',user_id:uid,pet_id:'pet-one',title:'Пример',file_name:'doc.pdf',file_size:8,mime_type:'application/pdf',storage_path:uid+'/scan/original.pdf'};
+      await PetCareFiles.putDocument(row,new Blob(['original'],{type:row.mime_type}));
+    },uid);
+    await saved();
+    assert.equal(blocked,2);
+    assert.equal(redirects,1);
+    assert.equal(objects.get(key).toString(),'original');
+    assert.equal(documents.filter(d=>d.id==='scan').length,1);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: 6 MiB + 320001 byte video, interrupted PATCH, restart, server offset, verified bytes, PDF via independent route after both storage hosts failed.');
+    return;
+  }
+  if(phoneSync){
+    page.setDefaultTimeout(11000);
+    const saved=()=>page.waitForFunction(()=>PetCareSync.state.phase==='saved' && document.getElementById('syncStatusBar').dataset.phase==='saved');
+    await saved();
+    const dropped=[],storage=[];
+    await page.route('**/rest/v1/**',r=>{dropped.push(new URL(r.request().url()).pathname);return r.abort('failed')});
+    await page.route('**/storage/v1/object/**',r=>{
+      const req=r.request();
+      if(available && req.method()==='POST')storage.push(new URL(req.url()).host);
+      return req.url().includes('.storage.')?r.fallback():r.abort('failed');
+    });
+    const first=await page.evaluate(async()=>{
+      appData.healthRecords.push({id:'local-phone',petId:getActivePetKey(),name:'Дома'});
+      await saveData();
+      return (await PetCareSync.get('profiles',activeUserId)).pending;
+    });
+    assert(first);
+    await saved();
+    assert(dropped.some(s=>s.endsWith('petcare_sync_delta')));
+    assert.equal(profiles.get(uid).data.healthRecords.filter(item=>item.id==='local-phone').length,1);
+    assert.equal(routed.filter(p=>p.endsWith('petcare_sync_delta')).length,1);
+    assert(routed.some(p=>p.startsWith('rest/v1/petcare_data?select=revision')));
+    // Session renewal can use this project's fallback. Passwords cannot.
+    await page.evaluate(async()=>{
+      const session=await supabaseClient.auth.refreshSession();
+      if(session.error)throw session.error;
+    });
+    assert(routed.includes('auth/v1/token?grant_type=refresh_token'));
+    const calls=routed.length;
+    await page.evaluate(()=>petCareFetch(SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',body:'{}'}));
+    assert(!routed.slice(calls).some(p=>p.includes('password')));
+    // Switching networks while the WebView thinks it is offline. Keep the
+    // pending profile and original through a reload and then wake the app.
+    available=false;
+    await context.setOffline(true);
+    await page.evaluate(async uid=>{
+      appData.reminders.push({id:'phone-walk',petId:getActivePetKey(),name:'Прогулка'});
+      await saveOnDevice();
+      const row={id:'mobile',user_id:uid,pet_id:'pet-one',title:'Осмотр',file_name:'mobile.pdf',file_size:8,mime_type:'application/pdf',storage_path:uid+'/mobile/original.pdf'};
+      await PetCareFiles.putDocument(row,new Blob(['original'],{type:row.mime_type}));
+    },uid);
+    assert.equal(await page.evaluate(()=>PetCareFiles.pending()),1);
+    await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false}));
+    await context.setOffline(false);
+    await page.reload();
+    await page.waitForFunction(()=>window.PetCareCare&&activeUserId&&appData.reminders.some(r=>r.id==='phone-walk'));
+    assert.equal(await page.evaluate(()=>PetCareFiles.pending()),1);
+    assert.equal(await page.evaluate(()=>PetCareSync.state.phase),'offline');
+    available=true;
+    await page.locator('#syncStatusBar [data-care="sync-retry"]').evaluate(b=>b.click());
+    await saved();
+    assert.equal(await page.evaluate(()=>PetCareFiles.pending()),0);
+    assert.equal(profiles.get(uid).data.reminders.filter(r=>r.id==='phone-walk').length,1);
+    assert.equal(documents.filter(row=>row.id==='mobile').length,1);
+    assert.equal(objects.get('petcare-documents/'+uid+'/mobile/original.pdf').toString(),'original');
+    assert(storage.some(s=>s.includes('.storage.')));
+    assert(routed.includes('rest/v1/petcare_documents'));
+    await page.evaluate(async()=>{
+      for(const type of ['focus','pageshow','petcare:native-resume'])window.dispatchEvent(new Event(type));
+    });
+    await page.waitForTimeout(500);
+    assert.equal(storage.filter(s=>s.includes('.storage.')).length,1);
+    // A failure checking a previously queued original must not prevent a
+    // create-only upload. A duplicate cannot be acknowledged without proof.
+    await page.evaluate(async uid=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});
+      const original=PetCareSync.request;
+      PetCareSync.request=async(...args)=>{
+        if(args[1].endsWith('petcare_upload_receipt'))throw new TypeError('network');
+        return original(...args);
+      };
+      const path=uid+'/unconfirmed/phone.jpg';
+      await PetCareFiles.recoverOriginal({bucket:'petcare-stories',path,blob:new Blob(['photo'],{type:'image/jpeg'})},uid);
+      await PetCareFiles.flush();
+    },uid);
+    await saved();
+    assert.equal(objects.get('petcare-stories/'+uid+'/unconfirmed/phone.jpg')?.toString(),'photo');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: blocked primary route, SDK renewal, local restart, stale offline signal, original PDF, profile, wake and no duplicates.');
+    return;
+  }
   if(process.argv.includes('--transfer')){
     page.setDefaultTimeout(7500);
     const link=page.locator('#transferNotice a');
@@ -633,13 +813,15 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
       const original=window.fetch;
       window.receiptLost=false;
       window.fetch=async(url,options)=>{
-        if(!String(url).endsWith('/rpc/petcare_sync_delta'))return original(url,options);
+        const isWrite=String(url).endsWith('/rpc/petcare_sync_delta') ||
+          (String(url).endsWith('/petcare-sync') && options?.body && JSON.parse(options.body).path?.endsWith('/rpc/petcare_sync_delta'));
+        if(!isWrite)return original(url,options);
         window.fetch=original;
         const response=await original(url,options);
         await response.json();
         window.receiptLost=true;
         // Simulate a stalled response reader which ignores AbortSignal.
-        return {ok:true,json:()=>new Promise(()=>{})};
+        return {ok:true,headers:response.headers,body:{},arrayBuffer:()=>new Promise(()=>{}),json:()=>new Promise(()=>{})};
       };
     });
     const before=writes.length;
@@ -657,11 +839,11 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     state.data.reminders.push({id:'another-device',petId:'pet-one',name:'Запись с телефона',date:'2030-01-01'});
     state.revision++;
     let checkedDelta=false;
-    await page.route('**/rest/v1/petcare_data?select=revision**',r=>r.abort('timedout'),{times:1});
-    await page.route('**/rest/v1/rpc/petcare_profile_updates',r=>{
-      checkedDelta=r.request().postDataJSON().p_since===prior;
-      return r.fulfill({json:{base:prior,revision:state.revision,changes:{reminders:state.data.reminders},removed:[]}});
-    },{times:1});
+    failRevision='interrupted';
+    deltaReply=body=>{
+      checkedDelta=body.p_since===prior;
+      return {base:prior,revision:state.revision,changes:{reminders:state.data.reminders},removed:[]};
+    };
     assert(await page.evaluate(()=>PetCareSync.flush()));
     assert(checkedDelta);
     assert.equal(await page.evaluate(()=>appData.reminders.at(-1).name),'Запись с телефона');
@@ -676,7 +858,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.deepEqual(profiles.get(uid).data.healthRecords.map(row=>row.name),['Осмотр и анализы']);
     assert.equal((await profile()).pending,false);
     // A real 503 before the database sees the write must still resend it.
-    await page.route('**/rest/v1/rpc/petcare_sync_delta',r=>r.fulfill({status:503,json:{}}),{times:1});
+    failWrite=true;
     await saveEdit('После восстановления связи');
     await saved();
     assert.equal(profiles.get(uid).data.healthRecords[0].name,'После восстановления связи');
@@ -990,13 +1172,12 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await home('Облачное дело');
     await page.evaluate(()=>{appData.healthRecords.push({id:'local-1',petId:'pet-one',name:'Запись на телефоне'})});
     // A transient upload error must retry without another edit.
-    await page.route('**/rest/v1/rpc/petcare_sync_delta',route=>route.fulfill({status:503,body:'{}',headers:{'Access-Control-Allow-Origin':'*'}}),{times:1});
+    failWrite=true;
     assert.equal(await page.evaluate(()=>saveData()),false);
     await saved();
     assert(profiles.get(uid).data.healthRecords.some(r=>r.id==='local-1'));
     // Missing/malformed cloud data cannot replace a known profile or acknowledge a write.
-    const head='**/rest/v1/petcare_data?select=revision**';
-    await page.route(head,route=>route.fulfill({json:[],headers:{'Access-Control-Allow-Origin':'*'}}),{times:1});
+    failRevision='empty';
     assert.equal(await page.evaluate(()=>PetCareSync.flush()),false);
     assert.equal(await page.evaluate(()=>appData.pet.id),'pet-one');
     await saved();

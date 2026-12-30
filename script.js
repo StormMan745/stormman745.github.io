@@ -21,8 +21,11 @@ async function petCareFetch(input, init = {}) {
     const signal = init.signal || input?.signal;
     if (signal?.aborted) cancel();
     else signal?.addEventListener('abort', cancel, { once: true });
-    const timer = setTimeout(cancel, 15000);
+    const timer = setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), 15000);
     try {
+        if (url === SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token' && typeof init.body === 'string') {
+            return await PetCareSync.transport('auth/v1/token?grant_type=refresh_token', { ...init, signal: controller.signal });
+        }
         const response = await fetch(input, { ...init, signal: controller.signal });
         if (!response.body) return response;
         const { status, statusText, headers } = response;
