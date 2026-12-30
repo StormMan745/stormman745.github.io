@@ -868,7 +868,139 @@
     // a streaming CRC verifies each file; failed downloads abort the whole export.
     const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let n=0;n<8;n++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
     const uint=(size,fill)=>{const b=new Uint8Array(size);fill(new DataView(b.buffer));return b};
-    async function zip(items){let offset=0;const chunks=[],central=[];for(const item of items){const safeName=item.name.split(/[\\/]/).filter(Boolean).map(part=>part==='.'||part==='..'?'_':part.replace(/[:*?"<>|\u0000-\u001f]/g,'_')).join('/');const name=new TextEncoder().encode(safeName);let crc=0xffffffff;const reader=item.blob.stream().getReader();for(;;){const {done,value}=await reader.read();if(done)break;for(const byte of value)crc=crcTable[(crc^byte)&255]^(crc>>>8);}crc=(crc^0xffffffff)>>>0;
+    async function fileCrc(blob){
+        let crc=0xffffffff;
+        const reader=blob.stream().getReader();
+        for(;;){
+            const {done,value}=await reader.read();
+            if(done)break;
+            for(const byte of value)crc=crcTable[(crc^byte)&255]^(crc>>>8);
+        }
+        return (crc^0xffffffff)>>>0;
+    }
+    // Read only ZIP STORE archives written by exportLocalArchive. Never unpack
+    // paths to disk, import credentials or replay arbitrary outbox commands.
+    async function readDeviceCopy(archive,uid){
+        const guard=sync.accountGuard(uid);
+        const view=async(start,size)=>new DataView(await archive.slice(start,start+size).arrayBuffer());
+        const tail=await view(archive.size-22,22);
+        const entries=tail.getUint16(10,true),end=tail.getUint32(16,true);
+        const invalid=()=>{throw new Error('invalid_device_copy')};
+        if(tail.getUint32(0,true)!==0x06054b50 || end+tail.getUint32(12,true)!==archive.size-22 || !entries || entries>20000)invalid();
+        const blobs=new Map(),decode=new TextDecoder('utf-8',{fatal:true});
+        let offset=0;
+        for(let i=0;i<entries;i++){
+            guard();
+            const header=await view(offset,30);
+            const bytes=header.getUint32(18,true),length=header.getUint16(26,true);
+            if(header.getUint32(0,true)!==0x04034b50 || header.getUint16(6,true)!==0x800 ||
+                header.getUint16(8,true)!==0 || header.getUint16(28,true) || length>2048 ||
+                bytes!==header.getUint32(22,true) || offset+30+length+bytes>end)invalid();
+            offset+=30;
+            const name=decode.decode(await archive.slice(offset,offset+length).arrayBuffer());
+            if(blobs.has(name) || name.includes('\\') || name.split('/').some(s=>!s || s==='.' || s==='..'))invalid();
+            offset+=length;
+            blobs.set(name,{file:archive.slice(offset,offset+bytes),crc:header.getUint32(14,true)});
+            offset+=bytes;
+        }
+        if(offset!==end)invalid();
+        const part=async(name,limit)=>{
+            const item=blobs.get(name);
+            if(!item?.file.size || item.file.size>limit || await fileCrc(item.file)!==item.crc)invalid();
+            return item.file;
+        };
+        const data=JSON.parse(await (await part('device.json',96*1024*1024)).text());
+        guard();
+        if(data.format!=='petcare-device-v1'||!Array.isArray(data.pendingOperations))invalid();
+        const jobs=data.pendingOperations;
+        if(data.snapshot?.userId!==uid || jobs.some(job=>job?.userId!==uid))throw new Error('foreign_copy');
+        const deleted=new Set(jobs.filter(j=>j.type==='document-delete').map(j=>j.id));
+        const removedPets=new Set(jobs.filter(j=>j.type==='pet-documents-delete').map(j=>j.petId));
+        const edits=new Map(jobs.filter(j=>j.type==='document-edit').map(j=>[j.id,j.fields]));
+        const removed=new Set(jobs.filter(j=>j.type==='remove' && Array.isArray(j.paths)).flatMap(j=>j.paths));
+        const paths=new Set((appData.storyProjects||[]).flatMap(s=>[s.videoPath,s.videoPosterPath,s.collagePath,
+            s.previousVideoPath,s.previousVideoPosterPath,...(s.photos||[]).map(photo=>photo.path)]));
+        const originals=[],used=new Set();
+        let skipped=0;
+        for(const job of jobs){
+            guard();
+            if(job.type!=='document-put' && job.type!=='upload')continue;
+            const row=job.type==='document-put'?job.row:null;
+            const path=row?row.storage_path:job.path;
+            if(typeof path!=='string' || !path.startsWith(uid+'/') || removed.has(path) || used.has(path)){skipped++;continue;}
+            used.add(path);
+            if(row){
+                if(row.user_id!==uid || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.id) ||
+                    deleted.has(row.id) || removedPets.has(row.pet_id) || !appData.pets.some(p=>getPetKey(p)===row.pet_id)){skipped++;continue;}
+                const bucket='petcare-documents';
+                const file=await part('cached/'+bucket+'/'+path,10*1024*1024);
+                const {mime,extension}=await PetCareDocuments.inspectFile(new File([file],row.file_name));
+                if(file.size!==row.file_size || mime!==row.mime_type || path!==uid+'/'+row.id+'/original.'+extension)invalid();
+                const doc={user_id:uid,id:row.id,pet_id:row.pet_id,storage_path:path,file_size:file.size,mime_type:mime};
+                const edit=edits.get(row.id);
+                for(const key of ['title','category','document_date','record_id','extracted_text','file_name']){
+                    const value=key!=='file_name' && edit && Object.hasOwn(edit,key)?edit[key]:row[key];
+                    if(value!=null && typeof value!=='string')invalid();
+                    if(value!==undefined)doc[key]=value;
+                }
+                originals.push({bucket,path,row:doc,blob:file.slice(0,file.size,mime),label:doc.file_name});
+            }else if(job.type==='upload' && job.bucket==='petcare-stories' && paths.has(path)){
+                const file=await part('cached/petcare-stories/'+path,25*1024*1024);
+                const start=new Uint8Array(await file.slice(0,12).arrayBuffer());
+                const mime=path.endsWith('.jpg') && start[0]===255 && start[1]===216 && start[2]===255?'image/jpeg':
+                    path.endsWith('.mp4') && String.fromCharCode(...start.slice(4,8))==='ftyp'?'video/mp4':
+                    path.endsWith('.webm') && [26,69,223,163].every((x,i)=>start[i]===x)?'video/webm':null;
+                if(!mime)invalid();
+                originals.push({bucket:'petcare-stories',path,blob:file.slice(0,file.size,mime),label:path.split('/').pop()});
+            }else skipped++;
+        }
+        guard();
+        return {originals,skipped};
+    }
+    function offerDeviceImport(parent){
+        const uid=activeUserId,guard=sync.accountGuard(uid);
+        const section=E('details'),input=E('input'),status=E('p'),selection=E('div');
+        section.append(E('summary','Перенести неотправленные файлы из ZIP'),
+            E('p','Выберите свою копию PetCare-device с прежнего устройства. Можно вернуть новые документы и файлы из воспоминаний этого аккаунта. Удаления, настройки и старые версии профиля не переносятся.'));
+        input.type='file';input.accept='.zip,application/zip';input.id='deviceCopyPicker';
+        input.setAttribute('aria-label','Выберите локальный ZIP PetCare');
+        status.setAttribute('role','status');
+        section.append(input,status,selection);parent.append(section);
+        input.addEventListener('change',async()=>{
+            const archive=input.files?.[0];if(!archive)return;
+            selection.replaceChildren();status.textContent='Проверяю копию на устройстве…';input.disabled=true;
+            try {
+                const {originals,skipped}=await readDeviceCopy(archive,uid);
+                guard();
+                if(!section.isConnected)return;
+                status.textContent=(originals.length?'Готовы к переносу · '+originals.length:'Нет новых файлов для переноса.')+
+                    (skipped?' Пропущено · '+skipped+'. Проверьте питомцев и записи на прежнем устройстве.':'');
+                if(!originals.length)return;
+                const items=E('ul');for(const item of originals)items.append(E('li',item.label));
+                const confirm=E('button','Добавить в очередь','care-button');confirm.type='button';
+                selection.append(items,confirm);
+                confirm.addEventListener('click',async()=>{
+                    input.disabled=confirm.disabled=true;
+                    let added=0;
+                    try{
+                        for(const item of originals){
+                            guard();if(!section.isConnected)return;
+                            if(await files.recoverOriginal(item,uid))added++;
+                        }
+                        guard();
+                        status.textContent='Добавлено в очередь · '+added+'. Уже на устройстве · '+(originals.length-added)+'. Дождитесь статуса «Сохранено».';
+                        selection.replaceChildren();
+                        await showPending();
+                    }catch{status.textContent='Добавлено · '+added+'. Не все файлы удалось записать. Сохраните ZIP и проверьте свободное место.';}
+                    finally{input.disabled=confirm.disabled=false;}
+                });
+            }catch(error){
+                status.textContent=error.message==='foreign_copy'?'Эта копия принадлежит другому аккаунту.':
+                    'Не удалось прочитать копию. Выберите неизменённый файл PetCare-device в формате ZIP.';
+            }finally{input.value='';input.disabled=false;}
+        });
+    }
+    async function zip(items){let offset=0;const chunks=[],central=[];for(const item of items){const safeName=item.name.split(/[\\/]/).filter(Boolean).map(part=>part==='.'||part==='..'?'_':part.replace(/[:*?"<>|\u0000-\u001f]/g,'_')).join('/');const name=new TextEncoder().encode(safeName);const crc=await fileCrc(item.blob);
             if(item.blob.size>0xffffffff||offset>0xffffffff||items.length>65535)throw new Error('Архив слишком большой для этого устройства.');
             const header=uint(30,v=>{v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint32(14,crc,true);v.setUint32(18,item.blob.size,true);v.setUint32(22,item.blob.size,true);v.setUint16(26,name.length,true)});
             chunks.push(header,name,item.blob);central.push(uint(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(8,0x800,true);v.setUint32(16,crc,true);v.setUint32(20,item.blob.size,true);v.setUint32(24,item.blob.size,true);v.setUint16(28,name.length,true);v.setUint32(42,offset,true)}),name);offset+=30+name.length+item.blob.size;
@@ -883,7 +1015,7 @@
     }
     async function openPrivacy(){page('privacyPage');const content=$('privacyPageContent');content.replaceChildren();
         const privacy=E('section',null,'care-card');privacy.append(E('h3','Что хранится и кому передаётся'),E('p','Записи, фотографии и оригиналы документов хранятся в вашем аккаунте Supabase и в локальной копии на этом устройстве. Локальная копия нужна для работы без связи. На общем устройстве выходите из аккаунта и при необходимости удаляйте локальную копию.'),E('p','При отправке сообщения помощнику в GigaChat передаются текст вопроса, выбранная часть истории чата и сведения о выбранном питомце из профиля: данные карточки и относящиеся к вопросу записи. Оригиналы документов и их содержимое помощнику автоматически не передаются. Курсы лекарств содержат только введённое владельцем назначение.'),E('p','Яндекс Карты получают адрес или координаты только при открытии поиска и использовании геопозиции. Точная геопозиция не сохраняется в вашем профиле. Ссылки для ветеринара раскрывают только выбранные вами записи и файлы. Участник совместного ухода получает записи выбранного питомца.'),E('p','Сохраняются до 30 версий профиля в пределах 64 МБ на аккаунт. Удалённые документы и заменённые оригиналы доступны для восстановления 30 дней, затем удаляются при плановой очистке. Удаление аккаунта удаляет рабочие записи, версии профиля, доступы и оригиналы. Локальные копии на других устройствах нужно очистить отдельно. Инфраструктурные журналы и резервные копии Supabase хранятся по правилам сервиса. Уже скачанные другими людьми копии отозвать невозможно.'));privacy.append(E('p','Дневник самочувствия, расходы и запас корма сохраняются в вашем аккаунте. В публичной QR-карточке показываются только отдельно подтверждённые имя, фото и контакт. При вопросе помощнику передаются также дневник самочувствия, ежедневные дела с отдельным временем, расходы и запас корма выбранного питомца. Из медицинских документов передаются только название, тип и дата. Контакт владельца из публичной QR-карточки не входит в справку ИИ. Черновики напоминаний из явной просьбы в чате готовятся на устройстве и требуют подтверждения.'));content.append(privacy);
-        const exportCard=E('section',null,'care-card');exportCard.append(E('h3','Выгрузить данные'),E('p','ZIP содержит все записи аккаунта, медицинские документы, оригиналы фотографий и локальные изменения. Для полной выгрузки облачных оригиналов нужен интернет.'),button('Скачать все данные и оригиналы (ZIP)','export-all'),button('Скачать локальную копию записей (JSON)','export-local'),button('Скачать записи и файлы этого устройства (ZIP)','export-local-archive'),button('Сохранить оригиналы документов для офлайн-доступа','cache-documents'));content.append(exportCard);
+        const exportCard=E('section',null,'care-card');exportCard.append(E('h3','Выгрузить данные'),E('p','ZIP содержит все записи аккаунта, медицинские документы, оригиналы фотографий и локальные изменения. Для полной выгрузки облачных оригиналов нужен интернет.'),button('Скачать все данные и оригиналы (ZIP)','export-all'),button('Скачать локальную копию записей (JSON)','export-local'),button('Скачать записи и файлы этого устройства (ZIP)','export-local-archive'),button('Сохранить оригиналы документов для офлайн-доступа','cache-documents'));content.append(exportCard);offerDeviceImport(exportCard);
         const backup=E('section',null,'care-card');backup.id='careBackupList';backup.append(E('h3','Резервные копии и корзина'),button('Показать версии и удалённые документы','show-backups'));content.append(backup);
         const pending=E('section',null,'care-card');pending.id='carePendingOperations';pending.append(E('h3','Очередь изменений'),button('Показать ожидающие операции','show-pending'));content.append(pending);
         const analytics=E('section',null,'care-card');analytics.innerHTML='<h3>Помочь улучшить PetCare</h3><label class="care-check"><input id="careAnalyticsConsent" type="checkbox"><span>Помочь улучшить PetCare: передавать события добавления питомца, создания напоминания, дни возврата и технические коды ошибок с версией приложения. Без содержания записей, чата, документов и точной геопозиции. События хранятся до 90 дней. Разрешение можно отозвать с удалением событий.</span></label>';
@@ -925,6 +1057,7 @@
     async function cacheDocuments(){const uid=activeUserId,rows=await files.documentRows(uid);let count=0;for(const row of rows){if(activeUserId!==uid)return;message('privacyPage',`Сохраняю оригиналы: ${++count} из ${rows.length}…`);await files.download('petcare-documents',row.storage_path,uid);}navigator.storage?.persist?.().catch(()=>{});message('privacyPage','Оригиналы документов сохранены на этом устройстве. Браузер может удалить локальные данные при очистке хранилища.');}
     async function exportLocalArchive(){const uid=activeUserId;const payload={format:'petcare-device-v1',data:appData,snapshot:await sync.get('profiles',uid),pendingOperations:await sync.all('outbox',uid),metadata:await sync.all('preferences',uid)};const items=[{name:'device.json',blob:new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})}];for(const file of await sync.all('files',uid))items.push({name:'cached/'+file.bucket+'/'+file.path,blob:file.blob});const archive=await zip(items);if(activeUserId===uid)await saveBlob(archive,`PetCare-device-${today()}.zip`);}
     const queueProblems={
+        file_mismatch:'Размер или владелец файла не совпадает. Оригинал оставлен на устройстве. Скачайте локальную копию.',
         original_missing:'Оригинала нет в памяти этого устройства. Сохраните локальную копию и проверьте исходный файл.',
         session_expired:'Сеанс истёк. Сохраните копию перед повторным входом.',
         access_denied:'Хранилище отказало в доступе. Проверьте аккаунт и доступное место.',

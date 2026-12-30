@@ -116,6 +116,13 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     const found=documents.filter(matches);return reply(request.headers().accept?.includes('vnd.pgrst.object')?found[0]||null:found);
    }
    if(url.pathname==='/rest/v1/pets')return reply([]);
+   if(url.pathname==='/rest/v1/rpc/petcare_upload_receipt'){
+    const file=objects.get(body.p_bucket+'/'+body.p_path);
+    if(!body.p_path.startsWith(actor+'/'))return reply({message:'foreign file'},403);
+    if(!file)return reply('missing');
+    if(file.length!==body.p_bytes)return reply('conflict');
+    return reply(documents.some(d=>d.id===body.p_document_id && d.storage_path===body.p_path && d.user_id===actor)?'saved':'stored');
+   }
    if(url.pathname.startsWith('/rest/v1/rpc/'))return reply(url.pathname.includes('consume')?{allowed:true}:false);
    if(url.pathname.startsWith('/storage/v1/object/')){
     let name=decodeURIComponent(url.pathname.replace('/storage/v1/object/','').replace(/^authenticated\//,''));
@@ -253,7 +260,7 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     await link.waitFor({state:'detached'});
     await page.evaluate(async uid=>{
       for(const id of ['first','second']){
-        const row={id,user_id:uid,pet_id:'pet-one',title:id,file_name:id+'.pdf',mime_type:'application/pdf',storage_path:uid+'/'+id+'/original.pdf'};
+        const row={id,user_id:uid,pet_id:'pet-one',title:id,file_name:id+'.pdf',file_size:('bytes-'+id).length,mime_type:'application/pdf',storage_path:uid+'/'+id+'/original.pdf'};
         await PetCareFiles.putDocument(row,new Blob(['bytes-'+id],{type:row.mime_type}));
         if(id==='first')await PetCareFiles.editDocument(row,{title:'Новая версия'});
       }
@@ -284,8 +291,71 @@ function zipEntries(buffer){const result=[];let cursor=0;while(buffer.readUInt32
     assert.equal(documents.find(d=>d.id==='first').title,'Новая версия');
     assert.equal(documents.length,2);
     assert.equal(dependentEdits,1);
+    // The domains do not share cookies, IndexedDB or the service worker.
+    await context.route('https://stormman745.github.io/**',async route=>{
+      const url=new URL(route.request().url());
+      if(url.pathname==='/manifest.webmanifest')return route.fallback();
+      await route.fulfill({response:await route.fetch({url:base+url.pathname+url.search})});
+    });
+    const incoming=await context.newPage();
+    incoming.setDefaultTimeout(7500);
+    await incoming.goto('https://stormman745.github.io/');
+    await incoming.waitForFunction(()=>window.PetCareSync?.state.phase==='saved');
+    assert.equal(await incoming.locator('#transferNotice').count(),0);
+    await incoming.evaluate(()=>PetCareCare.openPrivacy());
+    const recovery=incoming.locator('details').filter({has:incoming.locator('#deviceCopyPicker')});
+    await recovery.locator('summary').click();
+    const choose=buffer=>incoming.locator('#deviceCopyPicker').setInputFiles({name:'PetCare-device.zip',mimeType:'application/zip',buffer});
+    const add=recovery.getByRole('button',{name:'Добавить в очередь'});
+    const docId='34806366-e5e0-421c-a9ca-ab942e32dd7c';
+    const original='%PDF-1.6 test original';
+    await context.setOffline(true);
+    await page.evaluate(async({uid,docId,original})=>{
+      const row={id:docId,user_id:uid,pet_id:'pet-one',title:'Тест',category:'other',document_date:'2026-03-04',
+        file_name:'file.pdf',file_size:original.length,mime_type:'application/pdf',storage_path:uid+'/'+docId+'/original.pdf'};
+      await PetCareFiles.putDocument(row,new Blob([original],{type:row.mime_type}));
+      await PetCareFiles.editDocument(row,{title:'Новый заголовок'});
+    },{uid,docId,original});
+    const archive=page.waitForEvent('download');
+    await page.locator('#privacyPage [data-care="export-local-archive"]').first().click();
+    const backup=fs.readFileSync(await (await archive).path());
+    const damaged=Buffer.from(backup);
+    assert(damaged.indexOf(original)>0);
+    damaged[damaged.indexOf(original)]^=1;
+    await choose(damaged);
+    await recovery.getByText('Не удалось прочитать',{exact:false}).waitFor();
+    assert.equal(await add.count(),0);
+    await choose(backup);
+    await add.waitFor();
+    assert.equal(await incoming.evaluate(()=>PetCareFiles.pending()),0);
+    await add.click();
+    await recovery.getByText('Добавлено в очередь · 1',{exact:false}).waitFor();
+    await choose(backup);
+    await add.click();
+    await recovery.getByText('Уже на устройстве · 1',{exact:false}).waitFor();
+    assert.equal(await incoming.evaluate(()=>PetCareFiles.pending()),1);
+    // Simulate the original device going to sleep without a server response.
+    await page.close();
+    const fileKey='petcare-documents/'+uid+'/'+docId+'/original.pdf';
+    objects.set(fileKey,Buffer.from(original));
+    let uploads=0;
+    incoming.on('request',req=>{if(req.url().endsWith(fileKey) && req.method()==='POST')uploads++});
+    await context.setOffline(false);
+    await incoming.waitForFunction(()=>document.querySelector('#syncStatusBar').dataset.phase==='saved' && !document.getElementById('fileQueueStatus').textContent);
+    assert.equal(await incoming.evaluate(()=>PetCareFiles.pending()),0);
+    assert.equal(documents.find(d=>d.id===docId)?.title,'Новый заголовок');
+    assert.equal(uploads,0,'The original already exists, send metadata only');
+    await incoming.evaluate(auth=>localStorage.setItem(AUTH_STORAGE_KEY,JSON.stringify(auth)),session(other));
+    await incoming.reload();
+    await incoming.waitForFunction(id=>activeUserId===id && PetCareSync.state.phase==='saved',other);
+    await incoming.evaluate(()=>PetCareCare.openPrivacy());
+    await recovery.locator('summary').click();
+    await choose(backup);
+    await recovery.getByText('другому аккаунту',{exact:false}).waitFor();
+    assert.equal(await add.count(),0);
+    assert.equal(await incoming.evaluate(()=>PetCareFiles.pending()),0);
     assert.deepEqual(errors,[]);
-    console.log('PASS: offline documents, retry via same project, isolated 403, dependent edit order, ZIP originals and move only after confirmation.');
+    console.log('PASS: offline documents, retry via same project, isolated 403, dependent edit order, ZIP integrity and account isolation, two-origin transfer, no duplicates after a lost receipt.');
     return;
   }
   if(process.argv.includes('--care-ui')){

@@ -464,7 +464,7 @@
     window.addEventListener('petcare:files-changed',()=>{if(current(context)&&el('documentsPage').style.display==='block'&&!busy)load(false);});
     window.addEventListener('petcare:account-reset', () => { resetContext(); context = null; });
     window.PetCareDocuments = {
-        open, removePet,
+        open, removePet, inspectFile,
         refreshPet() {
             if (context && !current(context)) resetContext();
             if (el('documentsPage').style.display === 'block') { if (!context) resetContext(); load(); }

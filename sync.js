@@ -135,8 +135,10 @@
         const commit=row=>writeStores(job?['files','outbox']:['files'],tx=>{
             guard();
             if(job && file.userId!==job.userId)throw new Error('invalid_file_owner');
-            tx.objectStore('files').put(row,file.key);
-            if(job)tx.objectStore('outbox').put(job,job.key);
+            // A device import cannot overwrite a file or a newer queued edit.
+            const write=job?.recovered?'add':'put';
+            tx.objectStore('files')[write](row,file.key);
+            if(job)tx.objectStore('outbox')[write](job,job.key);
         });
         try { await commit(file); }
         catch(error) {
@@ -177,6 +179,18 @@
         if(error && (error.name==='AuthRetryableFetchError' || error.status===0 || error.status>=500))throw new Error('sync_timeout');
         if(error || !data?.session || data.session.user.id!==uid || activeUserId!==uid)throw new Error('authentication_required');
         return data.session;
+    }
+    // A cached profile opens before the SDK has necessarily restored its
+    // session. Do not join the private change feed as an anonymous visitor.
+    async function authorizeRealtime(uid){
+        const guard=accountGuard(uid);
+        await withDeadline(async signal=>{
+            const auth=await session(uid);
+            guard();
+            if(signal.aborted || !auth.access_token)throw new Error('authentication_required');
+            await supabaseClient.realtime.setAuth(auth.access_token);
+            guard();
+        },8000);
     }
     // Bound the entire request, including the SDK session lock and the response
     // stream. Some mobile transports leave fetch pending even after abort().
@@ -677,6 +691,7 @@
         async function catchUp() {
             if (!current() || queued || !navigator.onLine) return;
             queued=true;
+            connect();
             try { await flushing.get(uid); } finally { queued=false; }
             if (current() && navigator.onLine) flush(uid);
         }
@@ -703,30 +718,42 @@
             stopped=true;clearTimeout(timer);clearTimeout(resumeTimer);
             document.removeEventListener('visibilitychange',resume);
             window.removeEventListener('pageshow',resume);
+            window.removeEventListener('online',connect);
             window.removeEventListener('focus',resume);
             if(realtime)supabaseClient.removeChannel(realtime);
             realtime=null;
         };
+        let connecting=false;
+        async function connect(){
+            if(!current() || realtime || connecting || !navigator.onLine)return;
+            connecting=true;
+            try {
+                await authorizeRealtime(uid);
+                if(!current() || !navigator.onLine)return;
+                const channel=supabaseClient.channel('petcare-profile-sync-'+uid);
+                realtime=channel;
+                channel.on('postgres_changes',{event:'*',schema:'public',table:'petcare_data',filter:'user_id=eq.'+uid},catchUp)
+                    .subscribe(state=>{
+                        if(!current() || realtime!==channel)return;
+                        const next=state==='SUBSCRIBED';
+                        if(next!==connected){connected=next;arm();}
+                        if(connected)catchUp();
+                        if(state==='CHANNEL_ERROR' || state==='CLOSED'){
+                            realtime=null;
+                            supabaseClient.removeChannel(channel).catch(()=>{});
+                        }
+                    });
+            } catch {
+                if(current()){connected=false;realtime=null;}
+            } finally { connecting=false; }
+        }
+        window.addEventListener('online',connect);
         arm();
         if(navigator.onLine && displayed.phase!=='conflict')flush(uid);
-        try {
-            realtime=supabaseClient.channel('petcare-profile-sync-'+uid);
-            realtime.on('postgres_changes',{event:'*',schema:'public',table:'petcare_data',filter:'user_id=eq.'+uid},catchUp)
-                .subscribe(state=>{
-                    if(!current())return;
-                    // Repeated socket timeouts can arrive faster than the poll interval.
-                    // Only reset the deadline when the connection actually changes.
-                    const next=state==='SUBSCRIBED';
-                    if (next!==connected) { connected=next; arm(); }
-                    if(connected)catchUp();
-                });
-        } catch {
-            // A blocked WebSocket must not disable HTTP sync.
-            connected=false;
-        }
+        connect();
     });
     window.addEventListener('petcare:account-reset',()=>{accountGeneration++;stopUpdates();flushing.clear();seen.clear();epochs.clear();retryDelay=1000;displayed={phase:'loading',pending:0};for(const timer of timers.values())clearTimeout(timer);timers.clear();document.getElementById('syncStatusBar')?.setAttribute('hidden','')});
-    window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,platform,withDeadline,
+    window.PetCareSync={load,save,flush,resolveConflict,purge,get,put,remove,mutate,all,count,queueOriginal,accountGuard,merge,canonical,request,status,session,platform,withDeadline,authorizeRealtime,
         async purgeAll(){await Promise.allSettled([...queues.values()]);await writeStores(stores,tx=>{for(const name of stores)tx.objectStore(name).clear()});seen.clear();epochs.clear();for(const key of Object.keys(localStorage))if(key===STORAGE_KEY||key.startsWith(STORAGE_KEY+':'))localStorage.removeItem(key);},
         get state(){return displayed},get version(){return '2026.11.18-storage.1'}};
 })();

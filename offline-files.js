@@ -100,6 +100,19 @@
         await enqueue({key:`${uid}:upload:${bucket}:${path}`,userId:uid,type:'upload',bucket,path,options},original(uid,bucket,path,blob));
         return {path};
     }
+    async function recoverOriginal({bucket,path,row,blob},uid) {
+        const guard=sync.accountGuard(uid);
+        guard();
+        const file=original(uid,bucket,path,blob);
+        if(row && (row.user_id!==uid || row.storage_path!==path))throw new Error('invalid_file_owner');
+        const job=row
+            ? {type:'document-put',key:`${uid}:document-put:${row.id}`,row}
+            : {type:'upload',key:`${uid}:upload:${bucket}:${path}`,bucket,path,options:{contentType:blob.type}};
+        try { await enqueue({...job,userId:uid,recovered:true},file); }
+        catch(error){ if(error.name==='ConstraintError')return false;throw error; }
+        guard();
+        return true;
+    }
     async function cachedRows(uid) {return (await sync.get('preferences',`documents:${uid}`))?.rows||[];}
     async function documentRows(uid=activeUserId, refresh=true) {
         const guard=sync.accountGuard(uid);
@@ -151,28 +164,54 @@
     }
     async function deleteDocument(row) {if(row.user_id!==activeUserId)throw new Error('Аккаунт изменился.');await enqueue({userId:activeUserId,type:'document-delete',id:row.id,petId:row.pet_id});}
     async function removePet(petId,uid) {await enqueue({userId:uid,type:'pet-documents-delete',petId});}
-    async function sendFile(client,uid,bucket,path,options={}) {
-        // Avoid round-tripping the byte fallback through another Blob and
-        // multipart form. Supabase accepts a binary body with its MIME type.
+    async function sendFile(client,job,bucket,path,options={}) {
+        const uid=job.userId, document=job.type==='document-put'?job.row:null;
+        const guard=sync.accountGuard(uid);
+        if(!BUCKETS.has(bucket) || !goodPath(uid,path) || (document && document.user_id!==uid))throw new Error('invalid_file_path');
         const item=await sync.get('files',fileKey(uid,bucket,path),{rawFile:true});
+        guard();
         const body=item?.bytes??item?.blob;
-        if(!body)throw new Error('missing_local_original');
+        const bytes=body?.size??body?.byteLength;
+        if(!bytes)throw new Error('missing_local_original');
+        if(document && bytes!==document.file_size)throw new Error('file_mismatch');
+        async function receipt() {
+            const state=await sync.request(uid,'rest/v1/rpc/petcare_upload_receipt',{
+                p_bucket:bucket,p_path:path,p_bytes:bytes,p_document_id:document?.id??null
+            },{timeout:6000});
+            if(state==='conflict')throw new Error('file_mismatch');
+            if(!['missing','stored','saved'].includes(state))throw new Error('invalid_upload_receipt');
+            return state;
+        }
+        // A previous upload or document insert may have succeeded before
+        // the connection closed. Do not send the original a second time.
+        if(job.errorCode || job.recovered) {
+            const prior=await receipt();
+            if(prior!=='missing')return prior;
+        }
         const contentType=options.contentType||item.mime||item.blob?.type||'application/octet-stream';
         const result=await client.storage.from(bucket).upload(path,body,{...options,contentType,upsert:false});
-        if(result.error && Number(result.error.statusCode||result.error.status)!==409 && !/already exists/i.test(result.error.message||''))throw result.error;
+        guard();
+        if(!result.error)return 'stored';
+        const error=result.error;
+        if(Number(error.statusCode||error.status)!==409 && !/already exists/i.test(error.message||''))throw error;
+        // A duplicate response alone does not establish that the object is ours.
+        const actual=await receipt();
+        if(actual==='missing')throw new Error('missing_upload_receipt');
+        return actual;
     }
     async function process(job,client) {
         const uid=job.userId;
         if(handlers.has(job.type)){await handlers.get(job.type)(job,client);return;}
         if(!['upload','document-put','document-edit','document-delete','pet-documents-delete','legacy-pet-delete','remove'].includes(job.type))throw new Error('unknown_pending_operation');
-        if(job.type==='upload')await sendFile(client,uid,job.bucket,job.path,job.options);
+        if(job.type==='upload')await sendFile(client,job,job.bucket,job.path,job.options);
         if(job.type==='document-put') {
             const row=job.row;
-            await sendFile(client,uid,'petcare-documents',row.storage_path,{contentType:row.mime_type});
+            const receipt=await sendFile(client,job,'petcare-documents',row.storage_path,{contentType:row.mime_type});
+            if(receipt==='saved')return;
             const result=await client.from('petcare_documents').insert(row);
             if(result.error) {
-                const existing=check(await client.from('petcare_documents').select('id,storage_path').eq('user_id',uid).eq('id',row.id).maybeSingle());
-                if(!existing||existing.storage_path!==row.storage_path)throw result.error;
+                const existing=check(await client.from('petcare_documents').select('id,storage_path,file_size,deleted_at').eq('user_id',uid).eq('id',row.id).maybeSingle());
+                if(!existing||existing.storage_path!==row.storage_path||existing.file_size!==row.file_size||existing.deleted_at)throw result.error;
             }
         }
         if(job.type==='document-edit'){
@@ -212,6 +251,7 @@
     function fileFailure(error) {
         const status=Number(error.statusCode||error.status);
         if(error.message==='missing_local_original')return 'original_missing';
+        if(error.message==='file_mismatch')return 'file_mismatch';
         if(status===401 || error.message==='authentication_required')return 'session_expired';
         if(status===403 || error.code==='42501')return 'access_denied';
         if(status===413 || error.error==='EntityTooLarge')return 'file_too_large';
@@ -325,7 +365,7 @@
         if(!document.hidden && ['documentsPage','assistantPage'].some(id=>document.getElementById(id)?.style.display==='block'))warmDocuments=true;
         flush();
     },30000);
-    window.PetCareFiles={download,upload,documentRows,putDocument,editDocument,deleteDocument,removePet,flush,platform,cache,
+    window.PetCareFiles={download,upload,documentRows,putDocument,editDocument,deleteDocument,removePet,flush,platform,cache,recoverOriginal,
         get documentListStale(){return !navigator.onLine || Boolean(activeUserId && activeUserId===staleListFor);},
         async resolveDocument(id,choice){const uid=activeUserId;for(const job of await sync.all('outbox',uid))if(job.type==='document-edit'&&job.id===id){if(activeUserId!==uid)throw new Error('Аккаунт изменился.');if(choice==='remote')await updateJob(job,()=>null);else if(choice==='local'&&job.conflict&&!job.conflict.missing){if(job.conflict.deleted)await platform('restore-document',{id},uid);await updateJob(job,current=>({...current,base:job.conflict.remote,conflict:null,errorCode:null,generation:crypto.randomUUID(),createdAt:Date.now()}));}}await flush();window.dispatchEvent(new Event('petcare:files-changed'));},
         register:(type,handler)=>handlers.set(type,handler),

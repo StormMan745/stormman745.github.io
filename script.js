@@ -4837,12 +4837,20 @@ function startAssistantProfileLive() {
             assistantLive.answerContext = null;
             // Chat-only updates never reload the profile or delay an answer.
             scheduleAssistantProfileRefresh();
-        })
-        .subscribe(status => {
-            if (activeUserId !== userId || generation !== assistantLiveGeneration) return;
+        });
+    const channel = assistantLiveChannel;
+    PetCareSync.authorizeRealtime(userId).then(() => {
+        if (assistantLiveChannel !== channel || generation !== assistantLiveGeneration || activeUserId !== userId) return;
+        channel.subscribe(status => {
+            if (assistantLiveChannel !== channel || generation !== assistantLiveGeneration || activeUserId !== userId) return;
             assistantLive.connected = status === "SUBSCRIBED";
             updateAssistantProfileStatus();
         });
+    }).catch(() => {
+        if (assistantLiveChannel !== channel) return;
+        assistantLiveChannel = null;
+        supabaseClient.removeChannel(channel).catch(() => {});
+    });
     scheduleAssistantProfileRefresh(0);
     refreshAssistantDocumentState();
     updateAssistantProfileStatus();
